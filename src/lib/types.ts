@@ -1,0 +1,202 @@
+export type UserRole = "citizen" | "verifier" | "admin";
+
+export type VerificationStatus =
+  | "verified_official"
+  | "demo_sample"
+  | "unverified"
+  | "needs_review";
+
+export type SchemeStatus = "active" | "upcoming" | "closed" | "under_review";
+
+export type GovernmentLevel = "Central" | "State" | "District" | "Local";
+
+export type SchemeCategorySlug =
+  | "scholarships"
+  | "employment-skills"
+  | "women-child"
+  | "senior-citizens"
+  | "farmers"
+  | "healthcare"
+  | "disability"
+  | "housing-finance";
+
+export interface SchemeDocument {
+  name: string;
+  issuingAuthority: string;
+  mandatory: boolean;
+  notes: string;
+}
+
+export interface Scheme {
+  id: string;
+  scheme_id: string;
+  slug: string;
+  name: string;
+  description: string;
+  department: string;
+  government_level: GovernmentLevel;
+  state_coverage: string;
+  district_coverage: string;
+  category: SchemeCategorySlug;
+  target_beneficiaries: string[];
+  min_age: number | null;
+  max_age: number | null;
+  gender_requirement: "Any" | "Female" | "Male" | "Other";
+  income_limit_inr: number | null;
+  income_requirement_text: string;
+  education_requirement: string;
+  occupation_requirement: string;
+  social_category_requirement: string;
+  disability_requirement: string;
+  other_eligibility: string[];
+  benefits: string[];
+  financial_assistance: string;
+  opening_date: string;
+  deadline: string;
+  required_documents: SchemeDocument[];
+  application_steps: string[];
+  official_url: string | null;
+  official_source: string;
+  verification_status: VerificationStatus;
+  is_demonstration_data: boolean;
+  last_verified_date: string | null;
+  status: SchemeStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  full_name: string;
+  role: UserRole;
+  consent_accepted: boolean;
+  consent_accepted_at: string | null;
+  created_at: string;
+}
+
+export interface UserProfile {
+  user_id: string;
+  age: number | null;
+  gender: "female" | "male" | "other" | "prefer_not_to_say" | "";
+  state: string;
+  district: string;
+  residence_type: "rural" | "urban" | "";
+  occupation: string;
+  education_level: string;
+  annual_income_inr: number | null;
+  social_category: string;
+  has_disability: boolean;
+  disability_percentage: number | null;
+  is_student: boolean;
+  is_farmer: boolean;
+  is_entrepreneur: boolean;
+  household_context_note?: string;
+  updated_at?: string;
+}
+
+export interface EligibilityInput {
+  age: number | null;
+  gender: string;
+  state: string;
+  district: string;
+  residence_type: string;
+  occupation: string;
+  education_level: string;
+  annual_income_inr: number | null;
+  social_category: string;
+  has_disability: boolean;
+  disability_percentage: number | null;
+  is_student: boolean;
+  is_farmer: boolean;
+  is_entrepreneur: boolean;
+  target_category?: string;
+}
+
+export interface EligibilityResult {
+  scheme: Scheme;
+  status: "eligible" | "potential" | "ineligible";
+  score: number;
+  matchedRules: string[];
+  verifyConditions: string[];
+  unmetRules: string[];
+}
+
+export type ApplicationStage =
+  | "drafting"
+  | "documents_ready"
+  | "submitted"
+  | "under_verification"
+  | "approved"
+  | "rejected";
+
+export interface SchemeApplication {
+  id: string;
+  user_id: string;
+  scheme_id: string;
+  stage: ApplicationStage;
+  reference_note: string;
+  applied_date: string | null;
+  next_action: string;
+  updated_at: string;
+  scheme?: Scheme;
+}
+
+export interface SavedSchemeItem {
+  id: string;
+  user_id: string;
+  scheme_id: string;
+  notes: string;
+  created_at: string;
+  scheme?: Scheme;
+}
+
+export interface ReminderItem {
+  id: string;
+  user_id: string;
+  scheme_id: string | null;
+  title: string;
+  message: string;
+  due_date: string | null;
+  is_read: boolean;
+  created_at: string;
+  scheme_name?: string;
+}
+
+export interface ServiceCenter {
+  id: string;
+  name: string;
+  service_type: string;
+  government_level: GovernmentLevel;
+  state: string;
+  district: string;
+  address: string;
+  timings: string;
+  helpline: string | null;
+  official_url: string | null;
+  verification_status: VerificationStatus;
+}
+
+export interface FeedbackTicket {
+  id: string;
+  user_id: string | null;
+  ticket_type: "scheme_correction" | "broken_link" | "support" | "feedback";
+  scheme_id: string | null;
+  subject: string;
+  description: string;
+  contact_email: string | null;
+  status: "open" | "in_review" | "resolved";
+  resolution_note: string | null;
+  created_at: string;
+}
+
+export interface VerificationLog {
+  id: string;
+  scheme_id: string;
+  verifier_id: string | null;
+  verifier_name?: string;
+  previous_status: string | null;
+  new_status: string;
+  notes: string;
+  verified_at: string;
+}

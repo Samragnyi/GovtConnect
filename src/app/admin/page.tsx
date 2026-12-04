@@ -1,0 +1,646 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  CheckCircle2,
+  ClipboardList,
+  Plus,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
+import type {
+  FeedbackTicket,
+  Scheme,
+  SchemeCategorySlug,
+  VerificationLog,
+  VerificationStatus,
+} from "@/lib/types";
+import { SCHEME_CATEGORIES } from "@/lib/constants/categories";
+import { useApp } from "@/components/AppProvider";
+import { VerificationBadge } from "@/components/VerificationBadge";
+
+interface AnalyticsData {
+  totalSchemes: number;
+  totalUsers: number;
+  totalApplications: number;
+  openTicketsCount: number;
+  byCategory: Record<string, number>;
+  byVerification: Record<string, number>;
+}
+
+export default function AdminDashboardPage() {
+  const { user, authLoading, notify } = useApp();
+  const [tab, setTab] = useState<"overview" | "schemes" | "verification" | "tickets">("overview");
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [schemes, setSchemes] = useState<Scheme[]>([]);
+  const [tickets, setTickets] = useState<FeedbackTicket[]>([]);
+  const [logs, setLogs] = useState<VerificationLog[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Create scheme form state
+  const [newName, setNewName] = useState("");
+  const [newId, setNewId] = useState("");
+  const [newDept, setNewDept] = useState("");
+  const [newLevel, setNewLevel] = useState<"Central" | "State" | "District" | "Local">("State");
+  const [newState, setNewState] = useState("West Bengal");
+  const [newCategory, setNewCategory] = useState<SchemeCategorySlug>("scholarships");
+  const [newDesc, setNewDesc] = useState("");
+  const [newAssist, setNewAssist] = useState("");
+  const [newUrl, setNewUrl] = useState("");
+
+  // Verification modal/inline state
+  const [verifyNotes, setVerifyNotes] = useState<Record<string, string>>({});
+
+  async function loadOverview() {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/overview", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setAnalytics(data.analytics);
+        setSchemes(data.schemes);
+        setTickets(data.tickets);
+        setLogs(data.verificationLogs);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user || (user.role !== "admin" && user.role !== "verifier")) {
+      return;
+    }
+    let active = true;
+    async function init() {
+      try {
+        const res = await fetch("/api/admin/overview", { cache: "no-store" });
+        if (res.ok && active) {
+          const data = await res.json();
+          setAnalytics(data.analytics);
+          setSchemes(data.schemes);
+          setTickets(data.tickets);
+          setLogs(data.verificationLogs);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void init();
+    return () => {
+      active = false;
+    };
+  }, [user, authLoading]);
+
+  if (authLoading) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-12 text-sm text-slate-600">
+        Loading governance workspace...
+      </div>
+    );
+  }
+
+  if (!user || (user.role !== "admin" && user.role !== "verifier")) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+        <div className="rounded-2xl border border-amber-200 bg-white p-8 shadow-sm space-y-4">
+          <h1 className="text-2xl font-bold text-[#0F2744]">
+            Admin & Content Verification Access Required
+          </h1>
+          <p className="text-sm text-slate-600">
+            This module is protected by Role-Based Access Control (RBAC). Sign in with an <strong>admin</strong> or <strong>verifier</strong> account to manage schemes and verify content.
+          </p>
+          <Link
+            href="/auth/login"
+            className="inline-block rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            Go to Sign In
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-12 text-sm text-slate-600">
+        Loading governance workspace...
+      </div>
+    );
+  }
+
+  async function handleCreateScheme(e: React.FormEvent) {
+    e.preventDefault();
+    const slug = newName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+
+    const res = await fetch("/api/schemes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        scheme_id: newId.trim().toUpperCase(),
+        slug: `${slug}-${Date.now().toString().slice(-4)}`,
+        name: newName,
+        description: newDesc,
+        department: newDept,
+        government_level: newLevel,
+        state_coverage: newState,
+        district_coverage: "All Districts",
+        category: newCategory,
+        target_beneficiaries: ["Eligible citizens per official circular"],
+        financial_assistance: newAssist || "Unavailable / Check official portal",
+        official_url: newUrl.trim() ? newUrl.trim() : null,
+        official_source: newDept,
+        verification_status: "unverified",
+        is_demonstration_data: true,
+        status: "under_review",
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      notify(data.error || "Failed to add scheme.", "error");
+      return;
+    }
+    setNewName("");
+    setNewId("");
+    setNewDept("");
+    setNewDesc("");
+    setNewAssist("");
+    setNewUrl("");
+    notify("Scheme added to Content Verification queue.", "success");
+    await loadOverview();
+  }
+
+  async function handleDeleteScheme(schemeId: string) {
+    if (!window.confirm(`Delete scheme ${schemeId}?`)) return;
+    const res = await fetch(`/api/schemes/${encodeURIComponent(schemeId)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      notify("Scheme deleted.", "info");
+      await loadOverview();
+    } else {
+      const d = await res.json();
+      notify(d.error || "Only admins can delete schemes.", "error");
+    }
+  }
+
+  async function handleVerify(
+    schemeId: string,
+    newStatus: VerificationStatus,
+    schemeStatus: Scheme["status"]
+  ) {
+    const notes =
+      verifyNotes[schemeId]?.trim() ||
+      `Status updated to ${newStatus} by ${user?.full_name}`;
+    const res = await fetch("/api/admin/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        scheme_id: schemeId,
+        new_status: newStatus,
+        scheme_status: schemeStatus,
+        notes,
+        is_demonstration_data: newStatus !== "verified_official",
+      }),
+    });
+    if (res.ok) {
+      notify(`Verification recorded for ${schemeId}.`, "success");
+      await loadOverview();
+    } else {
+      notify("Failed to record verification.", "error");
+    }
+  }
+
+  async function resolveTicket(
+    ticketId: string,
+    status: FeedbackTicket["status"]
+  ) {
+    const res = await fetch("/api/feedback", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: ticketId,
+        status,
+        resolution_note:
+          status === "resolved"
+            ? `Reviewed and resolved by ${user?.full_name}`
+            : "Under review by verification team",
+      }),
+    });
+    if (res.ok) {
+      notify("Ticket status updated.", "success");
+      await loadOverview();
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-[#0F2744] flex items-center gap-2.5">
+            <ShieldCheck className="h-7 w-7 text-blue-700" />
+            Admin & Content Verification Workspace
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Signed in as <strong>{user.full_name}</strong> ({user.role.toUpperCase()})
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ["overview", "Admin Analytics"],
+              ["schemes", "Scheme Management"],
+              ["verification", "Content Verification"],
+              ["tickets", `Corrections & Support (${tickets.length})`],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={`rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer ${
+                tab === id
+                  ? "bg-[#1D4ED8] text-white"
+                  : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Overview Tab */}
+      {tab === "overview" && analytics && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm">
+              <p className="text-xs text-slate-500">Total Schemes</p>
+              <p className="text-3xl font-bold text-[#0F2744] mt-1">
+                {analytics.totalSchemes}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p className="text-xs text-slate-500">Registered Citizens</p>
+              <p className="text-3xl font-bold text-[#1D4ED8] mt-1">
+                {analytics.totalUsers}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p className="text-xs text-slate-500">Tracked Applications</p>
+              <p className="text-3xl font-bold text-[#0F2744] mt-1">
+                {analytics.totalApplications}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 shadow-sm">
+              <p className="text-xs text-amber-900">Open Verification / Support Tickets</p>
+              <p className="text-3xl font-bold text-amber-800 mt-1">
+                {analytics.openTicketsCount}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+              <h2 className="text-base font-bold text-[#0F2744]">
+                Schemes by Verification Status
+              </h2>
+              <div className="space-y-2 text-sm">
+                {Object.entries(analytics.byVerification).map(([k, v]) => (
+                  <div
+                    key={k}
+                    className="flex items-center justify-between border-b border-slate-100 pb-2"
+                  >
+                    <span className="font-mono text-xs text-slate-600">{k}</span>
+                    <span className="font-bold text-[#0F2744]">{v}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+              <h2 className="text-base font-bold text-[#0F2744]">
+                Schemes by Category
+              </h2>
+              <div className="space-y-2 text-sm">
+                {Object.entries(analytics.byCategory).map(([k, v]) => (
+                  <div
+                    key={k}
+                    className="flex items-center justify-between border-b border-slate-100 pb-2"
+                  >
+                    <span className="text-xs text-slate-600">{k}</span>
+                    <span className="font-bold text-[#0F2744]">{v}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Scheme Management Tab */}
+      {tab === "schemes" && (
+        <div className="space-y-6">
+          <form
+            onSubmit={handleCreateScheme}
+            className="rounded-2xl border border-blue-100 bg-white p-6 shadow-sm space-y-4"
+          >
+            <h2 className="text-lg font-bold text-[#0F2744] flex items-center gap-2">
+              <Plus className="h-5 w-5 text-blue-700" />
+              Add New Scheme Record (Enters Unverified Queue)
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                required
+                value={newId}
+                onChange={(e) => setNewId(e.target.value)}
+                placeholder="Scheme ID (e.g., WB-EDU-DEMO-017)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                required
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Official Scheme Name"
+                className="sm:col-span-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                required
+                value={newDept}
+                onChange={(e) => setNewDept(e.target.value)}
+                placeholder="Government Department"
+                className="sm:col-span-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <select
+                value={newLevel}
+                onChange={(e) =>
+                  setNewLevel(e.target.value as "Central" | "State" | "District" | "Local")
+                }
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                <option value="Central">Central</option>
+                <option value="State">State</option>
+                <option value="District">District</option>
+                <option value="Local">Local</option>
+              </select>
+              <input
+                required
+                value={newState}
+                onChange={(e) => setNewState(e.target.value)}
+                placeholder="State (e.g., West Bengal or All India)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <select
+                value={newCategory}
+                onChange={(e) =>
+                  setNewCategory(e.target.value as SchemeCategorySlug)
+                }
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+              >
+                {SCHEME_CATEGORIES.map((c) => (
+                  <option key={c.slug} value={c.slug}>
+                    {c.shortTitle}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={newAssist}
+                onChange={(e) => setNewAssist(e.target.value)}
+                placeholder="Financial Assistance (or leave blank if unavailable)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                type="url"
+                value={newUrl}
+                onChange={(e) => setNewUrl(e.target.value)}
+                placeholder="Official .gov.in URL (optional)"
+                className="sm:col-span-3 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <textarea
+                required
+                minLength={10}
+                rows={2}
+                value={newDesc}
+                onChange={(e) => setNewDesc(e.target.value)}
+                placeholder="Accurate scheme description..."
+                className="sm:col-span-3 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#1D4ED8] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+            >
+              Create Scheme Record
+            </button>
+          </form>
+
+          <div className="rounded-2xl border border-slate-200 bg-white overflow-x-auto shadow-sm">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead className="bg-[#F5F9FF] border-b border-slate-200">
+                <tr>
+                  <th className="p-3.5 font-bold text-[#0F2744]">Scheme</th>
+                  <th className="p-3.5 font-bold text-[#0F2744]">Coverage</th>
+                  <th className="p-3.5 font-bold text-[#0F2744]">Verification</th>
+                  <th className="p-3.5 font-bold text-[#0F2744]">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {schemes.map((s) => (
+                  <tr key={s.scheme_id}>
+                    <td className="p-3.5">
+                      <Link
+                        href={`/schemes/${s.slug}`}
+                        className="font-semibold text-[#0F2744] hover:text-blue-700"
+                      >
+                        {s.name}
+                      </Link>
+                      <p className="text-[11px] font-mono text-slate-500">
+                        {s.scheme_id}
+                      </p>
+                    </td>
+                    <td className="p-3.5 text-slate-600 text-xs">
+                      {s.government_level} • {s.state_coverage}
+                    </td>
+                    <td className="p-3.5">
+                      <VerificationBadge
+                        status={s.verification_status}
+                        isDemo={s.is_demonstration_data}
+                      />
+                    </td>
+                    <td className="p-3.5">
+                      {user.role === "admin" && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteScheme(s.scheme_id)}
+                          className="inline-flex items-center gap-1 text-xs text-red-600 hover:underline cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Delete
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Content Verification Tab */}
+      {tab === "verification" && (
+        <div className="space-y-6">
+          <div className="space-y-4">
+            {schemes.map((s) => (
+              <div
+                key={s.scheme_id}
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-[#0F2744]">{s.name}</p>
+                    <p className="text-xs font-mono text-slate-500">
+                      {s.scheme_id} • Last Verified: {s.last_verified_date || "Never"}
+                    </p>
+                  </div>
+                  <VerificationBadge
+                    status={s.verification_status}
+                    isDemo={s.is_demonstration_data}
+                  />
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    value={verifyNotes[s.scheme_id] || ""}
+                    onChange={(e) =>
+                      setVerifyNotes((prev) => ({
+                        ...prev,
+                        [s.scheme_id]: e.target.value,
+                      }))
+                    }
+                    placeholder="Verification audit note (e.g., Confirmed circular # on wb.gov.in)..."
+                    className="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs"
+                  />
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleVerify(s.scheme_id, "verified_official", "active")
+                      }
+                      className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+                    >
+                      Mark Verified
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleVerify(s.scheme_id, "demo_sample", "active")
+                      }
+                      className="rounded-lg bg-blue-50 border border-blue-200 px-3 py-1.5 text-xs font-semibold text-blue-800 cursor-pointer"
+                    >
+                      Demo Sample
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleVerify(s.scheme_id, "unverified", "under_review")
+                      }
+                      className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-semibold text-amber-800 cursor-pointer"
+                    >
+                      Flag Unverified
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+            <h2 className="text-base font-bold text-[#0F2744] flex items-center gap-2">
+              <ClipboardList className="h-4 w-4 text-blue-700" />
+              Recent Verification Audit Trail
+            </h2>
+            <div className="space-y-2 text-xs">
+              {logs.map((l) => (
+                <div
+                  key={l.id}
+                  className="rounded-lg bg-[#F8FBFF] border border-blue-100 p-3 flex flex-wrap justify-between gap-2"
+                >
+                  <div>
+                    <strong className="text-[#0F2744]">{l.scheme_id}</strong>:{" "}
+                    {l.previous_status} →{" "}
+                    <span className="font-semibold text-blue-800">
+                      {l.new_status}
+                    </span>
+                    <p className="text-slate-600 mt-0.5">{l.notes}</p>
+                  </div>
+                  <div className="text-right text-slate-500">
+                    <p>{l.verifier_name}</p>
+                    <p>{new Date(l.verified_at).toLocaleString()}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tickets Tab */}
+      {tab === "tickets" && (
+        <div className="space-y-3">
+          {tickets.map((t) => (
+            <div
+              key={t.id}
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                    {t.ticket_type}
+                  </span>
+                  <span className="font-bold text-[#0F2744] text-sm">
+                    {t.subject}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                      t.status === "resolved"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {t.status}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600">{t.description}</p>
+                {t.scheme_id && (
+                  <p className="text-[11px] font-mono text-blue-800">
+                    Scheme: {t.scheme_id}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {t.status !== "resolved" && (
+                  <button
+                    type="button"
+                    onClick={() => resolveTicket(t.id, "resolved")}
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Mark Resolved
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

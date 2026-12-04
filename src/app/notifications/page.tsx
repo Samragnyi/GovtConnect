@@ -1,0 +1,238 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { Bell, Calendar, Check, Plus, Trash2 } from "lucide-react";
+import type { ReminderItem, Scheme } from "@/lib/types";
+import { useApp } from "@/components/AppProvider";
+
+export default function NotificationsPage() {
+  const { user, authLoading, notify } = useApp();
+  const [reminders, setReminders] = useState<ReminderItem[]>([]);
+  const [schemes, setSchemes] = useState<Scheme[]>([]);
+  const [title, setTitle] = useState("");
+  const [message, setMessage] = useState("");
+  const [schemeId, setSchemeId] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  async function loadAll() {
+    try {
+      const sRes = await fetch("/api/schemes", { cache: "no-store" });
+      if (sRes.ok) {
+        const sData = (await sRes.json()) as { schemes: Scheme[] };
+        setSchemes(sData.schemes);
+      }
+      if (user) {
+        const rRes = await fetch("/api/reminders", { cache: "no-store" });
+        if (rRes.ok) {
+          const rData = (await rRes.json()) as { reminders: ReminderItem[] };
+          setReminders(rData.reminders);
+        }
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!authLoading) loadAll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, authLoading]);
+
+  if (authLoading || loading) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-12 text-sm text-slate-600">
+        Loading reminders...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16 text-center">
+        <div className="rounded-2xl border border-blue-100 bg-white p-8 shadow-sm space-y-4">
+          <h1 className="text-2xl font-bold text-[#0F2744]">
+            Notifications & Deadline Reminders
+          </h1>
+          <p className="text-sm text-slate-600">
+            Sign in to create custom deadline reminders and track portal check-ins for your target schemes.
+          </p>
+          <Link
+            href="/auth/login"
+            className="inline-block rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            Sign In
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  async function createNew(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/reminders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        scheme_id: schemeId || null,
+        title,
+        message,
+        due_date: dueDate || null,
+      }),
+    });
+    if (res.ok) {
+      setTitle("");
+      setMessage("");
+      setSchemeId("");
+      setDueDate("");
+      notify("Reminder created.", "success");
+      await loadAll();
+    } else {
+      notify("Please fill in title and message.", "error");
+    }
+  }
+
+  async function toggleRead(id: string, isRead: boolean) {
+    await fetch("/api/reminders", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, is_read: !isRead }),
+    });
+    await loadAll();
+  }
+
+  async function removeReminder(id: string) {
+    await fetch(`/api/reminders?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    notify("Reminder removed.", "info");
+    await loadAll();
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold text-[#0F2744] flex items-center gap-2.5">
+          <Bell className="h-7 w-7 text-blue-700" />
+          Notifications & Deadline Reminders
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Stay ahead of portal check-ins, certificate renewals, and application deadlines.
+        </p>
+      </div>
+
+      <form
+        onSubmit={createNew}
+        className="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm space-y-4"
+      >
+        <h2 className="text-sm font-bold text-[#0F2744]">
+          Add Custom Reminder
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input
+            type="text"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Reminder title (e.g., Collect BDO Income Certificate)"
+            className="sm:col-span-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+          />
+          <input
+            type="date"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+            className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+          />
+          <select
+            value={schemeId}
+            onChange={(e) => setSchemeId(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+          >
+            <option value="">Link to scheme (optional)</option>
+            {schemes.map((s) => (
+              <option key={s.scheme_id} value={s.scheme_id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            required
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="Details or action note..."
+            className="sm:col-span-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+          />
+        </div>
+        <button
+          type="submit"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+        >
+          <Plus className="h-4 w-4" /> Save Reminder
+        </button>
+      </form>
+
+      <div className="space-y-3">
+        {reminders.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+            No reminders yet.
+          </div>
+        ) : (
+          reminders.map((r) => (
+            <div
+              key={r.id}
+              className={`rounded-2xl border p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                r.is_read
+                  ? "border-slate-200 bg-slate-50/70 opacity-80"
+                  : "border-blue-200 bg-white"
+              }`}
+            >
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-semibold text-sm text-[#0F2744]">
+                    {r.title}
+                  </p>
+                  {!r.is_read && (
+                    <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold text-blue-800">
+                      Active
+                    </span>
+                  )}
+                  {r.due_date && (
+                    <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                      <Calendar className="h-3.5 w-3.5" /> Due: {r.due_date}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-600">{r.message}</p>
+                {r.scheme_name && (
+                  <p className="text-[11px] font-medium text-blue-800">
+                    Scheme: {r.scheme_name}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => toggleRead(r.id, r.is_read)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  {r.is_read ? "Mark Active" : "Mark Done"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeReminder(r.id)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-500 hover:text-red-700 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}

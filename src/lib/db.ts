@@ -1,0 +1,1469 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { decryptSensitive, encryptSensitive, hashPassword } from "@/lib/crypto";
+import { SEED_SCHEMES, SEED_SERVICE_CENTERS } from "@/lib/seed-data";
+import type {
+  ApplicationStage,
+  FeedbackTicket,
+  ReminderItem,
+  SavedSchemeItem,
+  Scheme,
+  SchemeApplication,
+  SchemeDocument,
+  ServiceCenter,
+  User,
+  UserProfile,
+  UserRole,
+  VerificationLog,
+} from "@/lib/types";
+
+const globalForDb = globalThis as unknown as {
+  __govtconnect_db?: DatabaseSync;
+};
+
+function getDatabase(): DatabaseSync {
+  if (globalForDb.__govtconnect_db) {
+    return globalForDb.__govtconnect_db;
+  }
+
+  const dataDir = path.join(process.cwd(), "data");
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+
+  const dbPath = path.join(dataDir, "govtconnect.db");
+  const db = new DatabaseSync(dbPath);
+  db.exec("PRAGMA journal_mode = WAL;");
+  db.exec("PRAGMA foreign_keys = ON;");
+
+  initSchema(db);
+  seedInitialData(db);
+
+  globalForDb.__govtconnect_db = db;
+  return db;
+}
+
+function initSchema(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      email TEXT UNIQUE NOT NULL,
+      full_name TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'citizen',
+      consent_accepted INTEGER NOT NULL DEFAULT 0,
+      consent_accepted_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS profiles (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      age INTEGER,
+      gender TEXT DEFAULT '',
+      state TEXT DEFAULT '',
+      district TEXT DEFAULT '',
+      residence_type TEXT DEFAULT '',
+      occupation TEXT DEFAULT '',
+      education_level TEXT DEFAULT '',
+      annual_income_inr INTEGER,
+      social_category TEXT DEFAULT '',
+      has_disability INTEGER DEFAULT 0,
+      disability_percentage INTEGER,
+      is_student INTEGER DEFAULT 0,
+      is_farmer INTEGER DEFAULT 0,
+      is_entrepreneur INTEGER DEFAULT 0,
+      encrypted_sensitive_notes TEXT DEFAULT '',
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS schemes (
+      id TEXT PRIMARY KEY,
+      scheme_id TEXT UNIQUE NOT NULL,
+      slug TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL,
+      department TEXT NOT NULL,
+      government_level TEXT NOT NULL,
+      state_coverage TEXT NOT NULL,
+      district_coverage TEXT NOT NULL,
+      category TEXT NOT NULL,
+      target_beneficiaries TEXT NOT NULL,
+      min_age INTEGER,
+      max_age INTEGER,
+      gender_requirement TEXT NOT NULL DEFAULT 'Any',
+      income_limit_inr INTEGER,
+      income_requirement_text TEXT NOT NULL,
+      education_requirement TEXT NOT NULL,
+      occupation_requirement TEXT NOT NULL,
+      social_category_requirement TEXT NOT NULL,
+      disability_requirement TEXT NOT NULL,
+      other_eligibility TEXT NOT NULL,
+      benefits TEXT NOT NULL,
+      financial_assistance TEXT NOT NULL,
+      opening_date TEXT NOT NULL,
+      deadline TEXT NOT NULL,
+      required_documents TEXT NOT NULL,
+      application_steps TEXT NOT NULL,
+      official_url TEXT,
+      official_source TEXT NOT NULL,
+      verification_status TEXT NOT NULL,
+      is_demonstration_data INTEGER NOT NULL DEFAULT 1,
+      last_verified_date TEXT,
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS saved_schemes (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      scheme_id TEXT NOT NULL REFERENCES schemes(scheme_id) ON DELETE CASCADE,
+      notes TEXT DEFAULT '',
+      created_at TEXT NOT NULL,
+      UNIQUE(user_id, scheme_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS applications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      scheme_id TEXT NOT NULL REFERENCES schemes(scheme_id) ON DELETE CASCADE,
+      stage TEXT NOT NULL DEFAULT 'drafting',
+      reference_note TEXT DEFAULT '',
+      applied_date TEXT,
+      next_action TEXT DEFAULT '',
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, scheme_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS document_progress (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      scheme_id TEXT NOT NULL REFERENCES schemes(scheme_id) ON DELETE CASCADE,
+      document_name TEXT NOT NULL,
+      is_ready INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      UNIQUE(user_id, scheme_id, document_name)
+    );
+
+    CREATE TABLE IF NOT EXISTS reminders (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      scheme_id TEXT REFERENCES schemes(scheme_id) ON DELETE SET NULL,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      due_date TEXT,
+      is_read INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS service_centers (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      service_type TEXT NOT NULL,
+      government_level TEXT NOT NULL,
+      state TEXT NOT NULL,
+      district TEXT NOT NULL,
+      address TEXT NOT NULL,
+      timings TEXT NOT NULL,
+      helpline TEXT,
+      official_url TEXT,
+      verification_status TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS feedback_tickets (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      ticket_type TEXT NOT NULL,
+      scheme_id TEXT,
+      subject TEXT NOT NULL,
+      description TEXT NOT NULL,
+      contact_email TEXT,
+      status TEXT NOT NULL DEFAULT 'open',
+      resolution_note TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS verification_logs (
+      id TEXT PRIMARY KEY,
+      scheme_id TEXT NOT NULL REFERENCES schemes(scheme_id) ON DELETE CASCADE,
+      verifier_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      previous_status TEXT,
+      new_status TEXT NOT NULL,
+      notes TEXT NOT NULL,
+      verified_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS analytics_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL,
+      metadata TEXT DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+  `);
+}
+
+function seedInitialData(db: DatabaseSync): void {
+  const schemeCountRow = db
+    .prepare("SELECT COUNT(*) as count FROM schemes")
+    .get() as { count: number };
+
+  const now = new Date().toISOString();
+
+  if (schemeCountRow.count === 0) {
+    const insertScheme = db.prepare(`
+      INSERT INTO schemes (
+        id, scheme_id, slug, name, description, department, government_level,
+        state_coverage, district_coverage, category, target_beneficiaries,
+        min_age, max_age, gender_requirement, income_limit_inr,
+        income_requirement_text, education_requirement, occupation_requirement,
+        social_category_requirement, disability_requirement, other_eligibility,
+        benefits, financial_assistance, opening_date, deadline,
+        required_documents, application_steps, official_url, official_source,
+        verification_status, is_demonstration_data, last_verified_date, status,
+        created_at, updated_at
+      ) VALUES (
+        ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?,
+        ?, ?, ?, ?,
+        ?, ?, ?,
+        ?, ?, ?,
+        ?, ?, ?, ?,
+        ?, ?, ?, ?,
+        ?, ?, ?, ?,
+        ?, ?
+      )
+    `);
+
+    for (const s of SEED_SCHEMES) {
+      insertScheme.run(
+        crypto.randomUUID(),
+        s.scheme_id,
+        s.slug,
+        s.name,
+        s.description,
+        s.department,
+        s.government_level,
+        s.state_coverage,
+        s.district_coverage,
+        s.category,
+        JSON.stringify(s.target_beneficiaries),
+        s.min_age,
+        s.max_age,
+        s.gender_requirement,
+        s.income_limit_inr,
+        s.income_requirement_text,
+        s.education_requirement,
+        s.occupation_requirement,
+        s.social_category_requirement,
+        s.disability_requirement,
+        JSON.stringify(s.other_eligibility),
+        JSON.stringify(s.benefits),
+        s.financial_assistance,
+        s.opening_date,
+        s.deadline,
+        JSON.stringify(s.required_documents),
+        JSON.stringify(s.application_steps),
+        s.official_url,
+        s.official_source,
+        s.verification_status,
+        s.is_demonstration_data ? 1 : 0,
+        s.last_verified_date,
+        s.status,
+        now,
+        now
+      );
+    }
+  }
+
+  const serviceCountRow = db
+    .prepare("SELECT COUNT(*) as count FROM service_centers")
+    .get() as { count: number };
+
+  if (serviceCountRow.count === 0) {
+    const insertService = db.prepare(`
+      INSERT INTO service_centers (
+        id, name, service_type, government_level, state, district,
+        address, timings, helpline, official_url, verification_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    for (const sc of SEED_SERVICE_CENTERS) {
+      insertService.run(
+        crypto.randomUUID(),
+        sc.name,
+        sc.service_type,
+        sc.government_level,
+        sc.state,
+        sc.district,
+        sc.address,
+        sc.timings,
+        sc.helpline,
+        sc.official_url,
+        sc.verification_status
+      );
+    }
+  }
+
+  const userCountRow = db
+    .prepare("SELECT COUNT(*) as count FROM users")
+    .get() as { count: number };
+
+  if (userCountRow.count === 0) {
+    const demoUsers: Array<{
+      id: string;
+      email: string;
+      name: string;
+      role: UserRole;
+    }> = [
+      {
+        id: "demo-citizen-001",
+        email: "citizen@govtconnect.demo",
+        name: "Ananya Sen (Demo Citizen)",
+        role: "citizen",
+      },
+      {
+        id: "demo-verifier-001",
+        email: "verifier@govtconnect.demo",
+        name: "Subhajit Roy (Content Verifier)",
+        role: "verifier",
+      },
+      {
+        id: "demo-admin-001",
+        email: "admin@govtconnect.demo",
+        name: "GovtConnect Platform Admin",
+        role: "admin",
+      },
+    ];
+
+    const demoPassHash = hashPassword("DemoPass@2026");
+    const insertUser = db.prepare(`
+      INSERT INTO users (id, email, full_name, password_hash, role, consent_accepted, consent_accepted_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
+    `);
+
+    for (const u of demoUsers) {
+      insertUser.run(u.id, u.email, u.name, demoPassHash, u.role, now, now, now);
+    }
+
+    // Seed demo citizen profile in West Bengal
+    db.prepare(`
+      INSERT INTO profiles (
+        user_id, age, gender, state, district, residence_type, occupation,
+        education_level, annual_income_inr, social_category, has_disability,
+        disability_percentage, is_student, is_farmer, is_entrepreneur,
+        encrypted_sensitive_notes, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      "demo-citizen-001",
+      20,
+      "female",
+      "West Bengal",
+      "Kolkata",
+      "urban",
+      "Student",
+      "Undergraduate (UG)",
+      110000,
+      "General",
+      0,
+      null,
+      1,
+      0,
+      0,
+      encryptSensitive("First-generation college undergraduate exploring scholarships."),
+      now
+    );
+
+    // Seed demo saved scheme, application, reminder, and feedback ticket
+    db.prepare(`
+      INSERT INTO saved_schemes (id, user_id, scheme_id, notes, created_at)
+      VALUES (?, ?, ?, ?, ?)
+    `).run(
+      crypto.randomUUID(),
+      "demo-citizen-001",
+      "WB-HED-SVMCM-002",
+      "Prepare BDO income certificate before semester renewal.",
+      now
+    );
+
+    db.prepare(`
+      INSERT INTO applications (id, user_id, scheme_id, stage, reference_note, applied_date, next_action, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      crypto.randomUUID(),
+      "demo-citizen-001",
+      "WB-HED-SVMCM-002",
+      "documents_ready",
+      "College verification pending signature",
+      null,
+      "Upload attested marksheet & income certificate on SVMCM portal",
+      now
+    );
+
+    db.prepare(`
+      INSERT INTO reminders (id, user_id, scheme_id, title, message, due_date, is_read, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+    `).run(
+      crypto.randomUUID(),
+      "demo-citizen-001",
+      "WB-HED-SVMCM-002",
+      "Check SVMCM Renewal Window",
+      "Verify annual application opening dates on svmcm.wbhed.gov.in and keep income certificate ready.",
+      "2026-12-20",
+      now
+    );
+
+    db.prepare(`
+      INSERT INTO feedback_tickets (id, user_id, ticket_type, scheme_id, subject, description, contact_email, status, resolution_note, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      crypto.randomUUID(),
+      "demo-citizen-001",
+      "scheme_correction",
+      "WB-KOL-MUNICIPAL-SKILL-016",
+      "Verify Kolkata DUDA micro-grant ward schedule",
+      "Requesting verification of current municipal ward schedule and official link for Kolkata urban livelihood self-help group micro-grants.",
+      "citizen@govtconnect.demo",
+      "open",
+      null,
+      now
+    );
+
+    db.prepare(`
+      INSERT INTO verification_logs (id, scheme_id, verifier_id, previous_status, new_status, notes, verified_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      crypto.randomUUID(),
+      "WB-WCD-KANYASHREE-001",
+      "demo-verifier-001",
+      "unverified",
+      "demo_sample",
+      "Structured reference seeded from official department overview; marked demonstration sample until live API integration.",
+      now
+    );
+  }
+}
+
+function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function mapSchemeRow(row: Record<string, unknown>): Scheme {
+  return {
+    id: String(row.id),
+    scheme_id: String(row.scheme_id),
+    slug: String(row.slug),
+    name: String(row.name),
+    description: String(row.description),
+    department: String(row.department),
+    government_level: row.government_level as Scheme["government_level"],
+    state_coverage: String(row.state_coverage),
+    district_coverage: String(row.district_coverage),
+    category: row.category as Scheme["category"],
+    target_beneficiaries: safeJsonParse<string[]>(String(row.target_beneficiaries), []),
+    min_age: row.min_age === null ? null : Number(row.min_age),
+    max_age: row.max_age === null ? null : Number(row.max_age),
+    gender_requirement: row.gender_requirement as Scheme["gender_requirement"],
+    income_limit_inr: row.income_limit_inr === null ? null : Number(row.income_limit_inr),
+    income_requirement_text: String(row.income_requirement_text),
+    education_requirement: String(row.education_requirement),
+    occupation_requirement: String(row.occupation_requirement),
+    social_category_requirement: String(row.social_category_requirement),
+    disability_requirement: String(row.disability_requirement),
+    other_eligibility: safeJsonParse<string[]>(String(row.other_eligibility), []),
+    benefits: safeJsonParse<string[]>(String(row.benefits), []),
+    financial_assistance: String(row.financial_assistance),
+    opening_date: String(row.opening_date),
+    deadline: String(row.deadline),
+    required_documents: safeJsonParse<SchemeDocument[]>(String(row.required_documents), []),
+    application_steps: safeJsonParse<string[]>(String(row.application_steps), []),
+    official_url: row.official_url ? String(row.official_url) : null,
+    official_source: String(row.official_source),
+    verification_status: row.verification_status as Scheme["verification_status"],
+    is_demonstration_data: Boolean(row.is_demonstration_data),
+    last_verified_date: row.last_verified_date ? String(row.last_verified_date) : null,
+    status: row.status as Scheme["status"],
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  };
+}
+
+// ---------- SCHEMES ----------
+export interface SchemeFilterParams {
+  q?: string;
+  state?: string;
+  category?: string;
+  level?: string;
+  gender?: string;
+  occupation?: string;
+  education?: string;
+  maxIncome?: number | null;
+  age?: number | null;
+  verification?: string;
+  status?: string;
+}
+
+export function listSchemes(filters: SchemeFilterParams = {}): Scheme[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare("SELECT * FROM schemes ORDER BY is_demonstration_data ASC, name ASC")
+    .all() as Record<string, unknown>[];
+
+  let schemes = rows.map(mapSchemeRow);
+
+  if (filters.q && filters.q.trim()) {
+    const q = filters.q.trim().toLowerCase();
+    schemes = schemes.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.description.toLowerCase().includes(q) ||
+        s.scheme_id.toLowerCase().includes(q) ||
+        s.department.toLowerCase().includes(q) ||
+        s.target_beneficiaries.some((b) => b.toLowerCase().includes(q)) ||
+        s.benefits.some((b) => b.toLowerCase().includes(q))
+    );
+  }
+
+  if (filters.state && filters.state !== "All") {
+    schemes = schemes.filter(
+      (s) =>
+        s.state_coverage === "All India" ||
+        s.state_coverage.toLowerCase() === filters.state!.toLowerCase()
+    );
+  }
+
+  if (filters.category && filters.category !== "All") {
+    schemes = schemes.filter((s) => s.category === filters.category);
+  }
+
+  if (filters.level && filters.level !== "All") {
+    schemes = schemes.filter((s) => s.government_level === filters.level);
+  }
+
+  if (filters.gender && filters.gender !== "Any" && filters.gender !== "All") {
+    schemes = schemes.filter(
+      (s) =>
+        s.gender_requirement === "Any" ||
+        s.gender_requirement.toLowerCase() === filters.gender!.toLowerCase()
+    );
+  }
+
+  if (filters.occupation && filters.occupation !== "All") {
+    const occ = filters.occupation.toLowerCase();
+    schemes = schemes.filter(
+      (s) =>
+        s.occupation_requirement === "Any" ||
+        s.occupation_requirement.toLowerCase().includes(occ) ||
+        occ.includes(s.occupation_requirement.toLowerCase())
+    );
+  }
+
+  if (filters.education && filters.education !== "All") {
+    const edu = filters.education.toLowerCase();
+    schemes = schemes.filter(
+      (s) =>
+        s.education_requirement === "Any" ||
+        s.education_requirement.toLowerCase().includes(edu)
+    );
+  }
+
+  if (filters.age !== undefined && filters.age !== null && !Number.isNaN(filters.age)) {
+    const age = filters.age;
+    schemes = schemes.filter(
+      (s) =>
+        (s.min_age === null || age >= s.min_age) &&
+        (s.max_age === null || age <= s.max_age)
+    );
+  }
+
+  if (
+    filters.maxIncome !== undefined &&
+    filters.maxIncome !== null &&
+    !Number.isNaN(filters.maxIncome)
+  ) {
+    const inc = filters.maxIncome;
+    schemes = schemes.filter(
+      (s) => s.income_limit_inr === null || inc <= s.income_limit_inr
+    );
+  }
+
+  if (filters.verification && filters.verification !== "All") {
+    schemes = schemes.filter((s) => s.verification_status === filters.verification);
+  }
+
+  if (filters.status && filters.status !== "All") {
+    schemes = schemes.filter((s) => s.status === filters.status);
+  }
+
+  return schemes;
+}
+
+export function getSchemeBySlugOrId(slugOrId: string): Scheme | null {
+  const db = getDatabase();
+  const row = db
+    .prepare("SELECT * FROM schemes WHERE slug = ? OR scheme_id = ? OR id = ? LIMIT 1")
+    .get(slugOrId, slugOrId, slugOrId) as Record<string, unknown> | undefined;
+  return row ? mapSchemeRow(row) : null;
+}
+
+export function createScheme(
+  input: Omit<Scheme, "id" | "created_at" | "updated_at">
+): Scheme {
+  const db = getDatabase();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO schemes (
+      id, scheme_id, slug, name, description, department, government_level,
+      state_coverage, district_coverage, category, target_beneficiaries,
+      min_age, max_age, gender_requirement, income_limit_inr,
+      income_requirement_text, education_requirement, occupation_requirement,
+      social_category_requirement, disability_requirement, other_eligibility,
+      benefits, financial_assistance, opening_date, deadline,
+      required_documents, application_steps, official_url, official_source,
+      verification_status, is_demonstration_data, last_verified_date, status,
+      created_at, updated_at
+    ) VALUES (
+      ?, ?, ?, ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?, ?, ?,
+      ?, ?
+    )
+  `).run(
+    id,
+    input.scheme_id,
+    input.slug,
+    input.name,
+    input.description,
+    input.department,
+    input.government_level,
+    input.state_coverage,
+    input.district_coverage,
+    input.category,
+    JSON.stringify(input.target_beneficiaries),
+    input.min_age,
+    input.max_age,
+    input.gender_requirement,
+    input.income_limit_inr,
+    input.income_requirement_text,
+    input.education_requirement,
+    input.occupation_requirement,
+    input.social_category_requirement,
+    input.disability_requirement,
+    JSON.stringify(input.other_eligibility),
+    JSON.stringify(input.benefits),
+    input.financial_assistance,
+    input.opening_date,
+    input.deadline,
+    JSON.stringify(input.required_documents),
+    JSON.stringify(input.application_steps),
+    input.official_url,
+    input.official_source,
+    input.verification_status,
+    input.is_demonstration_data ? 1 : 0,
+    input.last_verified_date,
+    input.status,
+    now,
+    now
+  );
+  return getSchemeBySlugOrId(input.scheme_id)!;
+}
+
+export function updateScheme(
+  schemeId: string,
+  patch: Partial<Omit<Scheme, "id" | "scheme_id" | "created_at" | "updated_at">>
+): Scheme | null {
+  const existing = getSchemeBySlugOrId(schemeId);
+  if (!existing) return null;
+  const db = getDatabase();
+  const merged = { ...existing, ...patch };
+  const now = new Date().toISOString();
+
+  db.prepare(`
+    UPDATE schemes SET
+      name = ?, description = ?, department = ?, government_level = ?,
+      state_coverage = ?, district_coverage = ?, category = ?,
+      target_beneficiaries = ?, min_age = ?, max_age = ?,
+      gender_requirement = ?, income_limit_inr = ?, income_requirement_text = ?,
+      education_requirement = ?, occupation_requirement = ?,
+      social_category_requirement = ?, disability_requirement = ?,
+      other_eligibility = ?, benefits = ?, financial_assistance = ?,
+      opening_date = ?, deadline = ?, required_documents = ?,
+      application_steps = ?, official_url = ?, official_source = ?,
+      verification_status = ?, is_demonstration_data = ?,
+      last_verified_date = ?, status = ?, updated_at = ?
+    WHERE scheme_id = ?
+  `).run(
+    merged.name,
+    merged.description,
+    merged.department,
+    merged.government_level,
+    merged.state_coverage,
+    merged.district_coverage,
+    merged.category,
+    JSON.stringify(merged.target_beneficiaries),
+    merged.min_age,
+    merged.max_age,
+    merged.gender_requirement,
+    merged.income_limit_inr,
+    merged.income_requirement_text,
+    merged.education_requirement,
+    merged.occupation_requirement,
+    merged.social_category_requirement,
+    merged.disability_requirement,
+    JSON.stringify(merged.other_eligibility),
+    JSON.stringify(merged.benefits),
+    merged.financial_assistance,
+    merged.opening_date,
+    merged.deadline,
+    JSON.stringify(merged.required_documents),
+    JSON.stringify(merged.application_steps),
+    merged.official_url,
+    merged.official_source,
+    merged.verification_status,
+    merged.is_demonstration_data ? 1 : 0,
+    merged.last_verified_date,
+    merged.status,
+    now,
+    existing.scheme_id
+  );
+
+  return getSchemeBySlugOrId(existing.scheme_id);
+}
+
+export function deleteScheme(schemeId: string): boolean {
+  const db = getDatabase();
+  const res = db.prepare("DELETE FROM schemes WHERE scheme_id = ?").run(schemeId);
+  return res.changes > 0;
+}
+
+// ---------- USERS & AUTH ----------
+export function findUserByEmail(
+  email: string
+): (User & { password_hash: string }) | null {
+  const db = getDatabase();
+  const row = db
+    .prepare("SELECT * FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1")
+    .get(email.trim()) as Record<string, unknown> | undefined;
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    email: String(row.email),
+    full_name: String(row.full_name),
+    password_hash: String(row.password_hash),
+    role: row.role as UserRole,
+    consent_accepted: Boolean(row.consent_accepted),
+    consent_accepted_at: row.consent_accepted_at ? String(row.consent_accepted_at) : null,
+    created_at: String(row.created_at),
+  };
+}
+
+export function findUserById(userId: string): User | null {
+  const db = getDatabase();
+  const row = db
+    .prepare(
+      "SELECT id, email, full_name, role, consent_accepted, consent_accepted_at, created_at FROM users WHERE id = ? LIMIT 1"
+    )
+    .get(userId) as Record<string, unknown> | undefined;
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    email: String(row.email),
+    full_name: String(row.full_name),
+    role: row.role as UserRole,
+    consent_accepted: Boolean(row.consent_accepted),
+    consent_accepted_at: row.consent_accepted_at ? String(row.consent_accepted_at) : null,
+    created_at: String(row.created_at),
+  };
+}
+
+export function createUser(params: {
+  email: string;
+  full_name: string;
+  password: string;
+  consent_accepted: boolean;
+}): User {
+  const db = getDatabase();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const passHash = hashPassword(params.password);
+  db.prepare(`
+    INSERT INTO users (id, email, full_name, password_hash, role, consent_accepted, consent_accepted_at, created_at, updated_at)
+    VALUES (?, ?, ?, ?, 'citizen', ?, ?, ?, ?)
+  `).run(
+    id,
+    params.email.trim().toLowerCase(),
+    params.full_name.trim(),
+    passHash,
+    params.consent_accepted ? 1 : 0,
+    params.consent_accepted ? now : null,
+    now,
+    now
+  );
+
+  db.prepare(`
+    INSERT INTO profiles (user_id, updated_at) VALUES (?, ?)
+  `).run(id, now);
+
+  return findUserById(id)!;
+}
+
+export function createSession(userId: string): { id: string; expires_at: string } {
+  const db = getDatabase();
+  const id = crypto.randomUUID();
+  const now = new Date();
+  const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  db.prepare(`
+    INSERT INTO sessions (id, user_id, expires_at, created_at)
+    VALUES (?, ?, ?, ?)
+  `).run(id, userId, expires, now.toISOString());
+  return { id, expires_at: expires };
+}
+
+export function getUserBySessionId(sessionId: string): User | null {
+  const db = getDatabase();
+  const row = db
+    .prepare(
+      `SELECT u.id, u.email, u.full_name, u.role, u.consent_accepted, u.consent_accepted_at, u.created_at, s.expires_at
+       FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.id = ? LIMIT 1`
+    )
+    .get(sessionId) as Record<string, unknown> | undefined;
+  if (!row) return null;
+  if (new Date(String(row.expires_at)).getTime() < Date.now()) {
+    db.prepare("DELETE FROM sessions WHERE id = ?").run(sessionId);
+    return null;
+  }
+  return {
+    id: String(row.id),
+    email: String(row.email),
+    full_name: String(row.full_name),
+    role: row.role as UserRole,
+    consent_accepted: Boolean(row.consent_accepted),
+    consent_accepted_at: row.consent_accepted_at ? String(row.consent_accepted_at) : null,
+    created_at: String(row.created_at),
+  };
+}
+
+export function deleteSession(sessionId: string): void {
+  const db = getDatabase();
+  db.prepare("DELETE FROM sessions WHERE id = ?").run(sessionId);
+}
+
+export function deleteUserAccount(userId: string): boolean {
+  const db = getDatabase();
+  const res = db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+  return res.changes > 0;
+}
+
+// ---------- PROFILES ----------
+export function getProfile(userId: string): UserProfile {
+  const db = getDatabase();
+  const row = db
+    .prepare("SELECT * FROM profiles WHERE user_id = ? LIMIT 1")
+    .get(userId) as Record<string, unknown> | undefined;
+  if (!row) {
+    return {
+      user_id: userId,
+      age: null,
+      gender: "",
+      state: "",
+      district: "",
+      residence_type: "",
+      occupation: "",
+      education_level: "",
+      annual_income_inr: null,
+      social_category: "",
+      has_disability: false,
+      disability_percentage: null,
+      is_student: false,
+      is_farmer: false,
+      is_entrepreneur: false,
+      household_context_note: "",
+    };
+  }
+  return {
+    user_id: String(row.user_id),
+    age: row.age === null ? null : Number(row.age),
+    gender: (row.gender as UserProfile["gender"]) || "",
+    state: String(row.state || ""),
+    district: String(row.district || ""),
+    residence_type: (row.residence_type as UserProfile["residence_type"]) || "",
+    occupation: String(row.occupation || ""),
+    education_level: String(row.education_level || ""),
+    annual_income_inr: row.annual_income_inr === null ? null : Number(row.annual_income_inr),
+    social_category: String(row.social_category || ""),
+    has_disability: Boolean(row.has_disability),
+    disability_percentage:
+      row.disability_percentage === null ? null : Number(row.disability_percentage),
+    is_student: Boolean(row.is_student),
+    is_farmer: Boolean(row.is_farmer),
+    is_entrepreneur: Boolean(row.is_entrepreneur),
+    household_context_note: decryptSensitive(
+      row.encrypted_sensitive_notes ? String(row.encrypted_sensitive_notes) : ""
+    ),
+    updated_at: String(row.updated_at),
+  };
+}
+
+export function upsertProfile(userId: string, data: Partial<UserProfile>): UserProfile {
+  const db = getDatabase();
+  const current = getProfile(userId);
+  const merged = { ...current, ...data };
+  const now = new Date().toISOString();
+  const encryptedNotes = encryptSensitive(merged.household_context_note || "");
+
+  db.prepare(`
+    INSERT INTO profiles (
+      user_id, age, gender, state, district, residence_type, occupation,
+      education_level, annual_income_inr, social_category, has_disability,
+      disability_percentage, is_student, is_farmer, is_entrepreneur,
+      encrypted_sensitive_notes, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET
+      age = excluded.age,
+      gender = excluded.gender,
+      state = excluded.state,
+      district = excluded.district,
+      residence_type = excluded.residence_type,
+      occupation = excluded.occupation,
+      education_level = excluded.education_level,
+      annual_income_inr = excluded.annual_income_inr,
+      social_category = excluded.social_category,
+      has_disability = excluded.has_disability,
+      disability_percentage = excluded.disability_percentage,
+      is_student = excluded.is_student,
+      is_farmer = excluded.is_farmer,
+      is_entrepreneur = excluded.is_entrepreneur,
+      encrypted_sensitive_notes = excluded.encrypted_sensitive_notes,
+      updated_at = excluded.updated_at
+  `).run(
+    userId,
+    merged.age,
+    merged.gender || "",
+    merged.state || "",
+    merged.district || "",
+    merged.residence_type || "",
+    merged.occupation || "",
+    merged.education_level || "",
+    merged.annual_income_inr,
+    merged.social_category || "",
+    merged.has_disability ? 1 : 0,
+    merged.disability_percentage,
+    merged.is_student ? 1 : 0,
+    merged.is_farmer ? 1 : 0,
+    merged.is_entrepreneur ? 1 : 0,
+    encryptedNotes,
+    now
+  );
+
+  return getProfile(userId);
+}
+
+// ---------- SAVED SCHEMES ----------
+export function listSavedSchemes(userId: string): SavedSchemeItem[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare(
+      `SELECT ss.*, s.* FROM saved_schemes ss
+       JOIN schemes s ON s.scheme_id = ss.scheme_id
+       WHERE ss.user_id = ?
+       ORDER BY ss.created_at DESC`
+    )
+    .all(userId) as Record<string, unknown>[];
+
+  // Re-query cleanly to avoid column id collision
+  const savedRows = db
+    .prepare("SELECT * FROM saved_schemes WHERE user_id = ? ORDER BY created_at DESC")
+    .all(userId) as Record<string, unknown>[];
+
+  void rows;
+  return savedRows.map((r) => ({
+    id: String(r.id),
+    user_id: String(r.user_id),
+    scheme_id: String(r.scheme_id),
+    notes: String(r.notes || ""),
+    created_at: String(r.created_at),
+    scheme: getSchemeBySlugOrId(String(r.scheme_id)) ?? undefined,
+  }));
+}
+
+export function toggleSavedScheme(
+  userId: string,
+  schemeId: string,
+  notes?: string
+): { saved: boolean } {
+  const db = getDatabase();
+  const existing = db
+    .prepare("SELECT id FROM saved_schemes WHERE user_id = ? AND scheme_id = ?")
+    .get(userId, schemeId) as { id: string } | undefined;
+
+  if (existing && notes === undefined) {
+    db.prepare("DELETE FROM saved_schemes WHERE id = ?").run(existing.id);
+    return { saved: false };
+  }
+  if (existing && notes !== undefined) {
+    db.prepare("UPDATE saved_schemes SET notes = ? WHERE id = ?").run(notes, existing.id);
+    return { saved: true };
+  }
+  db.prepare(
+    "INSERT INTO saved_schemes (id, user_id, scheme_id, notes, created_at) VALUES (?, ?, ?, ?, ?)"
+  ).run(crypto.randomUUID(), userId, schemeId, notes || "", new Date().toISOString());
+  return { saved: true };
+}
+
+// ---------- APPLICATIONS ----------
+export function listApplications(userId: string): SchemeApplication[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare("SELECT * FROM applications WHERE user_id = ? ORDER BY updated_at DESC")
+    .all(userId) as Record<string, unknown>[];
+
+  return rows.map((r) => ({
+    id: String(r.id),
+    user_id: String(r.user_id),
+    scheme_id: String(r.scheme_id),
+    stage: r.stage as ApplicationStage,
+    reference_note: String(r.reference_note || ""),
+    applied_date: r.applied_date ? String(r.applied_date) : null,
+    next_action: String(r.next_action || ""),
+    updated_at: String(r.updated_at),
+    scheme: getSchemeBySlugOrId(String(r.scheme_id)) ?? undefined,
+  }));
+}
+
+export function upsertApplication(params: {
+  user_id: string;
+  scheme_id: string;
+  stage: ApplicationStage;
+  reference_note?: string;
+  applied_date?: string | null;
+  next_action?: string;
+}): SchemeApplication {
+  const db = getDatabase();
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO applications (id, user_id, scheme_id, stage, reference_note, applied_date, next_action, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, scheme_id) DO UPDATE SET
+      stage = excluded.stage,
+      reference_note = excluded.reference_note,
+      applied_date = excluded.applied_date,
+      next_action = excluded.next_action,
+      updated_at = excluded.updated_at
+  `).run(
+    crypto.randomUUID(),
+    params.user_id,
+    params.scheme_id,
+    params.stage,
+    params.reference_note || "",
+    params.applied_date || null,
+    params.next_action || "",
+    now
+  );
+
+  const row = db
+    .prepare("SELECT * FROM applications WHERE user_id = ? AND scheme_id = ?")
+    .get(params.user_id, params.scheme_id) as Record<string, unknown>;
+
+  return {
+    id: String(row.id),
+    user_id: String(row.user_id),
+    scheme_id: String(row.scheme_id),
+    stage: row.stage as ApplicationStage,
+    reference_note: String(row.reference_note || ""),
+    applied_date: row.applied_date ? String(row.applied_date) : null,
+    next_action: String(row.next_action || ""),
+    updated_at: String(row.updated_at),
+    scheme: getSchemeBySlugOrId(String(row.scheme_id)) ?? undefined,
+  };
+}
+
+export function deleteApplication(userId: string, schemeId: string): boolean {
+  const db = getDatabase();
+  const res = db
+    .prepare("DELETE FROM applications WHERE user_id = ? AND scheme_id = ?")
+    .run(userId, schemeId);
+  return res.changes > 0;
+}
+
+// ---------- DOCUMENT PROGRESS ----------
+export function getDocumentProgress(userId: string): Record<string, boolean> {
+  const db = getDatabase();
+  const rows = db
+    .prepare("SELECT scheme_id, document_name, is_ready FROM document_progress WHERE user_id = ?")
+    .all(userId) as Array<{ scheme_id: string; document_name: string; is_ready: number }>;
+
+  const map: Record<string, boolean> = {};
+  for (const r of rows) {
+    map[`${r.scheme_id}::${r.document_name}`] = Boolean(r.is_ready);
+  }
+  return map;
+}
+
+export function setDocumentProgress(
+  userId: string,
+  schemeId: string,
+  documentName: string,
+  isReady: boolean
+): void {
+  const db = getDatabase();
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO document_progress (id, user_id, scheme_id, document_name, is_ready, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(user_id, scheme_id, document_name) DO UPDATE SET
+      is_ready = excluded.is_ready,
+      updated_at = excluded.updated_at
+  `).run(crypto.randomUUID(), userId, schemeId, documentName, isReady ? 1 : 0, now);
+}
+
+// ---------- REMINDERS ----------
+export function listReminders(userId: string): ReminderItem[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare(
+      `SELECT r.*, s.name as scheme_name
+       FROM reminders r
+       LEFT JOIN schemes s ON s.scheme_id = r.scheme_id
+       WHERE r.user_id = ?
+       ORDER BY r.is_read ASC, r.created_at DESC`
+    )
+    .all(userId) as Record<string, unknown>[];
+
+  return rows.map((r) => ({
+    id: String(r.id),
+    user_id: String(r.user_id),
+    scheme_id: r.scheme_id ? String(r.scheme_id) : null,
+    title: String(r.title),
+    message: String(r.message),
+    due_date: r.due_date ? String(r.due_date) : null,
+    is_read: Boolean(r.is_read),
+    created_at: String(r.created_at),
+    scheme_name: r.scheme_name ? String(r.scheme_name) : undefined,
+  }));
+}
+
+export function createReminder(params: {
+  user_id: string;
+  scheme_id?: string | null;
+  title: string;
+  message: string;
+  due_date?: string | null;
+}): ReminderItem {
+  const db = getDatabase();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO reminders (id, user_id, scheme_id, title, message, due_date, is_read, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+  `).run(
+    id,
+    params.user_id,
+    params.scheme_id || null,
+    params.title,
+    params.message,
+    params.due_date || null,
+    now
+  );
+  return listReminders(params.user_id).find((r) => r.id === id)!;
+}
+
+export function markReminderRead(userId: string, reminderId: string, isRead = true): void {
+  const db = getDatabase();
+  db.prepare("UPDATE reminders SET is_read = ? WHERE id = ? AND user_id = ?").run(
+    isRead ? 1 : 0,
+    reminderId,
+    userId
+  );
+}
+
+export function deleteReminder(userId: string, reminderId: string): void {
+  const db = getDatabase();
+  db.prepare("DELETE FROM reminders WHERE id = ? AND user_id = ?").run(
+    reminderId,
+    userId
+  );
+}
+
+// ---------- SERVICE CENTERS ----------
+export function listServiceCenters(filters?: {
+  state?: string;
+  district?: string;
+  q?: string;
+}): ServiceCenter[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare("SELECT * FROM service_centers ORDER BY state ASC, district ASC, name ASC")
+    .all() as Record<string, unknown>[];
+
+  let items: ServiceCenter[] = rows.map((r) => ({
+    id: String(r.id),
+    name: String(r.name),
+    service_type: String(r.service_type),
+    government_level: r.government_level as ServiceCenter["government_level"],
+    state: String(r.state),
+    district: String(r.district),
+    address: String(r.address),
+    timings: String(r.timings),
+    helpline: r.helpline ? String(r.helpline) : null,
+    official_url: r.official_url ? String(r.official_url) : null,
+    verification_status: r.verification_status as ServiceCenter["verification_status"],
+  }));
+
+  if (filters?.state && filters.state !== "All") {
+    items = items.filter(
+      (i) => i.state === "All India" || i.state === filters.state
+    );
+  }
+  if (filters?.district && filters.district !== "All") {
+    items = items.filter(
+      (i) => i.district === "All Districts" || i.district === filters.district
+    );
+  }
+  if (filters?.q && filters.q.trim()) {
+    const q = filters.q.trim().toLowerCase();
+    items = items.filter(
+      (i) =>
+        i.name.toLowerCase().includes(q) ||
+        i.service_type.toLowerCase().includes(q) ||
+        i.district.toLowerCase().includes(q) ||
+        i.address.toLowerCase().includes(q)
+    );
+  }
+  return items;
+}
+
+// ---------- FEEDBACK & SUPPORT ----------
+export function listFeedbackTickets(userId?: string): FeedbackTicket[] {
+  const db = getDatabase();
+  const rows = userId
+    ? (db
+        .prepare("SELECT * FROM feedback_tickets WHERE user_id = ? ORDER BY created_at DESC")
+        .all(userId) as Record<string, unknown>[])
+    : (db
+        .prepare("SELECT * FROM feedback_tickets ORDER BY created_at DESC")
+        .all() as Record<string, unknown>[]);
+
+  return rows.map((r) => ({
+    id: String(r.id),
+    user_id: r.user_id ? String(r.user_id) : null,
+    ticket_type: r.ticket_type as FeedbackTicket["ticket_type"],
+    scheme_id: r.scheme_id ? String(r.scheme_id) : null,
+    subject: String(r.subject),
+    description: String(r.description),
+    contact_email: r.contact_email ? String(r.contact_email) : null,
+    status: r.status as FeedbackTicket["status"],
+    resolution_note: r.resolution_note ? String(r.resolution_note) : null,
+    created_at: String(r.created_at),
+  }));
+}
+
+export function createFeedbackTicket(params: {
+  user_id?: string | null;
+  ticket_type: FeedbackTicket["ticket_type"];
+  scheme_id?: string | null;
+  subject: string;
+  description: string;
+  contact_email?: string | null;
+}): FeedbackTicket {
+  const db = getDatabase();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO feedback_tickets (id, user_id, ticket_type, scheme_id, subject, description, contact_email, status, resolution_note, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'open', NULL, ?)
+  `).run(
+    id,
+    params.user_id || null,
+    params.ticket_type,
+    params.scheme_id || null,
+    params.subject,
+    params.description,
+    params.contact_email || null,
+    now
+  );
+  return listFeedbackTickets().find((t) => t.id === id)!;
+}
+
+export function updateFeedbackTicketStatus(
+  ticketId: string,
+  status: FeedbackTicket["status"],
+  resolutionNote?: string
+): void {
+  const db = getDatabase();
+  db.prepare(
+    "UPDATE feedback_tickets SET status = ?, resolution_note = ? WHERE id = ?"
+  ).run(status, resolutionNote || null, ticketId);
+}
+
+// ---------- CONTENT VERIFICATION & ANALYTICS ----------
+export function listVerificationLogs(schemeId?: string): VerificationLog[] {
+  const db = getDatabase();
+  const rows = schemeId
+    ? (db
+        .prepare(
+          `SELECT vl.*, u.full_name as verifier_name
+           FROM verification_logs vl
+           LEFT JOIN users u ON u.id = vl.verifier_id
+           WHERE vl.scheme_id = ?
+           ORDER BY vl.verified_at DESC`
+        )
+        .all(schemeId) as Record<string, unknown>[])
+    : (db
+        .prepare(
+          `SELECT vl.*, u.full_name as verifier_name
+           FROM verification_logs vl
+           LEFT JOIN users u ON u.id = vl.verifier_id
+           ORDER BY vl.verified_at DESC
+           LIMIT 50`
+        )
+        .all() as Record<string, unknown>[]);
+
+  return rows.map((r) => ({
+    id: String(r.id),
+    scheme_id: String(r.scheme_id),
+    verifier_id: r.verifier_id ? String(r.verifier_id) : null,
+    verifier_name: r.verifier_name ? String(r.verifier_name) : "System",
+    previous_status: r.previous_status ? String(r.previous_status) : null,
+    new_status: String(r.new_status),
+    notes: String(r.notes),
+    verified_at: String(r.verified_at),
+  }));
+}
+
+export function verifySchemeContent(params: {
+  scheme_id: string;
+  verifier_id: string;
+  new_status: Scheme["verification_status"];
+  scheme_status?: Scheme["status"];
+  notes: string;
+  is_demonstration_data?: boolean;
+}): Scheme | null {
+  const existing = getSchemeBySlugOrId(params.scheme_id);
+  if (!existing) return null;
+
+  const db = getDatabase();
+  const now = new Date().toISOString();
+  const today = now.slice(0, 10);
+
+  db.prepare(`
+    INSERT INTO verification_logs (id, scheme_id, verifier_id, previous_status, new_status, notes, verified_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    crypto.randomUUID(),
+    existing.scheme_id,
+    params.verifier_id,
+    existing.verification_status,
+    params.new_status,
+    params.notes,
+    now
+  );
+
+  return updateScheme(existing.scheme_id, {
+    verification_status: params.new_status,
+    status: params.scheme_status ?? existing.status,
+    last_verified_date: params.new_status === "unverified" ? existing.last_verified_date : today,
+    is_demonstration_data:
+      params.is_demonstration_data ?? (params.new_status !== "verified_official"),
+  });
+}
+
+export function recordAnalyticsEvent(
+  eventType: string,
+  metadata: Record<string, unknown> = {}
+): void {
+  try {
+    const db = getDatabase();
+    db.prepare(
+      "INSERT INTO analytics_events (event_type, metadata, created_at) VALUES (?, ?, ?)"
+    ).run(eventType, JSON.stringify(metadata), new Date().toISOString());
+  } catch {
+    // Non-blocking analytics
+  }
+}
+
+export function getAdminAnalytics() {
+  const db = getDatabase();
+  const schemes = listSchemes();
+  const usersCount = (
+    db.prepare("SELECT COUNT(*) as c FROM users").get() as { c: number }
+  ).c;
+  const applicationsCount = (
+    db.prepare("SELECT COUNT(*) as c FROM applications").get() as { c: number }
+  ).c;
+  const openTicketsCount = (
+    db
+      .prepare("SELECT COUNT(*) as c FROM feedback_tickets WHERE status != 'resolved'")
+      .get() as { c: number }
+  ).c;
+  const recentEvents = db
+    .prepare("SELECT event_type, COUNT(*) as count FROM analytics_events GROUP BY event_type")
+    .all() as Array<{ event_type: string; count: number }>;
+
+  const byCategory: Record<string, number> = {};
+  const byVerification: Record<string, number> = {};
+  for (const s of schemes) {
+    byCategory[s.category] = (byCategory[s.category] || 0) + 1;
+    byVerification[s.verification_status] =
+      (byVerification[s.verification_status] || 0) + 1;
+  }
+
+  return {
+    totalSchemes: schemes.length,
+    totalUsers: usersCount,
+    totalApplications: applicationsCount,
+    openTicketsCount,
+    byCategory,
+    byVerification,
+    recentEvents,
+  };
+}
+
+export function exportUserData(userId: string) {
+  const user = findUserById(userId);
+  if (!user) return null;
+  return {
+    exportedAt: new Date().toISOString(),
+    platformNotice:
+      "GovtConnect Personal Data Export. Never share passwords or sensitive IDs.",
+    account: user,
+    profile: getProfile(userId),
+    savedSchemes: listSavedSchemes(userId).map((s) => ({
+      scheme_id: s.scheme_id,
+      scheme_name: s.scheme?.name,
+      notes: s.notes,
+      saved_at: s.created_at,
+    })),
+    applications: listApplications(userId).map((a) => ({
+      scheme_id: a.scheme_id,
+      scheme_name: a.scheme?.name,
+      stage: a.stage,
+      reference_note: a.reference_note,
+      applied_date: a.applied_date,
+      next_action: a.next_action,
+    })),
+    reminders: listReminders(userId),
+    feedbackTickets: listFeedbackTickets(userId),
+  };
+}
