@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ExternalLink, MapPin } from "lucide-react";
 import type { Scheme } from "@/lib/types";
 import { INDIAN_STATES_AND_UTS } from "@/lib/constants/geography";
+import { useApp } from "@/components/AppProvider";
 
 interface MapNode {
   state: string;
@@ -61,7 +62,27 @@ export function StateDiscoverySection({
   title: string;
   subtitle: string;
 }) {
-  const [selectedState, setSelectedState] = useState<string>("West Bengal");
+  const { isClientHydrated, currentNavId, getEntryPageState, setEntryPageState } =
+    useApp();
+  const [selectedState, setSelectedState] = useState<string>(() => {
+    const saved = isClientHydrated
+      ? getEntryPageState<string>("home_state_discovery")
+      : null;
+    return saved || "West Bengal";
+  });
+
+  useLayoutEffect(() => {
+    const saved = getEntryPageState<string>("home_state_discovery");
+    if (!saved) return;
+    queueMicrotask(() => {
+      setSelectedState(saved);
+    });
+  }, [currentNavId, getEntryPageState]);
+
+  useEffect(() => {
+    if (!isClientHydrated) return;
+    setEntryPageState("home_state_discovery", selectedState);
+  }, [isClientHydrated, selectedState, setEntryPageState]);
 
   const stateInfo = useMemo(
     () => INDIAN_STATES_AND_UTS.find((s) => s.name === selectedState),

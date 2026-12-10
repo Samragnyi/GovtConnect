@@ -2,7 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { decryptSensitive, encryptSensitive, hashPassword } from "@/lib/crypto";
+import {
+  decryptSensitive,
+  encryptSensitive,
+  generateOtpCode,
+  hashChallengeCode,
+  hashPassword,
+  verifyChallengeCodeHash,
+} from "@/lib/crypto";
+import { normalizeMobileNumber, parseAuthIdentifier } from "@/lib/validation";
 import { SEED_SCHEMES, SEED_SERVICE_CENTERS } from "@/lib/seed-data";
 import type {
   ApplicationStage,
@@ -49,12 +57,18 @@ function initSchema(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
-      email TEXT UNIQUE NOT NULL,
+      email TEXT,
+      mobile_number TEXT,
       full_name TEXT NOT NULL,
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'citizen',
+      preferred_language TEXT NOT NULL DEFAULT 'en',
+      onboarding_completed INTEGER NOT NULL DEFAULT 0,
       consent_accepted INTEGER NOT NULL DEFAULT 0,
       consent_accepted_at TEXT,
+      privacy_policy_accepted_at TEXT,
+      terms_accepted_at TEXT,
+      optional_data_consent INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -69,13 +83,17 @@ function initSchema(db: DatabaseSync): void {
     CREATE TABLE IF NOT EXISTS profiles (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       age INTEGER,
+      date_of_birth TEXT DEFAULT '',
       gender TEXT DEFAULT '',
+      marital_status TEXT DEFAULT '',
       state TEXT DEFAULT '',
       district TEXT DEFAULT '',
       residence_type TEXT DEFAULT '',
       occupation TEXT DEFAULT '',
       education_level TEXT DEFAULT '',
       annual_income_inr INTEGER,
+      income_range TEXT DEFAULT '',
+      income_category TEXT DEFAULT '',
       social_category TEXT DEFAULT '',
       has_disability INTEGER DEFAULT 0,
       disability_percentage INTEGER,
@@ -84,6 +102,19 @@ function initSchema(db: DatabaseSync): void {
       is_entrepreneur INTEGER DEFAULT 0,
       encrypted_sensitive_notes TEXT DEFAULT '',
       updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS auth_challenges (
+      id TEXT PRIMARY KEY,
+      user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+      identifier TEXT NOT NULL,
+      channel TEXT NOT NULL,
+      purpose TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT NOT NULL,
+      consumed_at TEXT,
+      created_at TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS schemes (
@@ -210,6 +241,102 @@ function initSchema(db: DatabaseSync): void {
       created_at TEXT NOT NULL
     );
   `);
+
+  migrateExistingSchema(db);
+}
+
+function migrateExistingSchema(db: DatabaseSync): void {
+  const userColumns = db.prepare("PRAGMA table_info(users)").all() as Array<{
+    name: string;
+    notnull: number;
+  }>;
+  const emailCol = userColumns.find((c) => c.name === "email");
+  const hasMobileCol = userColumns.some((c) => c.name === "mobile_number");
+
+  if ((emailCol && emailCol.notnull === 1) || !hasMobileCol) {
+    db.exec("PRAGMA foreign_keys = OFF;");
+    db.exec("BEGIN TRANSACTION;");
+    try {
+      db.exec(`
+        CREATE TABLE users_migrated (
+          id TEXT PRIMARY KEY,
+          email TEXT,
+          mobile_number TEXT,
+          full_name TEXT NOT NULL,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL DEFAULT 'citizen',
+          preferred_language TEXT NOT NULL DEFAULT 'en',
+          onboarding_completed INTEGER NOT NULL DEFAULT 0,
+          consent_accepted INTEGER NOT NULL DEFAULT 0,
+          consent_accepted_at TEXT,
+          privacy_policy_accepted_at TEXT,
+          terms_accepted_at TEXT,
+          optional_data_consent INTEGER NOT NULL DEFAULT 1,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        INSERT INTO users_migrated (
+          id, email, mobile_number, full_name, password_hash, role,
+          preferred_language, onboarding_completed, consent_accepted,
+          consent_accepted_at, privacy_policy_accepted_at, terms_accepted_at,
+          optional_data_consent, created_at, updated_at
+        )
+        SELECT
+          id, email, NULL, full_name, password_hash, role,
+          'en', 1, consent_accepted,
+          consent_accepted_at, consent_accepted_at, consent_accepted_at,
+          1, created_at, updated_at
+        FROM users;
+        DROP TABLE users;
+        ALTER TABLE users_migrated RENAME TO users;
+      `);
+      db.exec("COMMIT;");
+    } catch (err) {
+      db.exec("ROLLBACK;");
+      throw err;
+    } finally {
+      db.exec("PRAGMA foreign_keys = ON;");
+    }
+  } else {
+    const userColNames = new Set(userColumns.map((c) => c.name));
+    const additions: Array<[string, string]> = [
+      ["preferred_language", "TEXT NOT NULL DEFAULT 'en'"],
+      ["onboarding_completed", "INTEGER NOT NULL DEFAULT 0"],
+      ["privacy_policy_accepted_at", "TEXT"],
+      ["terms_accepted_at", "TEXT"],
+      ["optional_data_consent", "INTEGER NOT NULL DEFAULT 1"],
+    ];
+    for (const [col, def] of additions) {
+      if (!userColNames.has(col)) {
+        db.exec(`ALTER TABLE users ADD COLUMN ${col} ${def};`);
+      }
+    }
+  }
+
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique
+      ON users(LOWER(email)) WHERE email IS NOT NULL AND email != '';
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_mobile_unique
+      ON users(mobile_number) WHERE mobile_number IS NOT NULL AND mobile_number != '';
+    CREATE INDEX IF NOT EXISTS idx_auth_challenges_lookup
+      ON auth_challenges(identifier, purpose, created_at);
+  `);
+
+  const profileCols = db.prepare("PRAGMA table_info(profiles)").all() as Array<{
+    name: string;
+  }>;
+  const profileColNames = new Set(profileCols.map((c) => c.name));
+  const profileAdditions: Array<[string, string]> = [
+    ["date_of_birth", "TEXT DEFAULT ''"],
+    ["marital_status", "TEXT DEFAULT ''"],
+    ["income_range", "TEXT DEFAULT ''"],
+    ["income_category", "TEXT DEFAULT ''"],
+  ];
+  for (const [col, def] of profileAdditions) {
+    if (!profileColNames.has(col)) {
+      db.exec(`ALTER TABLE profiles ADD COLUMN ${col} ${def};`);
+    }
+  }
 }
 
 function seedInitialData(db: DatabaseSync): void {
@@ -347,12 +474,17 @@ function seedInitialData(db: DatabaseSync): void {
 
     const demoPassHash = hashPassword("DemoPass@2026");
     const insertUser = db.prepare(`
-      INSERT INTO users (id, email, full_name, password_hash, role, consent_accepted, consent_accepted_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)
+      INSERT INTO users (
+        id, email, mobile_number, full_name, password_hash, role,
+        preferred_language, onboarding_completed, consent_accepted, consent_accepted_at,
+        privacy_policy_accepted_at, terms_accepted_at, optional_data_consent, created_at, updated_at
+      )
+      VALUES (?, ?, ?, ?, ?, ?, 'en', 1, 1, ?, ?, ?, 1, ?, ?)
     `);
 
     for (const u of demoUsers) {
-      insertUser.run(u.id, u.email, u.name, demoPassHash, u.role, now, now, now);
+      const mobile = u.id === "demo-citizen-001" ? "9830000001" : null;
+      insertUser.run(u.id, u.email, mobile, u.name, demoPassHash, u.role, now, now, now, now, now);
     }
 
     // Seed demo citizen profile in West Bengal
@@ -450,6 +582,11 @@ function seedInitialData(db: DatabaseSync): void {
       "Structured reference seeded from official department overview; marked demonstration sample until live API integration.",
       now
     );
+  } else {
+    db.prepare(
+      `UPDATE users SET mobile_number = '9830000001', onboarding_completed = 1
+       WHERE id = 'demo-citizen-001' AND (mobile_number IS NULL OR mobile_number = '')`
+    ).run();
   }
 }
 
@@ -757,65 +894,129 @@ export function deleteScheme(schemeId: string): boolean {
 }
 
 // ---------- USERS & AUTH ----------
+function mapUserRow(row: Record<string, unknown>): User {
+  const lang = String(row.preferred_language || "en");
+  return {
+    id: String(row.id),
+    email: row.email ? String(row.email) : null,
+    mobile_number: row.mobile_number ? String(row.mobile_number) : null,
+    full_name: String(row.full_name),
+    role: row.role as UserRole,
+    preferred_language: lang === "hi" || lang === "bn" ? lang : "en",
+    onboarding_completed: Boolean(row.onboarding_completed),
+    consent_accepted: Boolean(row.consent_accepted),
+    consent_accepted_at: row.consent_accepted_at ? String(row.consent_accepted_at) : null,
+    privacy_policy_accepted_at: row.privacy_policy_accepted_at
+      ? String(row.privacy_policy_accepted_at)
+      : row.consent_accepted_at
+      ? String(row.consent_accepted_at)
+      : null,
+    terms_accepted_at: row.terms_accepted_at
+      ? String(row.terms_accepted_at)
+      : row.consent_accepted_at
+      ? String(row.consent_accepted_at)
+      : null,
+    optional_data_consent:
+      row.optional_data_consent === undefined ? true : Boolean(row.optional_data_consent),
+    created_at: String(row.created_at),
+  };
+}
+
 export function findUserByEmail(
   email: string
 ): (User & { password_hash: string }) | null {
   const db = getDatabase();
+  const clean = email.trim().toLowerCase();
+  if (!clean) return null;
   const row = db
     .prepare("SELECT * FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1")
-    .get(email.trim()) as Record<string, unknown> | undefined;
+    .get(clean) as Record<string, unknown> | undefined;
   if (!row) return null;
   return {
-    id: String(row.id),
-    email: String(row.email),
-    full_name: String(row.full_name),
+    ...mapUserRow(row),
     password_hash: String(row.password_hash),
-    role: row.role as UserRole,
-    consent_accepted: Boolean(row.consent_accepted),
-    consent_accepted_at: row.consent_accepted_at ? String(row.consent_accepted_at) : null,
-    created_at: String(row.created_at),
   };
+}
+
+export function findUserByMobile(
+  mobile: string
+): (User & { password_hash: string }) | null {
+  const db = getDatabase();
+  const normalized = normalizeMobileNumber(mobile);
+  if (!normalized) return null;
+  const row = db
+    .prepare("SELECT * FROM users WHERE mobile_number = ? LIMIT 1")
+    .get(normalized) as Record<string, unknown> | undefined;
+  if (!row) return null;
+  return {
+    ...mapUserRow(row),
+    password_hash: String(row.password_hash),
+  };
+}
+
+export function findUserByIdentifier(
+  identifier: string
+): (User & { password_hash: string }) | null {
+  const parsed = parseAuthIdentifier(identifier);
+  if (!parsed.valid) return null;
+  if (parsed.type === "email") {
+    return findUserByEmail(parsed.normalized);
+  }
+  return findUserByMobile(parsed.normalized);
 }
 
 export function findUserById(userId: string): User | null {
   const db = getDatabase();
   const row = db
-    .prepare(
-      "SELECT id, email, full_name, role, consent_accepted, consent_accepted_at, created_at FROM users WHERE id = ? LIMIT 1"
-    )
+    .prepare("SELECT * FROM users WHERE id = ? LIMIT 1")
     .get(userId) as Record<string, unknown> | undefined;
   if (!row) return null;
-  return {
-    id: String(row.id),
-    email: String(row.email),
-    full_name: String(row.full_name),
-    role: row.role as UserRole,
-    consent_accepted: Boolean(row.consent_accepted),
-    consent_accepted_at: row.consent_accepted_at ? String(row.consent_accepted_at) : null,
-    created_at: String(row.created_at),
-  };
+  return mapUserRow(row);
 }
 
 export function createUser(params: {
-  email: string;
+  email?: string | null;
+  mobile_number?: string | null;
   full_name: string;
   password: string;
+  preferred_language?: "en" | "hi" | "bn";
   consent_accepted: boolean;
+  optional_data_consent?: boolean;
 }): User {
   const db = getDatabase();
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const passHash = hashPassword(params.password);
+  const cleanEmail = params.email ? params.email.trim().toLowerCase() : null;
+  const cleanMobile = params.mobile_number
+    ? normalizeMobileNumber(params.mobile_number)
+    : null;
+  const lang =
+    params.preferred_language === "hi" || params.preferred_language === "bn"
+      ? params.preferred_language
+      : "en";
+  const optionalConsent = params.optional_data_consent ?? true;
+
   db.prepare(`
-    INSERT INTO users (id, email, full_name, password_hash, role, consent_accepted, consent_accepted_at, created_at, updated_at)
-    VALUES (?, ?, ?, ?, 'citizen', ?, ?, ?, ?)
+    INSERT INTO users (
+      id, email, mobile_number, full_name, password_hash, role,
+      preferred_language, onboarding_completed, consent_accepted, consent_accepted_at,
+      privacy_policy_accepted_at, terms_accepted_at, optional_data_consent,
+      created_at, updated_at
+    )
+    VALUES (?, ?, ?, ?, ?, 'citizen', ?, 0, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id,
-    params.email.trim().toLowerCase(),
+    cleanEmail || null,
+    cleanMobile || null,
     params.full_name.trim(),
     passHash,
+    lang,
     params.consent_accepted ? 1 : 0,
     params.consent_accepted ? now : null,
+    params.consent_accepted ? now : null,
+    params.consent_accepted ? now : null,
+    optionalConsent ? 1 : 0,
     now,
     now
   );
@@ -825,6 +1026,216 @@ export function createUser(params: {
   `).run(id, now);
 
   return findUserById(id)!;
+}
+
+export function updateUserSettings(
+  userId: string,
+  updates: {
+    full_name?: string;
+    preferred_language?: "en" | "hi" | "bn";
+    onboarding_completed?: boolean;
+    optional_data_consent?: boolean;
+    consent_accepted?: boolean;
+  }
+): User | null {
+  const db = getDatabase();
+  const current = findUserById(userId);
+  if (!current) return null;
+  const now = new Date().toISOString();
+
+  const nextConsent =
+    updates.consent_accepted !== undefined
+      ? updates.consent_accepted
+      : current.consent_accepted;
+  const nextConsentAt =
+    updates.consent_accepted === true
+      ? now
+      : current.consent_accepted_at;
+
+  db.prepare(`
+    UPDATE users SET
+      full_name = ?,
+      preferred_language = ?,
+      onboarding_completed = ?,
+      consent_accepted = ?,
+      consent_accepted_at = ?,
+      privacy_policy_accepted_at = ?,
+      terms_accepted_at = ?,
+      optional_data_consent = ?,
+      updated_at = ?
+    WHERE id = ?
+  `).run(
+    updates.full_name !== undefined ? updates.full_name.trim() : current.full_name,
+    updates.preferred_language ?? current.preferred_language,
+    updates.onboarding_completed !== undefined
+      ? updates.onboarding_completed
+        ? 1
+        : 0
+      : current.onboarding_completed
+      ? 1
+      : 0,
+    nextConsent ? 1 : 0,
+    nextConsentAt,
+    nextConsentAt,
+    nextConsentAt,
+    updates.optional_data_consent !== undefined
+      ? updates.optional_data_consent
+        ? 1
+        : 0
+      : current.optional_data_consent
+      ? 1
+      : 0,
+    now,
+    userId
+  );
+
+  return findUserById(userId);
+}
+
+export function updateUserPassword(userId: string, newPassword: string): boolean {
+  const db = getDatabase();
+  const passHash = hashPassword(newPassword);
+  const now = new Date().toISOString();
+  const res = db
+    .prepare("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?")
+    .run(passHash, now, userId);
+  if (res.changes > 0) {
+    // Revoke existing active sessions when password is changed or reset
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+    return true;
+  }
+  return false;
+}
+
+export function createAuthChallenge(params: {
+  userId: string | null;
+  identifier: string;
+  channel: "email" | "mobile";
+  purpose: "login_otp" | "password_reset";
+}): { ok: true; code: string; expiresAt: string } | { ok: false; error: string } {
+  const db = getDatabase();
+  const cleanId = params.identifier.trim().toLowerCase();
+  const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+
+  const recentRow = db
+    .prepare(
+      `SELECT COUNT(*) as count FROM auth_challenges
+       WHERE identifier = ? AND purpose = ? AND created_at >= ?`
+    )
+    .get(cleanId, params.purpose, tenMinutesAgo) as { count: number };
+
+  if (recentRow.count >= 5) {
+    return {
+      ok: false,
+      error:
+        "Too many verification codes requested recently. Please wait a few minutes and try again.",
+    };
+  }
+
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const expiresAt = new Date(now.getTime() + 10 * 60 * 1000).toISOString();
+  const code = generateOtpCode();
+  const codeHash = hashChallengeCode(code, cleanId, params.purpose);
+
+  // Invalidate prior active codes for the same identifier + purpose
+  db.prepare(
+    `UPDATE auth_challenges SET consumed_at = ?
+     WHERE identifier = ? AND purpose = ? AND consumed_at IS NULL`
+  ).run(nowIso, cleanId, params.purpose);
+
+  db.prepare(`
+    INSERT INTO auth_challenges (
+      id, user_id, identifier, channel, purpose, code_hash, attempts, expires_at, consumed_at, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, NULL, ?)
+  `).run(
+    crypto.randomUUID(),
+    params.userId,
+    cleanId,
+    params.channel,
+    params.purpose,
+    codeHash,
+    expiresAt,
+    nowIso
+  );
+
+  return { ok: true, code, expiresAt };
+}
+
+export function verifyAndConsumeAuthChallenge(params: {
+  identifier: string;
+  purpose: "login_otp" | "password_reset";
+  code: string;
+}): { ok: true; userId: string | null } | { ok: false; error: string } {
+  const db = getDatabase();
+  const cleanId = params.identifier.trim().toLowerCase();
+  const row = db
+    .prepare(
+      `SELECT * FROM auth_challenges
+       WHERE identifier = ? AND purpose = ? AND consumed_at IS NULL
+       ORDER BY created_at DESC LIMIT 1`
+    )
+    .get(cleanId, params.purpose) as Record<string, unknown> | undefined;
+
+  if (!row) {
+    return {
+      ok: false,
+      error: "No active verification code found. Please request a new code.",
+    };
+  }
+
+  const expiresAt = String(row.expires_at);
+  if (new Date(expiresAt).getTime() < Date.now()) {
+    db.prepare("UPDATE auth_challenges SET consumed_at = ? WHERE id = ?").run(
+      new Date().toISOString(),
+      String(row.id)
+    );
+    return {
+      ok: false,
+      error: "This verification code has expired. Please request a fresh code.",
+    };
+  }
+
+  const attempts = Number(row.attempts || 0);
+  if (attempts >= 5) {
+    return {
+      ok: false,
+      error: "Maximum verification attempts exceeded. Please request a new code.",
+    };
+  }
+
+  const matched = verifyChallengeCodeHash(
+    params.code,
+    cleanId,
+    params.purpose,
+    String(row.code_hash)
+  );
+
+  if (!matched) {
+    const nextAttempts = attempts + 1;
+    db.prepare("UPDATE auth_challenges SET attempts = ? WHERE id = ?").run(
+      nextAttempts,
+      String(row.id)
+    );
+    const remaining = Math.max(0, 5 - nextAttempts);
+    return {
+      ok: false,
+      error:
+        remaining > 0
+          ? `Incorrect verification code. ${remaining} attempt${remaining === 1 ? "" : "s"} remaining.`
+          : "Maximum verification attempts exceeded. Please request a new code.",
+    };
+  }
+
+  db.prepare("UPDATE auth_challenges SET consumed_at = ? WHERE id = ?").run(
+    new Date().toISOString(),
+    String(row.id)
+  );
+
+  return {
+    ok: true,
+    userId: row.user_id ? String(row.user_id) : null,
+  };
 }
 
 export function createSession(userId: string): { id: string; expires_at: string } {
@@ -843,7 +1254,7 @@ export function getUserBySessionId(sessionId: string): User | null {
   const db = getDatabase();
   const row = db
     .prepare(
-      `SELECT u.id, u.email, u.full_name, u.role, u.consent_accepted, u.consent_accepted_at, u.created_at, s.expires_at
+      `SELECT u.*, s.expires_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.id = ? LIMIT 1`
@@ -854,15 +1265,7 @@ export function getUserBySessionId(sessionId: string): User | null {
     db.prepare("DELETE FROM sessions WHERE id = ?").run(sessionId);
     return null;
   }
-  return {
-    id: String(row.id),
-    email: String(row.email),
-    full_name: String(row.full_name),
-    role: row.role as UserRole,
-    consent_accepted: Boolean(row.consent_accepted),
-    consent_accepted_at: row.consent_accepted_at ? String(row.consent_accepted_at) : null,
-    created_at: String(row.created_at),
-  };
+  return mapUserRow(row);
 }
 
 export function deleteSession(sessionId: string): void {
@@ -886,13 +1289,17 @@ export function getProfile(userId: string): UserProfile {
     return {
       user_id: userId,
       age: null,
+      date_of_birth: "",
       gender: "",
+      marital_status: "",
       state: "",
       district: "",
       residence_type: "",
       occupation: "",
       education_level: "",
       annual_income_inr: null,
+      income_range: "",
+      income_category: "",
       social_category: "",
       has_disability: false,
       disability_percentage: null,
@@ -905,13 +1312,17 @@ export function getProfile(userId: string): UserProfile {
   return {
     user_id: String(row.user_id),
     age: row.age === null ? null : Number(row.age),
+    date_of_birth: String(row.date_of_birth || ""),
     gender: (row.gender as UserProfile["gender"]) || "",
+    marital_status: String(row.marital_status || ""),
     state: String(row.state || ""),
     district: String(row.district || ""),
     residence_type: (row.residence_type as UserProfile["residence_type"]) || "",
     occupation: String(row.occupation || ""),
     education_level: String(row.education_level || ""),
     annual_income_inr: row.annual_income_inr === null ? null : Number(row.annual_income_inr),
+    income_range: String(row.income_range || ""),
+    income_category: String(row.income_category || ""),
     social_category: String(row.social_category || ""),
     has_disability: Boolean(row.has_disability),
     disability_percentage:
@@ -935,20 +1346,25 @@ export function upsertProfile(userId: string, data: Partial<UserProfile>): UserP
 
   db.prepare(`
     INSERT INTO profiles (
-      user_id, age, gender, state, district, residence_type, occupation,
-      education_level, annual_income_inr, social_category, has_disability,
+      user_id, age, date_of_birth, gender, marital_status, state, district,
+      residence_type, occupation, education_level, annual_income_inr,
+      income_range, income_category, social_category, has_disability,
       disability_percentage, is_student, is_farmer, is_entrepreneur,
       encrypted_sensitive_notes, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(user_id) DO UPDATE SET
       age = excluded.age,
+      date_of_birth = excluded.date_of_birth,
       gender = excluded.gender,
+      marital_status = excluded.marital_status,
       state = excluded.state,
       district = excluded.district,
       residence_type = excluded.residence_type,
       occupation = excluded.occupation,
       education_level = excluded.education_level,
       annual_income_inr = excluded.annual_income_inr,
+      income_range = excluded.income_range,
+      income_category = excluded.income_category,
       social_category = excluded.social_category,
       has_disability = excluded.has_disability,
       disability_percentage = excluded.disability_percentage,
@@ -960,13 +1376,17 @@ export function upsertProfile(userId: string, data: Partial<UserProfile>): UserP
   `).run(
     userId,
     merged.age,
+    merged.date_of_birth || "",
     merged.gender || "",
+    merged.marital_status || "",
     merged.state || "",
     merged.district || "",
     merged.residence_type || "",
     merged.occupation || "",
     merged.education_level || "",
     merged.annual_income_inr,
+    merged.income_range || "",
+    merged.income_category || "",
     merged.social_category || "",
     merged.has_disability ? 1 : 0,
     merged.disability_percentage,

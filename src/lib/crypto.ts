@@ -91,3 +91,38 @@ export function decryptSensitive(ciphertext: string | null | undefined): string 
     return "";
   }
 }
+
+export function generateOtpCode(): string {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+export function hashChallengeCode(
+  code: string,
+  identifier: string,
+  purpose: string
+): string {
+  return crypto
+    .createHmac("sha256", getAppSecret())
+    .update(`${purpose}:${identifier.trim().toLowerCase()}:${code.trim()}`)
+    .digest("hex");
+}
+
+export function verifyChallengeCodeHash(
+  code: string,
+  identifier: string,
+  purpose: string,
+  storedHash: string
+): boolean {
+  const expected = hashChallengeCode(code, identifier, purpose);
+  const actualBuf = Buffer.from(expected, "hex");
+  const storedBuf = Buffer.from(storedHash, "hex");
+  if (actualBuf.length === 0 || actualBuf.length !== storedBuf.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(actualBuf, storedBuf);
+}
+
+export function hasExternalMessagingGateway(): boolean {
+  return Boolean(process.env.SMTP_HOST || process.env.SMS_GATEWAY_URL);
+}
+

@@ -148,3 +148,29 @@ export const SOCIAL_CATEGORY_OPTIONS = [
   "Minority",
   "Prefer not to specify",
 ] as const;
+
+export const MARITAL_STATUS_OPTIONS = [
+  { value: "", label: "Prefer not to specify / Skip" },
+  { value: "unmarried", label: "Unmarried / Single" },
+  { value: "married", label: "Married" },
+  { value: "widowed", label: "Widowed" },
+  { value: "divorced_separated", label: "Divorced / Separated" },
+] as const;
+
+export const INCOME_RANGE_OPTIONS = [
+  { value: "", label: "Prefer not to specify", midpointInr: null },
+  { value: "below_1l", label: "Below ₹1,00,000 / year", midpointInr: 80000 },
+  { value: "1l_to_2_5l", label: "₹1,00,000 – ₹2,50,000 / year", midpointInr: 180000 },
+  { value: "2_5l_to_5l", label: "₹2,50,000 – ₹5,00,000 / year", midpointInr: 375000 },
+  { value: "5l_to_8l", label: "₹5,00,000 – ₹8,00,000 / year", midpointInr: 650000 },
+  { value: "above_8l", label: "Above ₹8,00,000 / year", midpointInr: 1000000 },
+] as const;
+
+export const INCOME_CATEGORY_OPTIONS = [
+  { value: "", label: "Not applicable / Prefer not to say" },
+  { value: "AAY", label: "AAY (Antyodaya Anna Yojana)" },
+  { value: "BPL", label: "BPL (Below Poverty Line)" },
+  { value: "EWS", label: "EWS (Economically Weaker Section)" },
+  { value: "LIG", label: "LIG (Low Income Group)" },
+  { value: "APL", label: "APL / General Household" },
+] as const;

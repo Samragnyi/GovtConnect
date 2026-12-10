@@ -34,7 +34,7 @@ export default function SupportPage() {
         .then((r) => r.json())
         .then((d: { tickets: FeedbackTicket[] }) => {
           setTickets(d.tickets || []);
-          setContactEmail(user.email);
+          setContactEmail(user.email || "");
         })
         .catch(() => {});
     }

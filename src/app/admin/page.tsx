@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -29,9 +29,37 @@ interface AnalyticsData {
   byVerification: Record<string, number>;
 }
 
+type AdminTab = "overview" | "schemes" | "verification" | "tickets";
+
 export default function AdminDashboardPage() {
-  const { user, authLoading, notify } = useApp();
-  const [tab, setTab] = useState<"overview" | "schemes" | "verification" | "tickets">("overview");
+  const {
+    user,
+    authLoading,
+    notify,
+    isClientHydrated,
+    currentNavId,
+    getEntryPageState,
+    setEntryPageState,
+  } = useApp();
+  const [tab, setTab] = useState<AdminTab>(() => {
+    const saved = isClientHydrated
+      ? getEntryPageState<AdminTab>("admin_tab")
+      : null;
+    return saved || "overview";
+  });
+
+  useLayoutEffect(() => {
+    const saved = getEntryPageState<AdminTab>("admin_tab");
+    if (!saved) return;
+    queueMicrotask(() => {
+      setTab(saved);
+    });
+  }, [currentNavId, getEntryPageState]);
+
+  useEffect(() => {
+    if (!isClientHydrated) return;
+    setEntryPageState("admin_tab", tab);
+  }, [isClientHydrated, tab, setEntryPageState]);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [schemes, setSchemes] = useState<Scheme[]>([]);
   const [tickets, setTickets] = useState<FeedbackTicket[]>([]);

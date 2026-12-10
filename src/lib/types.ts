@@ -67,24 +67,34 @@ export interface Scheme {
 
 export interface User {
   id: string;
-  email: string;
+  email: string | null;
+  mobile_number: string | null;
   full_name: string;
   role: UserRole;
+  preferred_language: "en" | "hi" | "bn";
+  onboarding_completed: boolean;
   consent_accepted: boolean;
   consent_accepted_at: string | null;
+  privacy_policy_accepted_at?: string | null;
+  terms_accepted_at?: string | null;
+  optional_data_consent: boolean;
   created_at: string;
 }
 
 export interface UserProfile {
   user_id: string;
   age: number | null;
+  date_of_birth?: string;
   gender: "female" | "male" | "other" | "prefer_not_to_say" | "";
+  marital_status?: string;
   state: string;
   district: string;
   residence_type: "rural" | "urban" | "";
   occupation: string;
   education_level: string;
   annual_income_inr: number | null;
+  income_range?: string;
+  income_category?: string;
   social_category: string;
   has_disability: boolean;
   disability_percentage: number | null;
@@ -98,12 +108,14 @@ export interface UserProfile {
 export interface EligibilityInput {
   age: number | null;
   gender: string;
+  marital_status?: string;
   state: string;
   district: string;
   residence_type: string;
   occupation: string;
   education_level: string;
   annual_income_inr: number | null;
+  income_category?: string;
   social_category: string;
   has_disability: boolean;
   disability_percentage: number | null;

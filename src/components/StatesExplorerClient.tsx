@@ -1,11 +1,18 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Building2, MapPin, Search } from "lucide-react";
 import { INDIAN_STATES_AND_UTS } from "@/lib/constants/geography";
 import type { Scheme, ServiceCenter } from "@/lib/types";
 import { SchemeCard } from "@/components/SchemeCard";
+import { useApp } from "@/components/AppProvider";
+
+interface StatesUiSnapshot {
+  selectedState: string;
+  selectedDistrict: string;
+  stateSearch: string;
+}
 
 export function StatesExplorerClient({
   schemes,
@@ -14,9 +21,46 @@ export function StatesExplorerClient({
   schemes: Scheme[];
   serviceCenters: ServiceCenter[];
 }) {
-  const [selectedState, setSelectedState] = useState("West Bengal");
-  const [selectedDistrict, setSelectedDistrict] = useState("All");
-  const [stateSearch, setStateSearch] = useState("");
+  const { isClientHydrated, currentNavId, getEntryPageState, setEntryPageState } =
+    useApp();
+  const initialSaved = isClientHydrated
+    ? getEntryPageState<StatesUiSnapshot>("states")
+    : null;
+
+  const [selectedState, setSelectedState] = useState(
+    () => initialSaved?.selectedState || "West Bengal"
+  );
+  const [selectedDistrict, setSelectedDistrict] = useState(
+    () => initialSaved?.selectedDistrict || "All"
+  );
+  const [stateSearch, setStateSearch] = useState(
+    () => initialSaved?.stateSearch || ""
+  );
+
+  useLayoutEffect(() => {
+    const saved = getEntryPageState<StatesUiSnapshot>("states");
+    if (!saved) return;
+    queueMicrotask(() => {
+      setSelectedState(saved.selectedState || "West Bengal");
+      setSelectedDistrict(saved.selectedDistrict || "All");
+      setStateSearch(saved.stateSearch || "");
+    });
+  }, [currentNavId, getEntryPageState]);
+
+  useEffect(() => {
+    if (!isClientHydrated) return;
+    setEntryPageState<StatesUiSnapshot>("states", {
+      selectedState,
+      selectedDistrict,
+      stateSearch,
+    });
+  }, [
+    isClientHydrated,
+    selectedState,
+    selectedDistrict,
+    stateSearch,
+    setEntryPageState,
+  ]);
 
   const stateObj = useMemo(
     () =>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -23,12 +23,47 @@ import {
 import { useApp } from "@/components/AppProvider";
 import { SchemeCard } from "@/components/SchemeCard";
 
+interface EligibilityUiSnapshot {
+  age: string;
+  gender: string;
+  state: string;
+  district: string;
+  residenceType: string;
+  occupation: string;
+  educationLevel: string;
+  annualIncome: string;
+  socialCategory: string;
+  hasDisability: boolean;
+  disabilityPct: string;
+  isStudent: boolean;
+  isFarmer: boolean;
+  isEntrepreneur: boolean;
+  targetCategory: string;
+  saveToProfile: boolean;
+  results: EligibilityResult[] | null;
+  summary: {
+    eligible: number;
+    potential: number;
+    ineligible: number;
+  } | null;
+  viewTab: "all" | "eligible" | "potential" | "ineligible";
+}
+
 export function EligibilityCheckerClient({
   initialCategory = "All",
 }: {
   initialCategory?: string;
 }) {
-  const { user, profile, refreshAuth, notify } = useApp();
+  const {
+    user,
+    profile,
+    refreshAuth,
+    notify,
+    isClientHydrated,
+    currentNavId,
+    getEntryPageState,
+    setEntryPageState,
+  } = useApp();
 
   return (
     <EligibilityCheckerForm
@@ -38,6 +73,10 @@ export function EligibilityCheckerClient({
       profile={profile}
       refreshAuth={refreshAuth}
       notify={notify}
+      isClientHydrated={isClientHydrated}
+      currentNavId={currentNavId}
+      getEntryPageState={getEntryPageState}
+      setEntryPageState={setEntryPageState}
     />
   );
 }
@@ -48,61 +87,173 @@ function EligibilityCheckerForm({
   profile,
   refreshAuth,
   notify,
+  isClientHydrated,
+  currentNavId,
+  getEntryPageState,
+  setEntryPageState,
 }: {
   initialCategory: string;
   user: User | null;
   profile: UserProfile | null;
   refreshAuth: () => Promise<void>;
   notify: (text: string, tone?: "info" | "success" | "error") => void;
+  isClientHydrated: boolean;
+  currentNavId: string | null;
+  getEntryPageState: <T>(namespace: string) => T | null;
+  setEntryPageState: <T>(namespace: string, value: T) => void;
 }) {
+  const initialSaved = isClientHydrated
+    ? getEntryPageState<EligibilityUiSnapshot>("eligibility")
+    : null;
+
   const [age, setAge] = useState<string>(
-    profile?.age !== null && profile?.age !== undefined ? String(profile.age) : ""
+    () =>
+      initialSaved?.age ??
+      (profile?.age !== null && profile?.age !== undefined
+        ? String(profile.age)
+        : "")
   );
-  const [gender, setGender] = useState<string>(profile?.gender || "");
-  const [state, setState] = useState<string>(profile?.state || "West Bengal");
-  const [district, setDistrict] = useState<string>(profile?.district || "");
+  const [gender, setGender] = useState<string>(
+    () => initialSaved?.gender ?? (profile?.gender || "")
+  );
+  const [state, setState] = useState<string>(
+    () => initialSaved?.state ?? (profile?.state || "West Bengal")
+  );
+  const [district, setDistrict] = useState<string>(
+    () => initialSaved?.district ?? (profile?.district || "")
+  );
   const [residenceType, setResidenceType] = useState<string>(
-    profile?.residence_type || ""
+    () => initialSaved?.residenceType ?? (profile?.residence_type || "")
   );
-  const [occupation, setOccupation] = useState<string>(profile?.occupation || "");
+  const [occupation, setOccupation] = useState<string>(
+    () => initialSaved?.occupation ?? (profile?.occupation || "")
+  );
   const [educationLevel, setEducationLevel] = useState<string>(
-    profile?.education_level || ""
+    () => initialSaved?.educationLevel ?? (profile?.education_level || "")
   );
   const [annualIncome, setAnnualIncome] = useState<string>(
-    profile?.annual_income_inr !== null && profile?.annual_income_inr !== undefined
-      ? String(profile.annual_income_inr)
-      : ""
+    () =>
+      initialSaved?.annualIncome ??
+      (profile?.annual_income_inr !== null &&
+      profile?.annual_income_inr !== undefined
+        ? String(profile.annual_income_inr)
+        : "")
   );
   const [socialCategory, setSocialCategory] = useState<string>(
-    profile?.social_category || ""
+    () => initialSaved?.socialCategory ?? (profile?.social_category || "")
   );
   const [hasDisability, setHasDisability] = useState<boolean>(
-    Boolean(profile?.has_disability)
+    () => initialSaved?.hasDisability ?? Boolean(profile?.has_disability)
   );
   const [disabilityPct, setDisabilityPct] = useState<string>(
-    profile?.disability_percentage !== null &&
+    () =>
+      initialSaved?.disabilityPct ??
+      (profile?.disability_percentage !== null &&
       profile?.disability_percentage !== undefined
-      ? String(profile.disability_percentage)
-      : ""
+        ? String(profile.disability_percentage)
+        : "")
   );
   const [isStudent, setIsStudent] = useState<boolean>(
-    Boolean(profile?.is_student)
+    () => initialSaved?.isStudent ?? Boolean(profile?.is_student)
   );
-  const [isFarmer, setIsFarmer] = useState<boolean>(Boolean(profile?.is_farmer));
+  const [isFarmer, setIsFarmer] = useState<boolean>(
+    () => initialSaved?.isFarmer ?? Boolean(profile?.is_farmer)
+  );
   const [isEntrepreneur, setIsEntrepreneur] = useState<boolean>(
-    Boolean(profile?.is_entrepreneur)
+    () => initialSaved?.isEntrepreneur ?? Boolean(profile?.is_entrepreneur)
   );
-  const [targetCategory, setTargetCategory] = useState<string>(initialCategory);
-  const [saveToProfile, setSaveToProfile] = useState<boolean>(false);
+  const [targetCategory, setTargetCategory] = useState<string>(
+    () => initialSaved?.targetCategory ?? initialCategory
+  );
+  const [saveToProfile, setSaveToProfile] = useState<boolean>(
+    () => initialSaved?.saveToProfile ?? false
+  );
 
   const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<EligibilityResult[] | null>(null);
+  const [results, setResults] = useState<EligibilityResult[] | null>(
+    () => initialSaved?.results ?? null
+  );
   const [summary, setSummary] = useState<{
     eligible: number;
     potential: number;
     ineligible: number;
-  } | null>(null);
-  const [viewTab, setViewTab] = useState<"all" | "eligible" | "potential" | "ineligible">("all");
+  } | null>(() => initialSaved?.summary ?? null);
+  const [viewTab, setViewTab] = useState<
+    "all" | "eligible" | "potential" | "ineligible"
+  >(() => initialSaved?.viewTab ?? "all");
+
+  useLayoutEffect(() => {
+    const saved = getEntryPageState<EligibilityUiSnapshot>("eligibility");
+    if (!saved) return;
+    queueMicrotask(() => {
+      setAge(saved.age);
+      setGender(saved.gender);
+      setState(saved.state);
+      setDistrict(saved.district);
+      setResidenceType(saved.residenceType);
+      setOccupation(saved.occupation);
+      setEducationLevel(saved.educationLevel);
+      setAnnualIncome(saved.annualIncome);
+      setSocialCategory(saved.socialCategory);
+      setHasDisability(saved.hasDisability);
+      setDisabilityPct(saved.disabilityPct);
+      setIsStudent(saved.isStudent);
+      setIsFarmer(saved.isFarmer);
+      setIsEntrepreneur(saved.isEntrepreneur);
+      setTargetCategory(saved.targetCategory);
+      setSaveToProfile(saved.saveToProfile);
+      setResults(saved.results);
+      setSummary(saved.summary);
+      setViewTab(saved.viewTab);
+    });
+  }, [currentNavId, getEntryPageState]);
+
+  useEffect(() => {
+    if (!isClientHydrated) return;
+    setEntryPageState<EligibilityUiSnapshot>("eligibility", {
+      age,
+      gender,
+      state,
+      district,
+      residenceType,
+      occupation,
+      educationLevel,
+      annualIncome,
+      socialCategory,
+      hasDisability,
+      disabilityPct,
+      isStudent,
+      isFarmer,
+      isEntrepreneur,
+      targetCategory,
+      saveToProfile,
+      results,
+      summary,
+      viewTab,
+    });
+  }, [
+    isClientHydrated,
+    age,
+    gender,
+    state,
+    district,
+    residenceType,
+    occupation,
+    educationLevel,
+    annualIncome,
+    socialCategory,
+    hasDisability,
+    disabilityPct,
+    isStudent,
+    isFarmer,
+    isEntrepreneur,
+    targetCategory,
+    saveToProfile,
+    results,
+    summary,
+    viewTab,
+    setEntryPageState,
+  ]);
 
   const districts = getDistrictsForState(state);
 

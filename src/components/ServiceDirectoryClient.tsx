@@ -1,19 +1,49 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Building2, Clock, ExternalLink, MapPin, Phone, Search } from "lucide-react";
 import { INDIAN_STATES_AND_UTS, getDistrictsForState } from "@/lib/constants/geography";
 import type { ServiceCenter } from "@/lib/types";
 import { LevelBadge, VerificationBadge } from "@/components/VerificationBadge";
+import { useApp } from "@/components/AppProvider";
+
+interface ServiceUiSnapshot {
+  q: string;
+  state: string;
+  district: string;
+}
 
 export function ServiceDirectoryClient({
   initialCenters,
 }: {
   initialCenters: ServiceCenter[];
 }) {
-  const [q, setQ] = useState("");
-  const [state, setState] = useState("All");
-  const [district, setDistrict] = useState("All");
+  const { isClientHydrated, currentNavId, getEntryPageState, setEntryPageState } =
+    useApp();
+  const initialSaved = isClientHydrated
+    ? getEntryPageState<ServiceUiSnapshot>("services")
+    : null;
+
+  const [q, setQ] = useState(() => initialSaved?.q || "");
+  const [state, setState] = useState(() => initialSaved?.state || "All");
+  const [district, setDistrict] = useState(
+    () => initialSaved?.district || "All"
+  );
+
+  useLayoutEffect(() => {
+    const saved = getEntryPageState<ServiceUiSnapshot>("services");
+    if (!saved) return;
+    queueMicrotask(() => {
+      setQ(saved.q || "");
+      setState(saved.state || "All");
+      setDistrict(saved.district || "All");
+    });
+  }, [currentNavId, getEntryPageState]);
+
+  useEffect(() => {
+    if (!isClientHydrated) return;
+    setEntryPageState<ServiceUiSnapshot>("services", { q, state, district });
+  }, [isClientHydrated, q, state, district, setEntryPageState]);
 
   const districts = useMemo(
     () => (state === "All" ? [] : getDistrictsForState(state)),

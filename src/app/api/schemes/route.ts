@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiUser } from "@/lib/auth";
 import { createScheme, listSchemes, recordAnalyticsEvent } from "@/lib/db";
+import {
+  type AgeGroupFilter,
+  type BenefitTypeFilter,
+  type IncomeBracketFilter,
+  type SortOption,
+  filterAndSortSchemes,
+} from "@/lib/scheme-search";
 
 const createSchemeSchema = z.object({
   scheme_id: z.string().trim().min(3).max(60),
@@ -60,45 +67,58 @@ const createSchemeSchema = z.object({
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const q = searchParams.get("q") || undefined;
-  const state = searchParams.get("state") || undefined;
-  const category = searchParams.get("category") || undefined;
-  const level = searchParams.get("level") || undefined;
-  const gender = searchParams.get("gender") || undefined;
-  const occupation = searchParams.get("occupation") || undefined;
-  const education = searchParams.get("education") || undefined;
-  const verification = searchParams.get("verification") || undefined;
-  const status = searchParams.get("status") || undefined;
+  const q = searchParams.get("q") || "";
+  const state = searchParams.get("state") || "All";
+  const district = searchParams.get("district") || "All";
+  const category = searchParams.get("category") || "All";
+  const level = searchParams.get("level") || "All";
+  const gender = searchParams.get("gender") || "All";
+  const occupation = searchParams.get("occupation") || "All";
+  const education = searchParams.get("education") || "All";
+  const verification = searchParams.get("verification") || "All";
+  const status = searchParams.get("status") || "All";
+  const ageGroup = (searchParams.get("ageGroup") || "All") as AgeGroupFilter;
+  const age = searchParams.get("age") || "";
+  const incomeBracket = (searchParams.get("incomeBracket") || "All") as IncomeBracketFilter;
+  const maxIncome = searchParams.get("maxIncome") || "";
+  const socialCategory = searchParams.get("socialCategory") || "All";
+  const benefitType = (searchParams.get("benefitType") || "All") as BenefitTypeFilter;
+  const sort = (searchParams.get("sort") || "most_relevant") as SortOption;
 
-  const ageRaw = searchParams.get("age");
-  const age = ageRaw && ageRaw.trim() !== "" ? Number(ageRaw) : null;
-
-  const incomeRaw = searchParams.get("maxIncome");
-  const maxIncome = incomeRaw && incomeRaw.trim() !== "" ? Number(incomeRaw) : null;
-
-  const schemes = listSchemes({
+  const allSchemes = listSchemes();
+  const { schemes, usedFuzzyFallback } = filterAndSortSchemes(allSchemes, {
     q,
-    state,
-    category,
     level,
+    state,
+    district,
+    ageGroup,
+    age,
     gender,
     occupation,
     education,
-    age,
+    incomeBracket,
     maxIncome,
-    verification,
+    socialCategory,
+    benefitType,
     status,
+    category,
+    verification,
+    sort,
   });
 
-  if (q || category || state) {
+  if (q || category !== "All" || state !== "All") {
     recordAnalyticsEvent("scheme_search", {
       hasQuery: Boolean(q),
-      category: category || "All",
-      state: state || "All",
+      category,
+      state,
     });
   }
 
-  return NextResponse.json({ schemes, total: schemes.length });
+  return NextResponse.json({
+    schemes,
+    total: schemes.length,
+    usedFuzzyFallback,
+  });
 }
 
 export async function POST(request: Request) {

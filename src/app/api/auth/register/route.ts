@@ -1,51 +1,155 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { attachSessionCookie } from "@/lib/auth";
-import { createUser, findUserByEmail, recordAnalyticsEvent } from "@/lib/db";
+import {
+  createUser,
+  findUserByEmail,
+  findUserByMobile,
+  recordAnalyticsEvent,
+} from "@/lib/db";
+import {
+  containsSensitiveGovernmentId,
+  isValidEmail,
+  normalizeEmail,
+  normalizeMobileNumber,
+} from "@/lib/validation";
 
 const registerSchema = z.object({
-  full_name: z.string().trim().min(2, "Full name must be at least 2 characters").max(100),
-  email: z.string().trim().email("Please enter a valid email address"),
+  full_name: z
+    .string()
+    .trim()
+    .min(2, "Full name or display name must be at least 2 characters.")
+    .max(100, "Name cannot exceed 100 characters."),
+  email: z.string().trim().optional().default(""),
+  mobile_number: z.string().trim().optional().default(""),
   password: z
     .string()
-    .min(8, "Password must be at least 8 characters")
-    .max(128),
+    .min(8, "Password must be at least 8 characters.")
+    .max(128, "Password cannot exceed 128 characters."),
+  preferred_language: z.enum(["en", "hi", "bn"]).default("en"),
   consent_accepted: z
     .boolean()
     .refine(
       (v) => v === true,
-      "You must accept the privacy and data processing consent notice."
+      "Please accept the Privacy Policy and Terms of Use to create an account."
     ),
+  optional_data_consent: z.boolean().optional().default(true),
 });
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const parsed = registerSchema.safeParse(body);
-    if (!parsed.success) {
+
+    // Reject explicit attempts to submit Aadhaar or PAN fields
+    if (
+      typeof body === "object" &&
+      body !== null &&
+      ("aadhaar" in body || "aadhaar_number" in body || "pan" in body)
+    ) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Invalid input" },
+        {
+          error:
+            "GovtConnect never collects Aadhaar, PAN, or government ID numbers for account creation.",
+        },
         { status: 400 }
       );
     }
 
-    const existing = findUserByEmail(parsed.data.email);
-    if (existing) {
+    const parsed = registerSchema.safeParse(body);
+    if (!parsed.success) {
       return NextResponse.json(
-        { error: "An account with this email already exists." },
-        { status: 409 }
+        { error: parsed.error.issues[0]?.message || "Invalid registration details." },
+        { status: 400 }
       );
     }
 
-    const user = createUser(parsed.data);
-    recordAnalyticsEvent("user_registered", { role: user.role });
+    const rawEmail = parsed.data.email.trim();
+    const rawMobile = parsed.data.mobile_number.trim();
+
+    if (!rawEmail && !rawMobile) {
+      return NextResponse.json(
+        {
+          error:
+            "Please enter either an email address or a 10-digit mobile number.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (
+      containsSensitiveGovernmentId(parsed.data.full_name) ||
+      containsSensitiveGovernmentId(rawEmail) ||
+      containsSensitiveGovernmentId(rawMobile)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Do not enter Aadhaar or PAN numbers during registration.",
+        },
+        { status: 400 }
+      );
+    }
+
+    let normalizedEmail: string | null = null;
+    if (rawEmail) {
+      if (!isValidEmail(rawEmail)) {
+        return NextResponse.json(
+          { error: "Please enter a valid email address." },
+          { status: 400 }
+        );
+      }
+      normalizedEmail = normalizeEmail(rawEmail);
+      if (findUserByEmail(normalizedEmail)) {
+        return NextResponse.json(
+          { error: "An account with this email address already exists." },
+          { status: 409 }
+        );
+      }
+    }
+
+    let normalizedMobile: string | null = null;
+    if (rawMobile) {
+      normalizedMobile = normalizeMobileNumber(rawMobile);
+      if (!normalizedMobile) {
+        return NextResponse.json(
+          {
+            error:
+              "Please enter a valid 10-digit Indian mobile number (e.g., 9876543210).",
+          },
+          { status: 400 }
+        );
+      }
+      if (findUserByMobile(normalizedMobile)) {
+        return NextResponse.json(
+          { error: "An account with this mobile number already exists." },
+          { status: 409 }
+        );
+      }
+    }
+
+    const user = createUser({
+      full_name: parsed.data.full_name,
+      email: normalizedEmail,
+      mobile_number: normalizedMobile,
+      password: parsed.data.password,
+      preferred_language: parsed.data.preferred_language,
+      consent_accepted: parsed.data.consent_accepted,
+      optional_data_consent: parsed.data.optional_data_consent,
+    });
+
+    recordAnalyticsEvent("user_registered", {
+      role: user.role,
+      language: user.preferred_language,
+      hasEmail: Boolean(normalizedEmail),
+      hasMobile: Boolean(normalizedMobile),
+    });
 
     const response = NextResponse.json({ user }, { status: 201 });
     await attachSessionCookie(response, user.id);
     return response;
   } catch {
     return NextResponse.json(
-      { error: "Unable to create account right now." },
+      { error: "Unable to create account right now. Please try again." },
       { status: 500 }
     );
   }

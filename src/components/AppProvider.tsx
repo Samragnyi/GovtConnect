@@ -1,20 +1,32 @@
 "use client";
 
 import React, {
+  Suspense,
   createContext,
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { User, UserProfile } from "@/lib/types";
 import {
   TRANSLATIONS,
   type HomeTranslations,
   type SupportedLanguage,
 } from "@/lib/i18n";
+import {
+  type NavEntry,
+  type NavSessionState,
+  buildFullUrl,
+  normalizeInternalUrl,
+  readEntryUiStateMap,
+  readNavSession,
+  writeEntryUiStateMap,
+  writeNavSession,
+} from "@/lib/navigation";
 
 interface ToastMessage {
   id: string;
@@ -32,9 +44,14 @@ interface AppContextValue {
   t: HomeTranslations;
   canGoBackInternal: boolean;
   previousInternalUrl: string | null;
+  currentNavId: string | null;
+  isClientHydrated: boolean;
   popNavTrail: () => string | null;
   replaceCurrentTrailUrl: (url: string) => void;
   markBackNavigation: () => void;
+  navigateBack: (fallbackHref: string) => void;
+  getEntryPageState: <T>(namespace: string) => T | null;
+  setEntryPageState: <T>(namespace: string, value: T) => void;
   setLanguage: (lang: SupportedLanguage) => void;
   refreshAuth: () => Promise<void>;
   toggleSave: (schemeId: string) => Promise<void>;
@@ -49,61 +66,69 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 const LOCAL_SAVED_KEY = "gc_guest_saved_schemes";
 const LOCAL_COMPARE_KEY = "gc_compare_schemes";
 const LOCAL_LANG_KEY = "gc_language";
-const SESSION_TRAIL_KEY = "gc_nav_trail";
-const SESSION_SCROLL_KEY = "gc_scroll_positions";
 
-function normalizeInternalUrl(raw: string): string {
-  if (!raw || !raw.startsWith("/")) return "/";
-  return raw;
+function readHistoryNavId(): string | null {
+  if (typeof window === "undefined") return null;
+  const st = window.history.state as { __gcNavId?: unknown } | null;
+  return st && typeof st.__gcNavId === "string" && st.__gcNavId.length > 0
+    ? st.__gcNavId
+    : null;
 }
 
-function dedupeTrail(items: string[]): string[] {
-  const out: string[] = [];
-  for (const item of items) {
-    const clean = normalizeInternalUrl(item);
-    if (out.length === 0 || out[out.length - 1] !== clean) {
-      out.push(clean);
-    }
+function getNavigationType(): string {
+  if (typeof window === "undefined" || typeof performance === "undefined") {
+    return "navigate";
   }
-  return out.slice(-25);
+  const entries = performance.getEntriesByType("navigation");
+  const first = entries[0] as PerformanceNavigationTiming | undefined;
+  return first?.type || "navigate";
 }
 
-function readStoredScrollPositions(): Record<string, number> {
-  try {
-    const raw = sessionStorage.getItem(SESSION_SCROLL_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as unknown;
-    if (!parsed || typeof parsed !== "object") return {};
-    const result: Record<string, number> = {};
-    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-      if (k.startsWith("/") && typeof v === "number" && Number.isFinite(v) && v >= 0) {
-        result[k] = v;
-      }
-    }
-    return result;
-  } catch {
-    return {};
-  }
+function RouteCommitWatcher({
+  onRouteCommit,
+}: {
+  onRouteCommit: (fullUrl: string) => void;
+}) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const query = searchParams.toString();
+  const fullUrl = buildFullUrl(pathname || "/", query);
+
+  useLayoutEffect(() => {
+    onRouteCommit(fullUrl);
+  }, [fullUrl, onRouteCommit]);
+
+  return null;
 }
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [language, setLanguageState] = useState<SupportedLanguage>("en");
-  const [previousInternalUrl, setPreviousInternalUrl] = useState<string | null>(null);
+  const [previousInternalUrl, setPreviousInternalUrl] = useState<string | null>(
+    null
+  );
+  const [currentNavId, setCurrentNavId] = useState<string | null>(null);
+  const [isClientHydrated, setIsClientHydrated] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const navTrailRef = useRef<string[]>([]);
-  const hasInitializedTrailRef = useRef(false);
-  const prevPathnameRef = useRef<string | null>(null);
-  const activeScrollUrlRef = useRef<string>("");
-  const scrollPositionsRef = useRef<Record<string, number>>({});
-  const pendingBackScrollRef = useRef(false);
+
+  const sessionRef = useRef<NavSessionState | null>(null);
+  const entryUiStateRef = useRef<Record<string, Record<string, unknown>>>({});
+  const isTransitioningRef = useRef(false);
   const isRestoringScrollRef = useRef(false);
+  const pendingPopStateRef = useRef(false);
+  const popTargetIdRef = useRef<string | null>(null);
+  const manualRestoreTargetIdRef = useRef<string | null>(null);
+  const lastCommittedUrlRef = useRef<string | null>(null);
   const scrollCleanupRef = useRef<(() => void) | null>(null);
+  const transitionSafetyTimerRef = useRef<number | null>(null);
+  const rawPushStateRef = useRef<History["pushState"] | null>(null);
+  const rawReplaceStateRef = useRef<History["replaceState"] | null>(null);
+
   const canGoBackInternal = previousInternalUrl !== null;
 
   const notify = useCallback(
@@ -128,6 +153,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUser(data.user);
         setProfile(data.profile);
         if (data.user) {
+          if (
+            data.user.preferred_language === "en" ||
+            data.user.preferred_language === "hi" ||
+            data.user.preferred_language === "bn"
+          ) {
+            setLanguageState(data.user.preferred_language);
+            if (typeof document !== "undefined") {
+              document.documentElement.lang = data.user.preferred_language;
+            }
+            try {
+              localStorage.setItem(LOCAL_LANG_KEY, data.user.preferred_language);
+            } catch {
+              // Ignore
+            }
+          }
           const savedRes = await fetch("/api/saved", { cache: "no-store" });
           if (savedRes.ok) {
             const savedData = (await savedRes.json()) as {
@@ -161,8 +201,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (rawCompare) {
           setCompareIds(JSON.parse(rawCompare) as string[]);
         }
-        const rawLang = localStorage.getItem(LOCAL_LANG_KEY) as SupportedLanguage | null;
-        if (rawLang && (rawLang === "en" || rawLang === "hi" || rawLang === "bn")) {
+        const rawLang = localStorage.getItem(
+          LOCAL_LANG_KEY
+        ) as SupportedLanguage | null;
+        if (
+          rawLang &&
+          (rawLang === "en" || rawLang === "hi" || rawLang === "bn")
+        ) {
           setLanguageState(rawLang);
           document.documentElement.lang = rawLang;
         }
@@ -176,114 +221,211 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [refreshAuth]);
 
-  const commitTrail = useCallback((nextTrail: string[]) => {
-    const normalized = dedupeTrail(nextTrail);
-    navTrailRef.current = normalized;
+  const stampHistoryNavId = useCallback((navId: string) => {
+    if (typeof window === "undefined") return;
+    const currentState =
+      window.history.state && typeof window.history.state === "object"
+        ? (window.history.state as Record<string, unknown>)
+        : {};
+    if (currentState.__gcNavId === navId) return;
+    const replaceFn =
+      rawReplaceStateRef.current ||
+      window.history.replaceState.bind(window.history);
     try {
-      sessionStorage.setItem(SESSION_TRAIL_KEY, JSON.stringify(normalized));
+      replaceFn(
+        { ...currentState, __gcNavId: navId },
+        "",
+        window.location.href
+      );
     } catch {
-      // Ignore storage errors
+      // Ignore History API exceptions
     }
-    const nextPrev =
-      normalized.length > 1 ? normalized[normalized.length - 2] : null;
+  }, []);
+
+  const syncDerivedNavState = useCallback((session: NavSessionState) => {
+    const prev =
+      session.currentIndex > 0
+        ? session.entries[session.currentIndex - 1]?.url ?? null
+        : null;
+    const activeId = session.entries[session.currentIndex]?.id ?? null;
     queueMicrotask(() => {
-      setPreviousInternalUrl(nextPrev);
+      setPreviousInternalUrl(prev);
+      setCurrentNavId(activeId);
     });
   }, []);
 
-  const syncTrailForUrl = useCallback(
-    (currentUrl: string, isInitialMount: boolean) => {
-      let trail = navTrailRef.current;
+  const persistSession = useCallback(
+    (session: NavSessionState) => {
+      sessionRef.current = session;
+      writeNavSession(session);
+      syncDerivedNavState(session);
+    },
+    [syncDerivedNavState]
+  );
 
-      if (isInitialMount) {
-        const origin = window.location.origin;
-        const referrer = document.referrer;
-        const isExternalReferrer =
-          Boolean(referrer) && !referrer.startsWith(origin);
+  const snapshotCurrentScroll = useCallback((y: number) => {
+    const session = sessionRef.current;
+    if (!session) return;
+    const activeEntry = session.entries[session.currentIndex];
+    if (!activeEntry) return;
+    const clamped = Math.max(0, Math.round(y));
+    if (activeEntry.scrollY === clamped) return;
+    activeEntry.scrollY = clamped;
+    writeNavSession(session);
+  }, []);
 
-        if (isExternalReferrer) {
-          commitTrail([currentUrl]);
-          return;
-        }
+  const cancelScrollObservers = useCallback(() => {
+    if (scrollCleanupRef.current) {
+      scrollCleanupRef.current();
+      scrollCleanupRef.current = null;
+    }
+  }, []);
 
-        let storedTrail: string[] = [];
-        try {
-          const saved = sessionStorage.getItem(SESSION_TRAIL_KEY);
-          const parsed = saved ? (JSON.parse(saved) as unknown) : null;
-          if (Array.isArray(parsed)) {
-            storedTrail = parsed.filter(
-              (x): x is string => typeof x === "string" && x.startsWith("/")
-            );
-          }
-        } catch {
-          storedTrail = [];
-        }
+  const applyPrePaintScrollTop = useCallback(() => {
+    cancelScrollObservers();
+    isRestoringScrollRef.current = true;
+    const snapTop = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      document.documentElement.scrollTop = 0;
+    };
+    snapTop();
 
-        if (storedTrail.length > 0) {
-          trail = dedupeTrail(storedTrail);
-          if (trail[trail.length - 1] !== currentUrl) {
-            if (trail.length >= 2 && trail[trail.length - 2] === currentUrl) {
-              trail = trail.slice(0, -1);
-            } else {
-              trail = [...trail, currentUrl];
-            }
-          }
-          commitTrail(trail);
-          return;
-        }
+    const rafId = window.requestAnimationFrame(() => {
+      if (window.scrollY > 0) {
+        snapTop();
+      }
+      isRestoringScrollRef.current = false;
+    });
 
-        if (referrer && referrer.startsWith(origin)) {
-          try {
-            const refParsed = new URL(referrer);
-            const refPath = `${refParsed.pathname}${refParsed.search}`;
-            trail = refPath !== currentUrl ? [refPath, currentUrl] : [currentUrl];
-            commitTrail(trail);
-            return;
-          } catch {
-            // Fall through to direct entry
-          }
-        }
+    scrollCleanupRef.current = () => {
+      window.cancelAnimationFrame(rafId);
+      isRestoringScrollRef.current = false;
+    };
+  }, [cancelScrollObservers]);
 
-        commitTrail([currentUrl]);
+  const applyPrePaintScrollRestore = useCallback(
+    (targetY: number) => {
+      cancelScrollObservers();
+      const clampedTarget = Math.max(0, Math.round(targetY));
+      if (clampedTarget === 0) {
+        applyPrePaintScrollTop();
         return;
       }
 
-      if (trail.length >= 2 && trail[trail.length - 2] === currentUrl) {
-        trail = trail.slice(0, -1);
-      } else if (trail[trail.length - 1] !== currentUrl) {
-        trail = [...trail, currentUrl];
+      isRestoringScrollRef.current = true;
+
+      const getMaxScroll = () =>
+        Math.max(
+          0,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
+
+      const applyNow = (): boolean => {
+        const maxY = getMaxScroll();
+        const nextY = Math.min(clampedTarget, maxY);
+        window.scrollTo({ top: nextY, left: 0, behavior: "instant" });
+        return maxY >= clampedTarget;
+      };
+
+      // Synchronous pre-paint placement
+      const reachedImmediately = applyNow();
+
+      if (reachedImmediately) {
+        // Verify on first animation frame that Next.js did not reset scroll
+        const rafId = window.requestAnimationFrame(() => {
+          if (Math.abs(window.scrollY - clampedTarget) > 2) {
+            applyNow();
+          }
+          isRestoringScrollRef.current = false;
+        });
+        scrollCleanupRef.current = () => {
+          window.cancelAnimationFrame(rafId);
+          isRestoringScrollRef.current = false;
+        };
+        return;
       }
-      commitTrail(trail);
+
+      // Async / dynamically expanding content: follow layout height growth cleanly without timer delays
+      let cleaned = false;
+      let resizeObserver: ResizeObserver | null = null;
+      let mutationObserver: MutationObserver | null = null;
+      let safetyTimer: number | null = null;
+
+      const cleanup = () => {
+        if (cleaned) return;
+        cleaned = true;
+        resizeObserver?.disconnect();
+        mutationObserver?.disconnect();
+        if (safetyTimer !== null) {
+          window.clearTimeout(safetyTimer);
+        }
+        window.removeEventListener("wheel", onUserInput);
+        window.removeEventListener("touchstart", onUserInput);
+        window.removeEventListener("pointerdown", onUserInput);
+        window.removeEventListener("keydown", onUserKey);
+        isRestoringScrollRef.current = false;
+      };
+
+      const onUserInput = () => cleanup();
+      const onUserKey = (e: KeyboardEvent) => {
+        if (
+          [
+            "ArrowDown",
+            "ArrowUp",
+            "PageDown",
+            "PageUp",
+            "Space",
+            "Home",
+            "End",
+          ].includes(e.code)
+        ) {
+          cleanup();
+        }
+      };
+
+      const checkAndApply = () => {
+        if (cleaned) return;
+        const done = applyNow();
+        if (done) {
+          cleanup();
+        }
+      };
+
+      window.addEventListener("wheel", onUserInput, { passive: true });
+      window.addEventListener("touchstart", onUserInput, { passive: true });
+      window.addEventListener("pointerdown", onUserInput, { passive: true });
+      window.addEventListener("keydown", onUserKey, { passive: true });
+
+      if (typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver(checkAndApply);
+        resizeObserver.observe(document.documentElement);
+        if (document.body) {
+          resizeObserver.observe(document.body);
+        }
+      }
+      if (typeof MutationObserver !== "undefined") {
+        mutationObserver = new MutationObserver(checkAndApply);
+        const mainEl = document.getElementById("main-content") || document.body;
+        if (mainEl) {
+          mutationObserver.observe(mainEl, {
+            childList: true,
+            subtree: true,
+          });
+        }
+      }
+
+      safetyTimer = window.setTimeout(cleanup, 2000);
+
+      scrollCleanupRef.current = cleanup;
     },
-    [commitTrail]
+    [applyPrePaintScrollTop, cancelScrollObservers]
   );
 
-  const saveScrollPosition = useCallback((url: string, y: number) => {
-    if (!url || !url.startsWith("/")) return;
-    const clamped = Math.max(0, Math.round(y));
-    const nextMap = { ...scrollPositionsRef.current, [url]: clamped };
-    const keys = Object.keys(nextMap);
-    if (keys.length > 30) {
-      for (const oldKey of keys.slice(0, keys.length - 30)) {
-        delete nextMap[oldKey];
-      }
-    }
-    scrollPositionsRef.current = nextMap;
-    try {
-      sessionStorage.setItem(SESSION_SCROLL_KEY, JSON.stringify(nextMap));
-    } catch {
-      // Ignore storage errors
-    }
-  }, []);
-
-  const markBackNavigation = useCallback(() => {
-    pendingBackScrollRef.current = true;
-    isRestoringScrollRef.current = true;
-  }, []);
-
-  useEffect(() => {
+  // Install global History / Scroll / Popstate / Click listeners once
+  useLayoutEffect(() => {
     if (typeof window === "undefined") return;
-    scrollPositionsRef.current = readStoredScrollPositions();
+
+    entryUiStateRef.current = readEntryUiStateMap();
 
     const prevScrollRestoration =
       "scrollRestoration" in window.history
@@ -293,30 +435,224 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       window.history.scrollRestoration = "manual";
     }
 
+    const origPush = window.history.pushState.bind(window.history);
+    const origReplace = window.history.replaceState.bind(window.history);
+    rawPushStateRef.current = origPush;
+    rawReplaceStateRef.current = origReplace;
+
+    // Initialize session stack synchronously before first paint
+    const currentUrl = buildFullUrl(
+      window.location.pathname,
+      window.location.search
+    );
+    const historyNavId = readHistoryNavId();
+    const navType = getNavigationType();
+    const origin = window.location.origin;
+    const referrer = document.referrer;
+    const isExternalReferrer =
+      Boolean(referrer) && !referrer.startsWith(origin);
+    const isSameOriginReferrer =
+      Boolean(referrer) && referrer.startsWith(origin);
+    const stored = readNavSession();
+
+    let initialSession: NavSessionState;
+    let initialRestoreScrollY: number | null = null;
+
+    if (historyNavId && stored) {
+      const matchedIdx = stored.entries.findIndex((e) => e.id === historyNavId);
+      if (matchedIdx !== -1) {
+        const nextEntries = [...stored.entries];
+        nextEntries[matchedIdx] = {
+          ...nextEntries[matchedIdx],
+          url: currentUrl,
+        };
+        initialSession = {
+          entries: nextEntries,
+          currentIndex: matchedIdx,
+          nextSeq: stored.nextSeq,
+        };
+        if (navType === "reload" || navType === "back_forward") {
+          initialRestoreScrollY = nextEntries[matchedIdx].scrollY;
+        }
+      } else {
+        const newId = `gc_${stored.nextSeq}`;
+        const nextEntries: NavEntry[] = [
+          ...stored.entries.slice(0, stored.currentIndex + 1),
+          { id: newId, url: currentUrl, scrollY: 0 },
+        ];
+        initialSession = {
+          entries: nextEntries,
+          currentIndex: nextEntries.length - 1,
+          nextSeq: stored.nextSeq + 1,
+        };
+      }
+    } else if (isExternalReferrer) {
+      initialSession = {
+        entries: [{ id: "gc_1", url: currentUrl, scrollY: 0 }],
+        currentIndex: 0,
+        nextSeq: 2,
+      };
+    } else if (
+      (navType === "reload" || navType === "back_forward") &&
+      stored
+    ) {
+      let matchedIdx = -1;
+      for (let i = stored.entries.length - 1; i >= 0; i--) {
+        if (stored.entries[i].url === currentUrl) {
+          matchedIdx = i;
+          break;
+        }
+      }
+      if (matchedIdx !== -1) {
+        initialSession = {
+          ...stored,
+          currentIndex: matchedIdx,
+        };
+        initialRestoreScrollY = stored.entries[matchedIdx].scrollY;
+      } else {
+        const newId = `gc_${stored.nextSeq}`;
+        const nextEntries = [
+          ...stored.entries,
+          { id: newId, url: currentUrl, scrollY: 0 },
+        ];
+        initialSession = {
+          entries: nextEntries,
+          currentIndex: nextEntries.length - 1,
+          nextSeq: stored.nextSeq + 1,
+        };
+      }
+    } else if (isSameOriginReferrer && stored) {
+      const active = stored.entries[stored.currentIndex];
+      if (active && active.url === currentUrl) {
+        initialSession = stored;
+      } else {
+        const newId = `gc_${stored.nextSeq}`;
+        const nextEntries = [
+          ...stored.entries.slice(0, stored.currentIndex + 1),
+          { id: newId, url: currentUrl, scrollY: 0 },
+        ];
+        initialSession = {
+          entries: nextEntries,
+          currentIndex: nextEntries.length - 1,
+          nextSeq: stored.nextSeq + 1,
+        };
+      }
+    } else if (isSameOriginReferrer && !stored) {
+      let refUrl = "/";
+      try {
+        const parsedRef = new URL(referrer);
+        refUrl = buildFullUrl(parsedRef.pathname, parsedRef.search);
+      } catch {
+        refUrl = "/";
+      }
+      if (refUrl !== currentUrl) {
+        initialSession = {
+          entries: [
+            { id: "gc_1", url: refUrl, scrollY: 0 },
+            { id: "gc_2", url: currentUrl, scrollY: 0 },
+          ],
+          currentIndex: 1,
+          nextSeq: 3,
+        };
+      } else {
+        initialSession = {
+          entries: [{ id: "gc_1", url: currentUrl, scrollY: 0 }],
+          currentIndex: 0,
+          nextSeq: 2,
+        };
+      }
+    } else {
+      // Direct URL visit / bookmark / new tab without referrer
+      initialSession = {
+        entries: [{ id: "gc_1", url: currentUrl, scrollY: 0 }],
+        currentIndex: 0,
+        nextSeq: 2,
+      };
+    }
+
+    lastCommittedUrlRef.current = currentUrl;
+    persistSession(initialSession);
+    const activeEntry = initialSession.entries[initialSession.currentIndex];
+    if (activeEntry) {
+      stampHistoryNavId(activeEntry.id);
+    }
+
+    if (initialRestoreScrollY !== null && initialRestoreScrollY > 0) {
+      applyPrePaintScrollRestore(initialRestoreScrollY);
+    }
+
+    queueMicrotask(() => {
+      setIsClientHydrated(true);
+    });
+
+    // Patch pushState to snapshot outgoing scroll before any programmatic router.push or Link push
+    window.history.pushState = function patchedPushState(
+      data: unknown,
+      unused: string,
+      url?: string | URL | null
+    ) {
+      if (!isTransitioningRef.current && !isRestoringScrollRef.current) {
+        snapshotCurrentScroll(window.scrollY);
+      }
+      pendingPopStateRef.current = false;
+      popTargetIdRef.current = null;
+      isTransitioningRef.current = true;
+      isRestoringScrollRef.current = false;
+
+      if (transitionSafetyTimerRef.current !== null) {
+        window.clearTimeout(transitionSafetyTimerRef.current);
+      }
+      transitionSafetyTimerRef.current = window.setTimeout(() => {
+        transitionSafetyTimerRef.current = null;
+        isTransitioningRef.current = false;
+      }, 2500);
+
+      return origPush(data, unused, url);
+    };
+
     function onScroll() {
-      if (isRestoringScrollRef.current || !activeScrollUrlRef.current) return;
-      saveScrollPosition(activeScrollUrlRef.current, window.scrollY);
+      if (isTransitioningRef.current || isRestoringScrollRef.current) return;
+      snapshotCurrentScroll(window.scrollY);
     }
 
     function onDocumentClickCapture(e: MouseEvent) {
+      if (
+        e.button !== 0 ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey
+      ) {
+        return;
+      }
       const target = e.target as HTMLElement | null;
       const anchor = target?.closest("a[href]") as HTMLAnchorElement | null;
-      if (!anchor || anchor.target === "_blank") return;
+      if (
+        !anchor ||
+        anchor.target === "_blank" ||
+        anchor.hasAttribute("download")
+      ) {
+        return;
+      }
       try {
         const parsed = new URL(anchor.href, window.location.origin);
         if (parsed.origin !== window.location.origin) return;
-        const nextUrl = `${parsed.pathname}${parsed.search}`;
-        if (activeScrollUrlRef.current && nextUrl !== activeScrollUrlRef.current) {
-          saveScrollPosition(activeScrollUrlRef.current, window.scrollY);
-          // Pause scroll recording during transition so Next.js scroll-reset does not overwrite outgoing scrollY
-          activeScrollUrlRef.current = "";
-          pendingBackScrollRef.current = false;
-          const timeoutMs = parsed.pathname === window.location.pathname ? 250 : 4000;
-          window.setTimeout(() => {
-            if (!activeScrollUrlRef.current) {
-              activeScrollUrlRef.current = `${window.location.pathname}${window.location.search}`;
-            }
-          }, timeoutMs);
+        const nextUrl = buildFullUrl(parsed.pathname, parsed.search);
+        const currentPathSearch = buildFullUrl(
+          window.location.pathname,
+          window.location.search
+        );
+        if (nextUrl !== currentPathSearch) {
+          snapshotCurrentScroll(window.scrollY);
+          isTransitioningRef.current = true;
+          pendingPopStateRef.current = false;
+          if (transitionSafetyTimerRef.current !== null) {
+            window.clearTimeout(transitionSafetyTimerRef.current);
+          }
+          transitionSafetyTimerRef.current = window.setTimeout(() => {
+            transitionSafetyTimerRef.current = null;
+            isTransitioningRef.current = false;
+          }, 2500);
         }
       } catch {
         // Ignore invalid href
@@ -324,173 +660,356 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     function onPopState() {
-      pendingBackScrollRef.current = true;
+      const session = sessionRef.current;
+      const targetUrl = buildFullUrl(
+        window.location.pathname,
+        window.location.search
+      );
+      const stateNavId = readHistoryNavId();
+
+      // Same pathname+search hash popstate does not trigger RouteCommitWatcher
+      if (lastCommittedUrlRef.current === targetUrl) {
+        pendingPopStateRef.current = false;
+        isTransitioningRef.current = false;
+        isRestoringScrollRef.current = false;
+        return;
+      }
+
+      pendingPopStateRef.current = true;
+      popTargetIdRef.current = stateNavId;
+      isTransitioningRef.current = true;
       isRestoringScrollRef.current = true;
-      const currentUrl = `${window.location.pathname}${window.location.search}`;
-      syncTrailForUrl(currentUrl, false);
+
+      if (session) {
+        let targetIdx = stateNavId
+          ? session.entries.findIndex((e) => e.id === stateNavId)
+          : -1;
+
+        if (targetIdx === -1) {
+          if (
+            session.currentIndex > 0 &&
+            session.entries[session.currentIndex - 1]?.url === targetUrl
+          ) {
+            targetIdx = session.currentIndex - 1;
+          } else if (
+            session.currentIndex + 1 < session.entries.length &&
+            session.entries[session.currentIndex + 1]?.url === targetUrl
+          ) {
+            targetIdx = session.currentIndex + 1;
+          }
+        }
+
+        if (targetIdx !== -1) {
+          const nextSession: NavSessionState = {
+            ...session,
+            currentIndex: targetIdx,
+          };
+          persistSession(nextSession);
+          popTargetIdRef.current = nextSession.entries[targetIdx].id;
+        }
+      }
     }
 
     window.addEventListener("scroll", onScroll, { passive: true });
     document.addEventListener("click", onDocumentClickCapture, true);
     window.addEventListener("popstate", onPopState);
+
     return () => {
       window.removeEventListener("scroll", onScroll);
       document.removeEventListener("click", onDocumentClickCapture, true);
       window.removeEventListener("popstate", onPopState);
+      window.history.pushState = origPush;
+      rawPushStateRef.current = null;
+      rawReplaceStateRef.current = null;
+      if (transitionSafetyTimerRef.current !== null) {
+        window.clearTimeout(transitionSafetyTimerRef.current);
+      }
+      cancelScrollObservers();
       if (prevScrollRestoration && "scrollRestoration" in window.history) {
         window.history.scrollRestoration = prevScrollRestoration;
       }
     };
-  }, [saveScrollPosition, syncTrailForUrl]);
+  }, [
+    applyPrePaintScrollRestore,
+    cancelScrollObservers,
+    persistSession,
+    snapshotCurrentScroll,
+    stampHistoryNavId,
+  ]);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const currentUrl = `${pathname}${window.location.search}`;
-    const isInitialMount = !hasInitializedTrailRef.current;
-    hasInitializedTrailRef.current = true;
-    syncTrailForUrl(currentUrl, isInitialMount);
+  const handleRouteCommit = useCallback(
+    (fullUrl: string) => {
+      if (typeof window === "undefined") return;
+      const session = sessionRef.current;
+      if (!session) return;
 
-    if (scrollCleanupRef.current) {
-      scrollCleanupRef.current();
-      scrollCleanupRef.current = null;
-    }
+      if (transitionSafetyTimerRef.current !== null) {
+        window.clearTimeout(transitionSafetyTimerRef.current);
+        transitionSafetyTimerRef.current = null;
+      }
 
-    if (prevPathnameRef.current === null) {
-      prevPathnameRef.current = pathname;
-      activeScrollUrlRef.current = currentUrl;
-      return;
-    }
+      // Skip initial mount commit (handled synchronously in mount useLayoutEffect)
+      if (
+        lastCommittedUrlRef.current === fullUrl &&
+        !pendingPopStateRef.current &&
+        !manualRestoreTargetIdRef.current
+      ) {
+        isTransitioningRef.current = false;
+        return;
+      }
 
-    const previousPath = prevPathnameRef.current;
-    prevPathnameRef.current = pathname;
-    if (previousPath === pathname) {
-      activeScrollUrlRef.current = currentUrl;
-      pendingBackScrollRef.current = false;
-      isRestoringScrollRef.current = false;
-      return;
-    }
+      lastCommittedUrlRef.current = fullUrl;
+      const stateNavId = readHistoryNavId();
+      const activeEntry = session.entries[session.currentIndex];
 
-    const isBackNav = pendingBackScrollRef.current;
-    pendingBackScrollRef.current = false;
-    activeScrollUrlRef.current = currentUrl;
+      // Case 1: Popstate (Browser Back/Forward or Website BackButton -> router.back)
+      if (pendingPopStateRef.current) {
+        const targetId = popTargetIdRef.current || stateNavId;
+        let targetIdx = targetId
+          ? session.entries.findIndex((e) => e.id === targetId)
+          : session.currentIndex;
+        if (targetIdx === -1) {
+          targetIdx = session.currentIndex;
+        }
 
-    const hash = window.location.hash;
-    if (hash && hash.length > 1) {
-      const targetId = decodeURIComponent(hash.slice(1));
-      const rafId = window.requestAnimationFrame(() => {
+        const updatedEntries = [...session.entries];
+        updatedEntries[targetIdx] = {
+          ...updatedEntries[targetIdx],
+          url: fullUrl,
+        };
+        const nextSession: NavSessionState = {
+          ...session,
+          entries: updatedEntries,
+          currentIndex: targetIdx,
+        };
+        persistSession(nextSession);
+        stampHistoryNavId(updatedEntries[targetIdx].id);
+
+        pendingPopStateRef.current = false;
+        popTargetIdRef.current = null;
+        isTransitioningRef.current = false;
+
+        const targetScrollY = updatedEntries[targetIdx].scrollY ?? 0;
+        applyPrePaintScrollRestore(targetScrollY);
+        return;
+      }
+
+      // Case 2: Manual fallback back restoration (when router.back fallback triggered router.push)
+      if (manualRestoreTargetIdRef.current) {
+        const targetId = manualRestoreTargetIdRef.current;
+        manualRestoreTargetIdRef.current = null;
+        const targetIdx = session.entries.findIndex((e) => e.id === targetId);
+        if (targetIdx !== -1) {
+          const updatedEntries = [...session.entries];
+          updatedEntries[targetIdx] = {
+            ...updatedEntries[targetIdx],
+            url: fullUrl,
+          };
+          const nextSession: NavSessionState = {
+            ...session,
+            entries: updatedEntries,
+            currentIndex: targetIdx,
+          };
+          persistSession(nextSession);
+          stampHistoryNavId(targetId);
+          isTransitioningRef.current = false;
+          applyPrePaintScrollRestore(updatedEntries[targetIdx].scrollY ?? 0);
+          return;
+        }
+      }
+
+      // Case 3: In-place replaceState (e.g., query filter update on same history entry)
+      if (stateNavId && activeEntry && stateNavId === activeEntry.id) {
+        if (activeEntry.url !== fullUrl) {
+          const updatedEntries = [...session.entries];
+          updatedEntries[session.currentIndex] = {
+            ...activeEntry,
+            url: fullUrl,
+          };
+          persistSession({ ...session, entries: updatedEntries });
+        }
+        isTransitioningRef.current = false;
+        return;
+      }
+
+      // Case 4: Browser Back/Forward triggered via non-popstate or missed popstate where stateNavId already belongs to another entry
+      if (stateNavId) {
+        const existingIdx = session.entries.findIndex(
+          (e) => e.id === stateNavId
+        );
+        if (existingIdx !== -1 && existingIdx !== session.currentIndex) {
+          const updatedEntries = [...session.entries];
+          updatedEntries[existingIdx] = {
+            ...updatedEntries[existingIdx],
+            url: fullUrl,
+          };
+          persistSession({
+            ...session,
+            entries: updatedEntries,
+            currentIndex: existingIdx,
+          });
+          isTransitioningRef.current = false;
+          applyPrePaintScrollRestore(updatedEntries[existingIdx].scrollY ?? 0);
+          return;
+        }
+      }
+
+      // Case 5: Brand-new Forward Navigation
+      const newId = `gc_${session.nextSeq}`;
+      const baseEntries = session.entries.slice(0, session.currentIndex + 1);
+      const nextEntries: NavEntry[] = [
+        ...baseEntries,
+        { id: newId, url: fullUrl, scrollY: 0 },
+      ];
+      const nextSession: NavSessionState = {
+        entries: nextEntries,
+        currentIndex: nextEntries.length - 1,
+        nextSeq: session.nextSeq + 1,
+      };
+      persistSession(nextSession);
+      stampHistoryNavId(newId);
+      isTransitioningRef.current = false;
+
+      const hash = window.location.hash;
+      if (hash && hash.length > 1) {
+        const targetId = decodeURIComponent(hash.slice(1));
         const el = document.getElementById(targetId);
         if (el) {
           el.scrollIntoView({ behavior: "auto", block: "start" });
+          isRestoringScrollRef.current = false;
+          return;
         }
-        isRestoringScrollRef.current = false;
-      });
-      scrollCleanupRef.current = () => {
-        window.cancelAnimationFrame(rafId);
-        isRestoringScrollRef.current = false;
-      };
-      return;
-    }
-
-    if (isBackNav) {
-      const storedMap =
-        Object.keys(scrollPositionsRef.current).length > 0
-          ? scrollPositionsRef.current
-          : readStoredScrollPositions();
-      const targetY = storedMap[currentUrl] ?? 0;
-
-      if (targetY > 0) {
-        isRestoringScrollRef.current = true;
-        const applySavedScroll = () => {
-          window.scrollTo({ top: targetY, left: 0, behavior: "instant" });
-        };
-        applySavedScroll();
-        const raf1 = window.requestAnimationFrame(() => {
-          applySavedScroll();
-        });
-        const timerId = window.setTimeout(() => {
-          applySavedScroll();
-          isRestoringScrollRef.current = false;
-        }, 80);
-        scrollCleanupRef.current = () => {
-          window.cancelAnimationFrame(raf1);
-          window.clearTimeout(timerId);
-          isRestoringScrollRef.current = false;
-        };
-        return;
       }
-    }
 
-    // Forward navigation (or back navigation with no prior scroll offset): scroll immediately to top
-    isRestoringScrollRef.current = true;
-    const scrollToTop = () => {
-      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-      document.documentElement.scrollTop = 0;
-    };
-    scrollToTop();
-    let raf2 = 0;
-    const raf1 = window.requestAnimationFrame(() => {
-      scrollToTop();
-      raf2 = window.requestAnimationFrame(() => {
-        scrollToTop();
-      });
-    });
-    const timerId = window.setTimeout(() => {
-      scrollToTop();
-      isRestoringScrollRef.current = false;
-      saveScrollPosition(currentUrl, 0);
-    }, 60);
-
-    scrollCleanupRef.current = () => {
-      window.cancelAnimationFrame(raf1);
-      if (raf2) window.cancelAnimationFrame(raf2);
-      window.clearTimeout(timerId);
-      isRestoringScrollRef.current = false;
-    };
-  }, [pathname, saveScrollPosition, syncTrailForUrl]);
+      applyPrePaintScrollTop();
+    },
+    [
+      applyPrePaintScrollRestore,
+      applyPrePaintScrollTop,
+      persistSession,
+      stampHistoryNavId,
+    ]
+  );
 
   const replaceCurrentTrailUrl = useCallback(
     (url: string) => {
       const clean = normalizeInternalUrl(url);
-      const prevUrl = activeScrollUrlRef.current;
-      if (prevUrl && prevUrl !== clean && typeof window !== "undefined") {
-        const currentY =
-          scrollPositionsRef.current[prevUrl] ?? window.scrollY ?? 0;
-        activeScrollUrlRef.current = clean;
-        saveScrollPosition(clean, currentY);
-      } else {
-        activeScrollUrlRef.current = clean;
-      }
-
-      const trail = navTrailRef.current;
-      if (trail.length === 0) {
-        commitTrail([clean]);
-        return;
-      }
-      if (trail[trail.length - 1] === clean) return;
-      commitTrail([...trail.slice(0, -1), clean]);
+      lastCommittedUrlRef.current = clean;
+      const session = sessionRef.current;
+      if (!session) return;
+      const activeEntry = session.entries[session.currentIndex];
+      if (!activeEntry || activeEntry.url === clean) return;
+      const updatedEntries = [...session.entries];
+      updatedEntries[session.currentIndex] = {
+        ...activeEntry,
+        url: clean,
+      };
+      persistSession({ ...session, entries: updatedEntries });
     },
-    [commitTrail, saveScrollPosition]
+    [persistSession]
   );
 
-  const popNavTrail = useCallback((): string | null => {
-    const trail = navTrailRef.current;
-    if (trail.length <= 1) return null;
-    const target = trail[trail.length - 2];
-    commitTrail(trail.slice(0, -1));
-    return target;
-  }, [commitTrail]);
-
-  const setLanguage = useCallback((lang: SupportedLanguage) => {
-    setLanguageState(lang);
-    if (typeof document !== "undefined") {
-      document.documentElement.lang = lang;
-    }
-    try {
-      localStorage.setItem(LOCAL_LANG_KEY, lang);
-    } catch {
-      // Ignore
-    }
+  const markBackNavigation = useCallback(() => {
+    pendingPopStateRef.current = true;
+    isTransitioningRef.current = true;
+    isRestoringScrollRef.current = true;
   }, []);
+
+  const popNavTrail = useCallback((): string | null => {
+    const session = sessionRef.current;
+    if (!session || session.currentIndex <= 0) return null;
+    return session.entries[session.currentIndex - 1]?.url ?? null;
+  }, []);
+
+  const navigateBack = useCallback(
+    (fallbackHref: string) => {
+      if (typeof window === "undefined") {
+        router.push(fallbackHref);
+        return;
+      }
+
+      const session = sessionRef.current;
+      if (session && session.currentIndex > 0) {
+        const prevEntry = session.entries[session.currentIndex - 1];
+        if (!prevEntry) {
+          router.push(fallbackHref);
+          return;
+        }
+
+        if (window.history.length > 1) {
+          const startHref = window.location.href;
+          pendingPopStateRef.current = true;
+          popTargetIdRef.current = prevEntry.id;
+          isTransitioningRef.current = true;
+          isRestoringScrollRef.current = true;
+          router.back();
+
+          window.setTimeout(() => {
+            if (window.location.href === startHref) {
+              manualRestoreTargetIdRef.current = prevEntry.id;
+              pendingPopStateRef.current = false;
+              router.push(prevEntry.url);
+            }
+          }, 300);
+          return;
+        }
+
+        manualRestoreTargetIdRef.current = prevEntry.id;
+        isTransitioningRef.current = true;
+        isRestoringScrollRef.current = true;
+        router.push(prevEntry.url);
+        return;
+      }
+
+      isTransitioningRef.current = true;
+      router.push(fallbackHref);
+    },
+    [router]
+  );
+
+  const getEntryPageState = useCallback(<T,>(namespace: string): T | null => {
+    const session = sessionRef.current;
+    const navId = session?.entries[session.currentIndex]?.id;
+    if (!navId) return null;
+    const entryMap = entryUiStateRef.current[navId];
+    if (!entryMap || !(namespace in entryMap)) return null;
+    return entryMap[namespace] as T;
+  }, []);
+
+  const setEntryPageState = useCallback(<T,>(namespace: string, value: T) => {
+    const session = sessionRef.current;
+    const navId = session?.entries[session.currentIndex]?.id;
+    if (!navId) return;
+    const nextMap = { ...entryUiStateRef.current };
+    nextMap[navId] = {
+      ...(nextMap[navId] || {}),
+      [namespace]: value,
+    };
+    entryUiStateRef.current = nextMap;
+    writeEntryUiStateMap(nextMap);
+  }, []);
+
+  const setLanguage = useCallback(
+    (lang: SupportedLanguage) => {
+      setLanguageState(lang);
+      if (typeof document !== "undefined") {
+        document.documentElement.lang = lang;
+      }
+      try {
+        localStorage.setItem(LOCAL_LANG_KEY, lang);
+      } catch {
+        // Ignore
+      }
+      if (user) {
+        void fetch("/api/account", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ preferred_language: lang }),
+        }).catch(() => {});
+      }
+    },
+    [user]
+  );
 
   const toggleSave = useCallback(
     async (schemeId: string) => {
@@ -508,7 +1027,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               : prev.filter((id) => id !== schemeId)
           );
           notify(
-            data.saved ? "Scheme saved to your account." : "Removed from saved schemes.",
+            data.saved
+              ? "Scheme saved to your account."
+              : "Removed from saved schemes.",
             "success"
           );
         }
@@ -591,9 +1112,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         t: TRANSLATIONS[language],
         canGoBackInternal,
         previousInternalUrl,
+        currentNavId,
+        isClientHydrated,
         popNavTrail,
         replaceCurrentTrailUrl,
         markBackNavigation,
+        navigateBack,
+        getEntryPageState,
+        setEntryPageState,
         setLanguage,
         refreshAuth,
         toggleSave,
@@ -603,6 +1129,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         logout,
       }}
     >
+      <Suspense fallback={null}>
+        <RouteCommitWatcher onRouteCommit={handleRouteCommit} />
+      </Suspense>
       {children}
       {toasts.length > 0 && (
         <div

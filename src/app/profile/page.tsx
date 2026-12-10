@@ -3,11 +3,14 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, Lock, Save, Trash2 } from "lucide-react";
+import { Download, Lock, Save, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import type { User, UserProfile } from "@/lib/types";
 import {
   EDUCATION_OPTIONS,
+  INCOME_CATEGORY_OPTIONS,
+  INCOME_RANGE_OPTIONS,
+  MARITAL_STATUS_OPTIONS,
   OCCUPATION_OPTIONS,
   SOCIAL_CATEGORY_OPTIONS,
 } from "@/lib/constants/categories";
@@ -15,6 +18,12 @@ import {
   INDIAN_STATES_AND_UTS,
   getDistrictsForState,
 } from "@/lib/constants/geography";
+import { LANGUAGE_OPTIONS, type SupportedLanguage } from "@/lib/i18n";
+import {
+  computeAgeFromDob,
+  containsSensitiveGovernmentId,
+  formatMobileDisplay,
+} from "@/lib/validation";
 
 export default function ProfilePage() {
   const { user, profile, authLoading } = useApp();
@@ -30,23 +39,23 @@ export default function ProfilePage() {
   if (!user) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center space-y-4">
-        <div className="rounded-2xl border border-blue-100 bg-white p-8 shadow-sm space-y-4">
-          <h1 className="text-2xl font-bold text-[#0F2744]">
+        <div className="rounded-xl border border-slate-200 bg-white p-8 space-y-4">
+          <h1 className="font-display text-2xl font-bold text-[#0F2744]">
             Personalized Citizen Profile
           </h1>
           <p className="text-sm text-slate-600">
-            Sign in or create a free account to save your profile, get automatic dashboard matches, and manage data exports. You can also browse schemes or check eligibility without an account.
+            Sign in or create a free account to save your profile, get automatic dashboard matches, and manage consent or data exports.
           </p>
           <div className="flex justify-center gap-3 pt-2">
             <Link
               href="/auth/login"
-              className="rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF]"
+              className="inline-flex min-h-[44px] items-center rounded-lg bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF]"
             >
               Sign In
             </Link>
             <Link
               href="/auth/register"
-              className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-semibold text-[#0F2744] hover:bg-slate-50"
+              className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-[#0F2744] hover:bg-slate-50"
             >
               Create Account
             </Link>
@@ -58,7 +67,7 @@ export default function ProfilePage() {
 
   return (
     <ProfileEditor
-      key={profile?.updated_at || user.id}
+      key={user.id}
       user={user}
       profile={profile}
     />
@@ -73,12 +82,16 @@ function ProfileEditor({
   profile: UserProfile | null;
 }) {
   const router = useRouter();
-  const { refreshAuth, notify } = useApp();
+  const { refreshAuth, notify, setLanguage } = useApp();
 
   const [age, setAge] = useState(
     profile?.age !== null && profile?.age !== undefined ? String(profile.age) : ""
   );
+  const [dateOfBirth, setDateOfBirth] = useState(profile?.date_of_birth || "");
   const [gender, setGender] = useState(profile?.gender || "");
+  const [maritalStatus, setMaritalStatus] = useState(
+    profile?.marital_status || ""
+  );
   const [state, setState] = useState(profile?.state || "");
   const [district, setDistrict] = useState(profile?.district || "");
   const [residenceType, setResidenceType] = useState(profile?.residence_type || "");
@@ -86,10 +99,14 @@ function ProfileEditor({
   const [educationLevel, setEducationLevel] = useState(
     profile?.education_level || ""
   );
+  const [incomeRange, setIncomeRange] = useState(profile?.income_range || "");
   const [annualIncome, setAnnualIncome] = useState(
     profile?.annual_income_inr !== null && profile?.annual_income_inr !== undefined
       ? String(profile.annual_income_inr)
       : ""
+  );
+  const [incomeCategory, setIncomeCategory] = useState(
+    profile?.income_category || ""
   );
   const [socialCategory, setSocialCategory] = useState(
     profile?.social_category || ""
@@ -111,13 +128,46 @@ function ProfileEditor({
   const [householdNote, setHouseholdNote] = useState(
     profile?.household_context_note || ""
   );
+
+  // Account & Consent preferences
+  const [preferredLanguage, setPreferredLanguage] = useState<SupportedLanguage>(
+    user.preferred_language || "en"
+  );
+  const [optionalDataConsent, setOptionalDataConsent] = useState(
+    Boolean(user.optional_data_consent)
+  );
   const [saving, setSaving] = useState(false);
+  const [savingConsent, setSavingConsent] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const districts = getDistrictsForState(state);
 
+  function handleDobChange(nextDob: string) {
+    setDateOfBirth(nextDob);
+    const derived = computeAgeFromDob(nextDob);
+    if (derived !== null) {
+      setAge(String(derived));
+    }
+  }
+
+  function handleIncomeRangeChange(nextRange: string) {
+    setIncomeRange(nextRange);
+    const matched = INCOME_RANGE_OPTIONS.find((opt) => opt.value === nextRange);
+    if (matched && matched.midpointInr !== null && !annualIncome.trim()) {
+      setAnnualIncome(String(matched.midpointInr));
+    }
+  }
+
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
+    if (containsSensitiveGovernmentId(householdNote)) {
+      notify(
+        "Do not store Aadhaar numbers or sensitive ID numbers in profile notes.",
+        "error"
+      );
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch("/api/profile", {
@@ -125,14 +175,18 @@ function ProfileEditor({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           age: age.trim() !== "" ? Number(age) : null,
+          date_of_birth: dateOfBirth,
           gender,
+          marital_status: maritalStatus,
           state,
           district,
           residence_type: residenceType,
           occupation,
           education_level: educationLevel,
+          income_range: incomeRange,
           annual_income_inr:
             annualIncome.trim() !== "" ? Number(annualIncome) : null,
+          income_category: incomeCategory,
           social_category: socialCategory,
           has_disability: hasDisability,
           disability_percentage:
@@ -143,6 +197,7 @@ function ProfileEditor({
           is_farmer: isFarmer,
           is_entrepreneur: isEntrepreneur,
           household_context_note: householdNote,
+          preferred_language: preferredLanguage,
         }),
       });
       const data = await res.json();
@@ -150,6 +205,7 @@ function ProfileEditor({
         notify(data.error || "Unable to update profile.", "error");
         return;
       }
+      setLanguage(preferredLanguage);
       await refreshAuth();
       notify("Profile saved! Dashboard recommendations updated.", "success");
     } finally {
@@ -157,12 +213,31 @@ function ProfileEditor({
     }
   }
 
-  async function handleDeleteAccount() {
-    const confirmed = window.confirm(
-      "Permanently delete your GovtConnect account, profile, saved schemes, applications, and reminders? This cannot be undone."
-    );
-    if (!confirmed) return;
+  async function saveConsentPreferences() {
+    setSavingConsent(true);
+    try {
+      const res = await fetch("/api/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          preferred_language: preferredLanguage,
+          optional_data_consent: optionalDataConsent,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error || "Unable to update privacy preferences.", "error");
+        return;
+      }
+      setLanguage(preferredLanguage);
+      await refreshAuth();
+      notify("Consent and language preferences updated.", "success");
+    } finally {
+      setSavingConsent(false);
+    }
+  }
 
+  async function handleDeleteAccount() {
     setDeleting(true);
     try {
       const res = await fetch("/api/account", { method: "DELETE" });
@@ -175,56 +250,99 @@ function ProfileEditor({
       }
     } finally {
       setDeleting(false);
+      setConfirmDeleteOpen(false);
     }
   }
+
+  const contactSummary = [
+    user.email,
+    user.mobile_number ? formatMobileDisplay(user.mobile_number) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-[#0F2744]">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F2744]">
             Personalized Citizen Profile
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Signed in as <strong>{user.full_name}</strong> ({user.email}) • Role:{" "}
+            Signed in as <strong>{user.full_name}</strong>
+            {contactSummary ? ` (${contactSummary})` : ""} · Role:{" "}
             <span className="uppercase font-mono text-xs">{user.role}</span>
           </p>
         </div>
-        <Link
-          href="/dashboard"
-          className="rounded-xl bg-blue-50 border border-blue-200 px-4 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100"
-        >
-          View Matched Benefits →
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/onboarding"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0F2744] hover:bg-slate-50 whitespace-nowrap shrink-0"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#1D4ED8]" />
+            Guided Setup Wizard
+          </Link>
+          <Link
+            href="/dashboard"
+            className="inline-flex min-h-[40px] items-center rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100 whitespace-nowrap shrink-0"
+          >
+            View Matched Benefits →
+          </Link>
+        </div>
       </div>
 
       <form
         onSubmit={saveProfile}
-        className="rounded-2xl border border-blue-100 bg-white p-6 sm:p-8 shadow-sm space-y-5"
+        className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 space-y-5"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
-            <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+            <label
+              htmlFor="prof-dob"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
+              Date of Birth (Optional)
+            </label>
+            <input
+              id="prof-dob"
+              type="date"
+              max={new Date().toISOString().split("T")[0]}
+              value={dateOfBirth}
+              onChange={(e) => handleDobChange(e.target.value)}
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-age"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
               Age (Years)
             </label>
             <input
+              id="prof-age"
               type="number"
               min={0}
               max={120}
               value={age}
               onChange={(e) => setAge(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0F2744] mb-1">
-              Gender
+            <label
+              htmlFor="prof-gender"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
+              Gender (Optional)
             </label>
             <select
+              id="prof-gender"
               value={gender}
               onChange={(e) => setGender(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
               <option value="">Select</option>
               <option value="female">Female</option>
@@ -235,16 +353,20 @@ function ProfileEditor({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+            <label
+              htmlFor="prof-state"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
               State / UT
             </label>
             <select
+              id="prof-state"
               value={state}
               onChange={(e) => {
                 setState(e.target.value);
                 setDistrict("");
               }}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
               <option value="">Select State/UT</option>
               {INDIAN_STATES_AND_UTS.map((s) => (
@@ -256,13 +378,17 @@ function ProfileEditor({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+            <label
+              htmlFor="prof-district"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
               District
             </label>
             <select
+              id="prof-district"
               value={district}
               onChange={(e) => setDistrict(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
               <option value="">Select District</option>
               {districts.map((d) => (
@@ -274,13 +400,17 @@ function ProfileEditor({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+            <label
+              htmlFor="prof-residence"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
               Area Type
             </label>
             <select
+              id="prof-residence"
               value={residenceType}
               onChange={(e) => setResidenceType(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
               <option value="">Select</option>
               <option value="rural">Rural</option>
@@ -289,13 +419,17 @@ function ProfileEditor({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+            <label
+              htmlFor="prof-occupation"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
               Occupation
             </label>
             <select
+              id="prof-occupation"
               value={occupation}
               onChange={(e) => setOccupation(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
               <option value="">Select</option>
               {OCCUPATION_OPTIONS.map((o) => (
@@ -307,13 +441,17 @@ function ProfileEditor({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+            <label
+              htmlFor="prof-education"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
               Education Level
             </label>
             <select
+              id="prof-education"
               value={educationLevel}
               onChange={(e) => setEducationLevel(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
               <option value="">Select</option>
               {EDUCATION_OPTIONS.map((ed) => (
@@ -325,32 +463,126 @@ function ProfileEditor({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+            <label
+              htmlFor="prof-marital"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
+              Marital Status (Optional)
+            </label>
+            <select
+              id="prof-marital"
+              value={maritalStatus}
+              onChange={(e) => setMaritalStatus(e.target.value)}
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+            >
+              {MARITAL_STATUS_OPTIONS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-income-range"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
+              Annual Income Range
+            </label>
+            <select
+              id="prof-income-range"
+              value={incomeRange}
+              onChange={(e) => handleIncomeRangeChange(e.target.value)}
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+            >
+              {INCOME_RANGE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-income"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
               Annual Household Income (₹)
             </label>
             <input
+              id="prof-income"
               type="number"
               min={0}
               step={5000}
               value={annualIncome}
               onChange={(e) => setAnnualIncome(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 px-3 py-2 text-sm tabular-nums"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0F2744] mb-1">
-              Social Category
+            <label
+              htmlFor="prof-income-cat"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
+              Income / Ration Category
             </label>
             <select
+              id="prof-income-cat"
+              value={incomeCategory}
+              onChange={(e) => setIncomeCategory(e.target.value)}
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+            >
+              {INCOME_CATEGORY_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-social"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
+              Social Category (Optional)
+            </label>
+            <select
+              id="prof-social"
               value={socialCategory}
               onChange={(e) => setSocialCategory(e.target.value)}
-              className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
               <option value="">Select</option>
               {SOCIAL_CATEGORY_OPTIONS.map((sc) => (
                 <option key={sc} value={sc}>
                   {sc}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="prof-language"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
+              Preferred Language
+            </label>
+            <select
+              id="prof-language"
+              value={preferredLanguage}
+              onChange={(e) =>
+                setPreferredLanguage(e.target.value as SupportedLanguage)
+              }
+              className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+            >
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.nativeLabel} ({opt.label})
                 </option>
               ))}
             </select>
@@ -398,16 +630,20 @@ function ProfileEditor({
               value={disabilityPct}
               onChange={(e) => setDisabilityPct(e.target.value)}
               placeholder="Disability %"
-              className="w-32 rounded-lg border border-slate-200 px-3 py-1 text-sm"
+              className="w-32 rounded-lg border border-slate-200 px-3 py-1 text-sm tabular-nums"
             />
           )}
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+          <label
+            htmlFor="prof-note"
+            className="block text-xs font-semibold text-[#0F2744] mb-1"
+          >
             Optional Household Context Note (Encrypted at rest with AES-256-GCM — Do NOT enter Aadhaar/PAN/Bank IDs)
           </label>
           <textarea
+            id="prof-note"
             rows={2}
             value={householdNote}
             onChange={(e) => setHouseholdNote(e.target.value)}
@@ -420,7 +656,7 @@ function ProfileEditor({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
           >
             <Save className="h-4 w-4" />
             {saving ? "Saving..." : "Save Profile"}
@@ -428,42 +664,100 @@ function ProfileEditor({
         </div>
       </form>
 
-      {/* Privacy, Consent, Data Export & Account Deletion */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-        <h2 className="text-lg font-bold text-[#0F2744] flex items-center gap-2">
-          <Lock className="h-5 w-5 text-blue-700" />
-          Privacy Controls, Data Export & Account Deletion
+      {/* Privacy, Consent Management, Data Export & Account Deletion */}
+      <section
+        id="privacy-settings"
+        className="rounded-xl border border-slate-200 bg-white p-6 space-y-4"
+      >
+        <h2 className="font-display text-lg font-bold text-[#0F2744] flex items-center gap-2">
+          <Lock className="h-5 w-5 text-[#1D4ED8]" />
+          Privacy Controls, Consent Management & Account Deletion
         </h2>
         <p className="text-xs text-slate-600 leading-relaxed">
-          Consent recorded:{" "}
-          <strong>
+          Privacy Policy & Terms consent recorded:{" "}
+          <strong className="font-mono">
             {user.consent_accepted_at
               ? new Date(user.consent_accepted_at).toLocaleString()
               : "Active"}
           </strong>
-          . Your sensitive profile notes are encrypted before database storage. You may export all stored account data as JSON or permanently delete your account below.
+          . Your sensitive profile notes are encrypted before database storage. You control optional demographic matching, JSON exports, and permanent account deletion below.
         </p>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 flex flex-wrap items-center justify-between gap-4">
+          <label className="flex items-start gap-2.5 text-xs text-[#0F2744] cursor-pointer max-w-xl">
+            <input
+              type="checkbox"
+              checked={optionalDataConsent}
+              onChange={(e) => setOptionalDataConsent(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#1D4ED8]"
+            />
+            <span>
+              <strong>Optional Demographic Matching Consent:</strong> Allow GovtConnect to include optional attributes (gender, marital status, social category, disability status) when ranking eligible schemes on your dashboard.
+            </span>
+          </label>
+          <button
+            type="button"
+            disabled={savingConsent}
+            onClick={saveConsentPreferences}
+            className="inline-flex min-h-[40px] items-center rounded-lg border border-blue-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-50 whitespace-nowrap cursor-pointer"
+          >
+            {savingConsent ? "Updating..." : "Save Consent Preferences"}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap gap-3 pt-1">
           <a
             href="/api/account"
             download="govtconnect-data-export.json"
-            className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-800 hover:bg-blue-100"
           >
             <Download className="h-4 w-4" />
             Export My Data (JSON)
           </a>
 
-          <button
-            type="button"
-            disabled={deleting}
-            onClick={handleDeleteAccount}
-            className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
-          >
-            <Trash2 className="h-4 w-4" />
-            {deleting ? "Deleting..." : "Permanently Delete Account"}
-          </button>
+          {!confirmDeleteOpen && (
+            <button
+              type="button"
+              disabled={deleting}
+              onClick={() => setConfirmDeleteOpen(true)}
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
+            >
+              <Trash2 className="h-4 w-4" />
+              Permanently Delete Account
+            </button>
+          )}
         </div>
+
+        {confirmDeleteOpen && (
+          <div
+            role="alertdialog"
+            aria-labelledby="delete-confirm-title"
+            className="rounded-lg border border-red-200 bg-red-50 p-4 space-y-3"
+          >
+            <p id="delete-confirm-title" className="text-xs font-semibold text-red-900">
+              Permanently delete your GovtConnect account, profile, saved schemes, tracked applications, and reminders? This action cannot be undone.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteAccount}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white hover:bg-red-800 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {deleting ? "Deleting..." : "Yes, Permanently Delete My Account"}
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmDeleteOpen(false)}
+                className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   );

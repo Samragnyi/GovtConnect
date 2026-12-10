@@ -1,0 +1,74 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { hasExternalMessagingGateway } from "@/lib/crypto";
+import { createAuthChallenge, findUserByIdentifier } from "@/lib/db";
+import { parseAuthIdentifier } from "@/lib/validation";
+
+const requestOtpSchema = z.object({
+  identifier: z.string().trim().min(1, "Please enter your email or mobile number."),
+});
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const parsed = requestOtpSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Please enter your email or mobile number." },
+        { status: 400 }
+      );
+    }
+
+    const parsedId = parseAuthIdentifier(parsed.data.identifier);
+    if (!parsedId.valid) {
+      return NextResponse.json(
+        {
+          error:
+            "Enter a valid email address or 10-digit Indian mobile number to receive an OTP.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const user = findUserByIdentifier(parsedId.normalized);
+    if (!user) {
+      return NextResponse.json(
+        {
+          error:
+            "No GovtConnect account matches that email or mobile number. Create a new account first.",
+        },
+        { status: 404 }
+      );
+    }
+
+    const challenge = createAuthChallenge({
+      userId: user.id,
+      identifier: parsedId.normalized,
+      channel: parsedId.type,
+      purpose: "login_otp",
+    });
+
+    if (!challenge.ok) {
+      return NextResponse.json({ error: challenge.error }, { status: 429 });
+    }
+
+    const gatewayConfigured = hasExternalMessagingGateway();
+
+    return NextResponse.json({
+      ok: true,
+      channel: parsedId.type,
+      identifier: parsedId.normalized,
+      expiresAt: challenge.expiresAt,
+      deliveryMode: gatewayConfigured ? "dispatched" : "preview",
+      message: gatewayConfigured
+        ? `A 6-digit verification code has been sent to your ${parsedId.type === "email" ? "email address" : "mobile number"}.`
+        : "One-time verification code generated (preview verification mode — no external SMS/email gateway configured).",
+      ...(gatewayConfigured ? {} : { previewCode: challenge.code }),
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "Unable to generate verification code right now." },
+      { status: 500 }
+    );
+  }
+}
