@@ -212,3 +212,52 @@ export interface VerificationLog {
   notes: string;
   verified_at: string;
 }
+
+export interface CategorySubcategory {
+  slug: string;
+  title: string;
+  description: string;
+  keywords: string[];
+}
+
+export interface CategoryFAQ {
+  question: string;
+  answer: string;
+}
+
+export interface CategoryMatchRules {
+  schemeCategories?: string[];
+  keywords?: string[];
+  gender?: "Any" | "Female" | "Male" | "Other";
+  excludeFemaleOnly?: boolean;
+  minAgeFloor?: number;
+  maxAgeCeiling?: number;
+  requireIncomeCap?: boolean;
+}
+
+export interface DiscoveryCategory {
+  id: string;
+  slug: string;
+  legacy_slug: string | null;
+  title: string;
+  short_title: string;
+  description: string;
+  intro: string;
+  overview: string;
+  audience: string;
+  icon_name: string;
+  illustration_key: string;
+  subcategories: CategorySubcategory[];
+  available_benefits: string[];
+  eligibility_conditions: string[];
+  financial_assistance_summary: string;
+  essential_documents: string[];
+  faqs: CategoryFAQ[];
+  related_slugs: string[];
+  match_rules: CategoryMatchRules;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+

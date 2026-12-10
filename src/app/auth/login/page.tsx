@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -18,12 +18,18 @@ import { parseAuthIdentifier } from "@/lib/validation";
 
 type LoginMode = "password" | "otp" | "forgot";
 
-export default function LoginPage() {
+function LoginPageContent() {
   const router = useRouter();
-  const { refreshAuth, notify } = useApp();
+  const searchParams = useSearchParams();
+  const { user, authLoading, refreshAuth, notify } = useApp();
 
-  const [mode, setMode] = useState<LoginMode>("password");
-  const [identifier, setIdentifier] = useState("");
+  const [mode, setMode] = useState<LoginMode>(() => {
+    const qMode = searchParams.get("mode");
+    return qMode === "otp" || qMode === "password" || qMode === "forgot"
+      ? qMode
+      : "password";
+  });
+  const [identifier, setIdentifier] = useState(() => searchParams.get("identifier") || "");
   const [touchedId, setTouchedId] = useState(false);
 
   // Password login state
@@ -31,7 +37,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   // OTP login state
-  const [otpSent, setOtpSent] = useState(false);
+  const [otpSent, setOtpSent] = useState(() => searchParams.get("mode") === "otp" && Boolean(searchParams.get("identifier")));
   const [otpCode, setOtpCode] = useState("");
   const [otpPreviewCode, setOtpPreviewCode] = useState<string | null>(null);
   const [otpInfoMsg, setOtpInfoMsg] = useState("");
@@ -67,16 +73,36 @@ export default function LoginPage() {
     return null;
   }, [identifier, parsedIdentifier, touchedId]);
 
-  function redirectAfterLogin(user: {
+  useEffect(() => {
+    if (!authLoading && user) {
+      if (user.role === "admin" || user.role === "verifier") {
+        router.replace("/admin");
+      } else if (user.onboarding_completed === false) {
+        router.replace("/onboarding");
+      } else {
+        router.replace("/");
+      }
+    }
+  }, [authLoading, user, router]);
+
+  if (!authLoading && user) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16 text-center text-sm text-slate-600">
+        Redirecting to your account...
+      </div>
+    );
+  }
+
+  function redirectAfterLogin(targetUser: {
     role?: string;
     onboarding_completed?: boolean;
   }) {
-    if (user.role === "admin" || user.role === "verifier") {
-      router.push("/admin");
-    } else if (user.onboarding_completed === false) {
-      router.push("/onboarding");
+    if (targetUser.role === "admin" || targetUser.role === "verifier") {
+      router.replace("/admin");
+    } else if (targetUser.onboarding_completed === false) {
+      router.replace("/onboarding");
     } else {
-      router.push("/dashboard");
+      router.replace("/");
     }
   }
 
@@ -793,5 +819,13 @@ export default function LoginPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-lg px-4 py-16 text-center text-sm text-slate-600">Loading sign in...</div>}>
+      <LoginPageContent />
+    </Suspense>
   );
 }

@@ -233,10 +233,10 @@ export function ProfileSetupWizard({
       });
       await refreshAuth();
       notify(
-        "Setup skipped. You can complete or update your profile anytime.",
+        "Setup skipped. Welcome to GovtConnect!",
         "info"
       );
-      router.push("/dashboard");
+      router.push("/");
     } finally {
       setSaving(false);
     }
@@ -245,8 +245,8 @@ export function ProfileSetupWizard({
   async function handleFinishWizard() {
     const ok = await persistProgress(true);
     if (ok) {
-      notify("Profile setup complete! Viewing matched schemes.", "success");
-      router.push("/dashboard");
+      notify("Profile setup complete! Welcome to GovtConnect.", "success");
+      router.push("/");
     }
   }
 

@@ -154,9 +154,11 @@ function readFiltersFromWindow(
 export function SchemeExplorerClient({
   initialSchemes,
   initialFilters,
+  hideCategoryFilter = false,
 }: {
   initialSchemes: Scheme[];
   initialFilters: ExplorerFilterDefaults;
+  hideCategoryFilter?: boolean;
 }) {
   const pathname = usePathname();
   const {
@@ -316,6 +318,8 @@ export function SchemeExplorerClient({
     if (typeof window === "undefined" || !searchSyncedRef.current) return;
 
     const sp = new URLSearchParams();
+    const existingSub = new URLSearchParams(window.location.search).get("sub");
+    if (existingSub) sp.set("sub", existingSub);
     if (q.trim()) sp.set("q", q);
     if (state !== "All") sp.set("state", state);
     if (district !== "All") sp.set("district", district);
@@ -816,30 +820,32 @@ export function SchemeExplorerClient({
 
       {/* Category & Benefit Type */}
       <div className="space-y-2.5 pt-2 border-t border-slate-100">
-        <div className="space-y-1.5">
-          <label
-            htmlFor="filter-category"
-            className="block text-xs font-semibold text-[#0F2744]"
-          >
-            Scheme Category
-          </label>
-          <select
-            id="filter-category"
-            value={category}
-            onChange={(e) => {
-              setCategory(e.target.value);
-              setCurrentPage(1);
-            }}
-            className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
-          >
-            <option value="All">All Scheme Categories</option>
-            {SCHEME_CATEGORIES.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {c.shortTitle}
-              </option>
-            ))}
-          </select>
-        </div>
+        {!hideCategoryFilter && (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="filter-category"
+              className="block text-xs font-semibold text-[#0F2744]"
+            >
+              Scheme Category
+            </label>
+            <select
+              id="filter-category"
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
+            >
+              <option value="All">All Scheme Categories</option>
+              {SCHEME_CATEGORIES.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.shortTitle}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div className="space-y-1.5">
           <label

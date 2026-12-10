@@ -4,17 +4,23 @@ import {
   GraduationCap,
   HeartHandshake,
   Home,
+  LayoutGrid,
+  ShieldCheck,
   Sprout,
   Stethoscope,
+  Store,
+  Trees,
   UserCheck,
+  Users,
+  Wallet,
+  Wrench,
 } from "lucide-react";
-import type { CategoryMeta } from "@/lib/constants/categories";
 
 export function CategoryIcon({
   name,
   className = "h-5 w-5",
 }: {
-  name: CategoryMeta["iconName"];
+  name: string;
   className?: string;
 }) {
   switch (name) {
@@ -34,5 +40,19 @@ export function CategoryIcon({
       return <Accessibility className={className} />;
     case "Home":
       return <Home className={className} />;
+    case "Users":
+      return <Users className={className} />;
+    case "Store":
+      return <Store className={className} />;
+    case "Wallet":
+      return <Wallet className={className} />;
+    case "Wrench":
+      return <Wrench className={className} />;
+    case "ShieldCheck":
+      return <ShieldCheck className={className} />;
+    case "Trees":
+      return <Trees className={className} />;
+    default:
+      return <LayoutGrid className={className} />;
   }
 }

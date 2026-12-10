@@ -12,8 +12,16 @@ import {
 } from "@/lib/crypto";
 import { normalizeMobileNumber, parseAuthIdentifier } from "@/lib/validation";
 import { SEED_SCHEMES, SEED_SERVICE_CENTERS } from "@/lib/seed-data";
+import {
+  SEED_DISCOVERY_CATEGORIES,
+  type SeedDiscoveryCategory,
+} from "@/lib/constants/discovery-categories";
 import type {
   ApplicationStage,
+  CategoryFAQ,
+  CategoryMatchRules,
+  CategorySubcategory,
+  DiscoveryCategory,
   FeedbackTicket,
   ReminderItem,
   SavedSchemeItem,
@@ -239,6 +247,32 @@ function initSchema(db: DatabaseSync): void {
       event_type TEXT NOT NULL,
       metadata TEXT DEFAULT '{}',
       created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS categories (
+      id TEXT PRIMARY KEY,
+      slug TEXT UNIQUE NOT NULL,
+      legacy_slug TEXT,
+      title TEXT NOT NULL,
+      short_title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      intro TEXT NOT NULL,
+      overview TEXT NOT NULL,
+      audience TEXT NOT NULL,
+      icon_name TEXT NOT NULL DEFAULT 'LayoutGrid',
+      illustration_key TEXT NOT NULL DEFAULT 'civic',
+      subcategories TEXT NOT NULL DEFAULT '[]',
+      available_benefits TEXT NOT NULL DEFAULT '[]',
+      eligibility_conditions TEXT NOT NULL DEFAULT '[]',
+      financial_assistance_summary TEXT NOT NULL DEFAULT '',
+      essential_documents TEXT NOT NULL DEFAULT '[]',
+      faqs TEXT NOT NULL DEFAULT '[]',
+      related_slugs TEXT NOT NULL DEFAULT '[]',
+      match_rules TEXT NOT NULL DEFAULT '{}',
+      sort_order INTEGER NOT NULL DEFAULT 100,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
     );
   `);
 
@@ -587,6 +621,54 @@ function seedInitialData(db: DatabaseSync): void {
       `UPDATE users SET mobile_number = '9830000001', onboarding_completed = 1
        WHERE id = 'demo-citizen-001' AND (mobile_number IS NULL OR mobile_number = '')`
     ).run();
+  }
+
+  const catCountRow = db
+    .prepare("SELECT COUNT(*) as count FROM categories")
+    .get() as { count: number };
+
+  if (catCountRow.count === 0) {
+    const insertCategory = db.prepare(`
+      INSERT INTO categories (
+        id, slug, legacy_slug, title, short_title, description, intro, overview,
+        audience, icon_name, illustration_key, subcategories, available_benefits,
+        eligibility_conditions, financial_assistance_summary, essential_documents,
+        faqs, related_slugs, match_rules, sort_order, is_active, created_at, updated_at
+      ) VALUES (
+        ?, ?, ?, ?, ?, ?, ?, ?,
+        ?, ?, ?, ?, ?,
+        ?, ?, ?,
+        ?, ?, ?, ?, ?, ?, ?
+      )
+    `);
+
+    for (const c of SEED_DISCOVERY_CATEGORIES) {
+      insertCategory.run(
+        crypto.randomUUID(),
+        c.slug,
+        c.legacy_slug,
+        c.title,
+        c.short_title,
+        c.description,
+        c.intro,
+        c.overview,
+        c.audience,
+        c.icon_name,
+        c.illustration_key,
+        JSON.stringify(c.subcategories),
+        JSON.stringify(c.available_benefits),
+        JSON.stringify(c.eligibility_conditions),
+        c.financial_assistance_summary,
+        JSON.stringify(c.essential_documents),
+        JSON.stringify(c.faqs),
+        JSON.stringify(c.related_slugs),
+        JSON.stringify(c.match_rules),
+        c.sort_order,
+        c.is_active ? 1 : 0,
+        now,
+        now
+      );
+    }
   }
 }
 
@@ -1887,3 +1969,141 @@ export function exportUserData(userId: string) {
     feedbackTickets: listFeedbackTickets(userId),
   };
 }
+
+// ---------- DISCOVERY CATEGORIES (DATA-DRIVEN) ----------
+
+function mapCategoryRow(row: Record<string, unknown>): DiscoveryCategory {
+  return {
+    id: String(row.id),
+    slug: String(row.slug),
+    legacy_slug: row.legacy_slug ? String(row.legacy_slug) : null,
+    title: String(row.title),
+    short_title: String(row.short_title),
+    description: String(row.description),
+    intro: String(row.intro),
+    overview: String(row.overview),
+    audience: String(row.audience),
+    icon_name: String(row.icon_name || "LayoutGrid"),
+    illustration_key: String(row.illustration_key || "civic"),
+    subcategories: safeJsonParse<CategorySubcategory[]>(
+      String(row.subcategories || "[]"),
+      []
+    ),
+    available_benefits: safeJsonParse<string[]>(
+      String(row.available_benefits || "[]"),
+      []
+    ),
+    eligibility_conditions: safeJsonParse<string[]>(
+      String(row.eligibility_conditions || "[]"),
+      []
+    ),
+    financial_assistance_summary: String(row.financial_assistance_summary || ""),
+    essential_documents: safeJsonParse<string[]>(
+      String(row.essential_documents || "[]"),
+      []
+    ),
+    faqs: safeJsonParse<CategoryFAQ[]>(String(row.faqs || "[]"), []),
+    related_slugs: safeJsonParse<string[]>(String(row.related_slugs || "[]"), []),
+    match_rules: safeJsonParse<CategoryMatchRules>(
+      String(row.match_rules || "{}"),
+      {}
+    ),
+    sort_order: Number(row.sort_order ?? 100),
+    is_active: Boolean(row.is_active),
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  };
+}
+
+export function listDiscoveryCategories(
+  includeInactive = false
+): DiscoveryCategory[] {
+  const db = getDatabase();
+  const rows = (
+    includeInactive
+      ? db
+          .prepare(
+            "SELECT * FROM categories ORDER BY sort_order ASC, title ASC"
+          )
+          .all()
+      : db
+          .prepare(
+            "SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order ASC, title ASC"
+          )
+          .all()
+  ) as Record<string, unknown>[];
+
+  return rows.map(mapCategoryRow);
+}
+
+export function getDiscoveryCategoryBySlug(
+  slug: string
+): DiscoveryCategory | null {
+  const db = getDatabase();
+  const row = db
+    .prepare(
+      "SELECT * FROM categories WHERE (slug = ? OR legacy_slug = ?) AND is_active = 1 LIMIT 1"
+    )
+    .get(slug, slug) as Record<string, unknown> | undefined;
+  return row ? mapCategoryRow(row) : null;
+}
+
+export function createDiscoveryCategory(
+  input: SeedDiscoveryCategory
+): DiscoveryCategory {
+  const db = getDatabase();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+
+  db.prepare(`
+    INSERT INTO categories (
+      id, slug, legacy_slug, title, short_title, description, intro, overview,
+      audience, icon_name, illustration_key, subcategories, available_benefits,
+      eligibility_conditions, financial_assistance_summary, essential_documents,
+      faqs, related_slugs, match_rules, sort_order, is_active, created_at, updated_at
+    ) VALUES (
+      ?, ?, ?, ?, ?, ?, ?, ?,
+      ?, ?, ?, ?, ?,
+      ?, ?, ?,
+      ?, ?, ?, ?, ?, ?, ?
+    )
+  `).run(
+    id,
+    input.slug,
+    input.legacy_slug ?? null,
+    input.title,
+    input.short_title,
+    input.description,
+    input.intro,
+    input.overview,
+    input.audience,
+    input.icon_name,
+    input.illustration_key,
+    JSON.stringify(input.subcategories),
+    JSON.stringify(input.available_benefits),
+    JSON.stringify(input.eligibility_conditions),
+    input.financial_assistance_summary,
+    JSON.stringify(input.essential_documents),
+    JSON.stringify(input.faqs),
+    JSON.stringify(input.related_slugs),
+    JSON.stringify(input.match_rules),
+    input.sort_order,
+    input.is_active ? 1 : 0,
+    now,
+    now
+  );
+
+  const created = db
+    .prepare("SELECT * FROM categories WHERE id = ? LIMIT 1")
+    .get(id) as Record<string, unknown>;
+  return mapCategoryRow(created);
+}
+
+export function deleteDiscoveryCategory(slugOrId: string): boolean {
+  const db = getDatabase();
+  const res = db
+    .prepare("DELETE FROM categories WHERE id = ? OR slug = ?")
+    .run(slugOrId, slugOrId);
+  return res.changes > 0;
+}
+

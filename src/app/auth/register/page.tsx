@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Eye, EyeOff, ShieldCheck, UserPlus } from "lucide-react";
@@ -14,7 +14,7 @@ import {
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { language, setLanguage, refreshAuth, notify } = useApp();
+  const { user, authLoading, language, setLanguage, refreshAuth, notify } = useApp();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -48,6 +48,20 @@ export default function RegisterPage() {
 
   const passwordHasLength = password.length >= 8;
   const passwordHasMix = /[A-Za-z]/.test(password) && /\d/.test(password);
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      router.replace(user.onboarding_completed ? "/" : "/onboarding");
+    }
+  }, [authLoading, user, router]);
+
+  if (!authLoading && user) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16 text-center text-sm text-slate-600">
+        Redirecting...
+      </div>
+    );
+  }
 
   function handleLanguageChange(nextLang: SupportedLanguage) {
     setPreferredLanguage(nextLang);

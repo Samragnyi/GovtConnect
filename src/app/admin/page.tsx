@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type {
+  DiscoveryCategory,
   FeedbackTicket,
   Scheme,
   SchemeCategorySlug,
@@ -29,7 +30,7 @@ interface AnalyticsData {
   byVerification: Record<string, number>;
 }
 
-type AdminTab = "overview" | "schemes" | "verification" | "tickets";
+type AdminTab = "overview" | "schemes" | "categories" | "verification" | "tickets";
 
 export default function AdminDashboardPage() {
   const {
@@ -62,6 +63,9 @@ export default function AdminDashboardPage() {
   }, [isClientHydrated, tab, setEntryPageState]);
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [schemes, setSchemes] = useState<Scheme[]>([]);
+  const [categoriesList, setCategoriesList] = useState<
+    Array<DiscoveryCategory & { matchedSchemeCount?: number }>
+  >([]);
   const [tickets, setTickets] = useState<FeedbackTicket[]>([]);
   const [logs, setLogs] = useState<VerificationLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -77,19 +81,41 @@ export default function AdminDashboardPage() {
   const [newAssist, setNewAssist] = useState("");
   const [newUrl, setNewUrl] = useState("");
 
+  // Create category form state
+  const [catTitle, setCatTitle] = useState("");
+  const [catSlug, setCatSlug] = useState("");
+  const [catAudience, setCatAudience] = useState("");
+  const [catIntro, setCatIntro] = useState("");
+  const [catOverview, setCatOverview] = useState("");
+  const [catSubcategories, setCatSubcategories] = useState("");
+  const [catKeywords, setCatKeywords] = useState("");
+  const [catBenefits, setCatBenefits] = useState("");
+  const [catEligibility, setCatEligibility] = useState("");
+  const [catDocuments, setCatDocuments] = useState("");
+  const [catFinSummary, setCatFinSummary] = useState("");
+  const [catFaqQ, setCatFaqQ] = useState("");
+  const [catFaqA, setCatFaqA] = useState("");
+
   // Verification modal/inline state
   const [verifyNotes, setVerifyNotes] = useState<Record<string, string>>({});
 
   async function loadOverview() {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/overview", { cache: "no-store" });
-      if (res.ok) {
-        const data = await res.json();
+      const [ovRes, catRes] = await Promise.all([
+        fetch("/api/admin/overview", { cache: "no-store" }),
+        fetch("/api/categories", { cache: "no-store" }),
+      ]);
+      if (ovRes.ok) {
+        const data = await ovRes.json();
         setAnalytics(data.analytics);
         setSchemes(data.schemes);
         setTickets(data.tickets);
         setLogs(data.verificationLogs);
+      }
+      if (catRes.ok) {
+        const cData = await catRes.json();
+        setCategoriesList(cData.categories || []);
       }
     } finally {
       setLoading(false);
@@ -104,13 +130,20 @@ export default function AdminDashboardPage() {
     let active = true;
     async function init() {
       try {
-        const res = await fetch("/api/admin/overview", { cache: "no-store" });
-        if (res.ok && active) {
-          const data = await res.json();
+        const [ovRes, catRes] = await Promise.all([
+          fetch("/api/admin/overview", { cache: "no-store" }),
+          fetch("/api/categories", { cache: "no-store" }),
+        ]);
+        if (ovRes.ok && active) {
+          const data = await ovRes.json();
           setAnalytics(data.analytics);
           setSchemes(data.schemes);
           setTickets(data.tickets);
           setLogs(data.verificationLogs);
+        }
+        if (catRes.ok && active) {
+          const cData = await catRes.json();
+          setCategoriesList(cData.categories || []);
         }
       } finally {
         if (active) setLoading(false);
@@ -284,6 +317,7 @@ export default function AdminDashboardPage() {
             [
               ["overview", "Admin Analytics"],
               ["schemes", "Scheme Management"],
+              ["categories", `Categories (${categoriesList.length})`],
               ["verification", "Content Verification"],
               ["tickets", `Corrections & Support (${tickets.length})`],
             ] as const
@@ -509,6 +543,268 @@ export default function AdminDashboardPage() {
                           className="inline-flex items-center gap-1 text-xs text-red-600 hover:underline cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" /> Delete
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Data-Driven Categories Tab */}
+      {tab === "categories" && (
+        <div className="space-y-6">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const finalSlug = (
+                catSlug.trim() ||
+                catTitle
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, "-")
+                  .replace(/^-|-$/g, "")
+              )
+                .toLowerCase()
+                .replace(/[^a-z0-9-]+/g, "");
+              const kwList = catKeywords
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean);
+              const subList = catSubcategories
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean)
+                .map((sTitle) => ({
+                  slug: sTitle
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "-")
+                    .replace(/^-|-$/g, ""),
+                  title: sTitle,
+                  description: `Explore schemes related to ${sTitle.toLowerCase()} under ${catTitle}.`,
+                  keywords: [sTitle.toLowerCase(), ...kwList.slice(0, 2)],
+                }));
+              const res = await fetch("/api/categories", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  slug: finalSlug,
+                  title: catTitle.trim(),
+                  short_title: catTitle.trim(),
+                  description: catIntro.trim(),
+                  intro: catIntro.trim(),
+                  overview: catOverview.trim() || catIntro.trim(),
+                  audience: catAudience.trim() || "Eligible Indian citizens",
+                  icon_name: "LayoutGrid",
+                  illustration_key: "civic",
+                  subcategories: subList,
+                  available_benefits: catBenefits
+                    .split("\n")
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                  eligibility_conditions: catEligibility
+                    .split("\n")
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                  financial_assistance_summary: catFinSummary.trim(),
+                  essential_documents: catDocuments
+                    .split(",")
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                  faqs:
+                    catFaqQ.trim() && catFaqA.trim()
+                      ? [{ question: catFaqQ.trim(), answer: catFaqA.trim() }]
+                      : [],
+                  related_slugs: ["social-welfare", "economically-weaker-sections"],
+                  match_rules: { keywords: kwList },
+                  sort_order: categoriesList.length + 1,
+                }),
+              });
+              const data = await res.json();
+              if (!res.ok) {
+                notify(data.error || "Failed to add category.", "error");
+                return;
+              }
+              setCatTitle("");
+              setCatSlug("");
+              setCatAudience("");
+              setCatIntro("");
+              setCatOverview("");
+              setCatSubcategories("");
+              setCatKeywords("");
+              setCatBenefits("");
+              setCatEligibility("");
+              setCatDocuments("");
+              setCatFinSummary("");
+              setCatFaqQ("");
+              setCatFaqA("");
+              notify(
+                `Category "${data.category.title}" added and live at /categories/${data.category.slug}`,
+                "success"
+              );
+              await loadOverview();
+            }}
+            className="rounded-xl border border-slate-200 bg-white p-6 space-y-4"
+          >
+            <h2 className="text-lg font-bold text-[#0F2744] flex items-center gap-2">
+              <Plus className="h-5 w-5 text-[#1D4ED8]" />
+              Add Data-Driven Discovery Category (Live Without Rebuild)
+            </h2>
+            <p className="text-xs text-slate-600">
+              Categories added here immediately generate a dedicated landing page at <code className="font-mono text-[#1D4ED8]">/categories/[slug]</code> with dynamic scheme matching, subcategories, overview, benefits, documents, and FAQs.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                required
+                value={catTitle}
+                onChange={(e) => setCatTitle(e.target.value)}
+                placeholder="Category Title (e.g., Artisans & Weavers)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={catSlug}
+                onChange={(e) => setCatSlug(e.target.value)}
+                placeholder="URL Slug (auto if blank, e.g. artisans-weavers)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-mono"
+              />
+              <input
+                required
+                value={catAudience}
+                onChange={(e) => setCatAudience(e.target.value)}
+                placeholder="Target Audience (e.g., Handloom artisans & craftspeople)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                required
+                minLength={10}
+                value={catIntro}
+                onChange={(e) => setCatIntro(e.target.value)}
+                placeholder="Short Introduction (shown on hub & landing hero)..."
+                className="sm:col-span-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={catKeywords}
+                onChange={(e) => setCatKeywords(e.target.value)}
+                placeholder="Scheme Match Keywords (comma-separated, e.g. mudra, skill, artisan)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={catSubcategories}
+                onChange={(e) => setCatSubcategories(e.target.value)}
+                placeholder="Subcategories (comma-separated, e.g. Toolkit aid, Credit access, Marketing)"
+                className="sm:col-span-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={catFinSummary}
+                onChange={(e) => setCatFinSummary(e.target.value)}
+                placeholder="Financial Assistance Summary"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <textarea
+                rows={2}
+                value={catOverview}
+                onChange={(e) => setCatOverview(e.target.value)}
+                placeholder="Category Overview paragraph..."
+                className="sm:col-span-3 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <textarea
+                rows={2}
+                value={catBenefits}
+                onChange={(e) => setCatBenefits(e.target.value)}
+                placeholder="Available Benefits (one per line)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <textarea
+                rows={2}
+                value={catEligibility}
+                onChange={(e) => setCatEligibility(e.target.value)}
+                placeholder="Key Eligibility Conditions (one per line)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <textarea
+                rows={2}
+                value={catDocuments}
+                onChange={(e) => setCatDocuments(e.target.value)}
+                placeholder="Required Documents (comma-separated)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={catFaqQ}
+                onChange={(e) => setCatFaqQ(e.target.value)}
+                placeholder="FAQ Question (optional)"
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={catFaqA}
+                onChange={(e) => setCatFaqA(e.target.value)}
+                placeholder="FAQ Answer (optional)"
+                className="sm:col-span-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              className="rounded-lg bg-[#1D4ED8] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+            >
+              Publish Category Page
+            </button>
+          </form>
+
+          <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead className="bg-[#F5F9FF] border-b border-slate-200">
+                <tr>
+                  <th className="p-3.5 font-bold text-[#0F2744]">Category Title</th>
+                  <th className="p-3.5 font-bold text-[#0F2744]">Slug</th>
+                  <th className="p-3.5 font-bold text-[#0F2744]">Subcategories</th>
+                  <th className="p-3.5 font-bold text-[#0F2744]">Matched Schemes</th>
+                  <th className="p-3.5 font-bold text-[#0F2744]">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {categoriesList.map((cat) => (
+                  <tr key={cat.id}>
+                    <td className="p-3.5 font-semibold text-[#0F2744]">
+                      <Link
+                        href={`/categories/${cat.slug}`}
+                        className="hover:text-[#1D4ED8] hover:underline"
+                      >
+                        {cat.title}
+                      </Link>
+                    </td>
+                    <td className="p-3.5 font-mono text-xs text-slate-500">
+                      /categories/{cat.slug}
+                    </td>
+                    <td className="p-3.5 font-mono text-xs tabular-nums text-slate-600">
+                      {cat.subcategories.length}
+                    </td>
+                    <td className="p-3.5 font-mono text-xs tabular-nums text-[#0F2744] font-semibold">
+                      {cat.matchedSchemeCount ?? 0}
+                    </td>
+                    <td className="p-3.5 flex items-center gap-3">
+                      <Link
+                        href={`/categories/${cat.slug}`}
+                        className="text-xs font-semibold text-[#1D4ED8] hover:underline"
+                      >
+                        Open Page
+                      </Link>
+                      {user.role === "admin" && cat.sort_order > 15 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const r = await fetch(
+                              `/api/categories?slug=${encodeURIComponent(cat.slug)}`,
+                              { method: "DELETE" }
+                            );
+                            if (r.ok) {
+                              notify("Custom category removed.", "info");
+                              await loadOverview();
+                            }
+                          }}
+                          className="text-xs text-red-600 hover:underline cursor-pointer"
+                        >
+                          Remove
                         </button>
                       )}
                     </td>

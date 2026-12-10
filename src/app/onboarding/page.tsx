@@ -1,12 +1,20 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useApp } from "@/components/AppProvider";
 import { ProfileSetupWizard } from "@/components/ProfileSetupWizard";
 
 export default function OnboardingPage() {
+  const router = useRouter();
   const { user, profile, authLoading } = useApp();
+
+  useEffect(() => {
+    if (!authLoading && user && user.onboarding_completed) {
+      router.replace("/");
+    }
+  }, [authLoading, user, router]);
 
   if (authLoading) {
     return (

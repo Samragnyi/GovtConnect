@@ -100,7 +100,10 @@ export function Navbar() {
             </label>
 
             {user ? (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
+                <span className="hidden lg:inline-flex items-center gap-1 text-xs font-semibold text-[#0F2744] bg-[#F5F9FF] border border-blue-100 rounded-lg px-3 py-1.5 whitespace-nowrap">
+                  Welcome, <strong className="text-[#1D4ED8]">{user.full_name}</strong>!
+                </span>
                 <Link
                   href="/dashboard"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap shrink-0"
@@ -131,16 +134,16 @@ export function Navbar() {
             ) : (
               <div className="flex items-center gap-2 shrink-0">
                 <Link
-                  href="/auth/login"
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:text-[#0F2744] hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-                >
-                  {t.nav.login}
-                </Link>
-                <Link
                   href="/auth/register"
                   className="rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap shrink-0"
                 >
                   {t.nav.register}
+                </Link>
+                <Link
+                  href="/auth/login"
+                  className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:text-[#0F2744] hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                >
+                  {t.nav.login}
                 </Link>
               </div>
             )}
@@ -248,18 +251,18 @@ export function Navbar() {
             ) : (
               <>
                 <Link
-                  href="/auth/login"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-[#0F2744]"
-                >
-                  {t.nav.login}
-                </Link>
-                <Link
                   href="/auth/register"
                   onClick={() => setMobileOpen(false)}
                   className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white"
                 >
                   {t.nav.register}
+                </Link>
+                <Link
+                  href="/auth/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-[#0F2744]"
+                >
+                  {t.nav.login}
                 </Link>
               </>
             )}
