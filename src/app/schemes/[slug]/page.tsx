@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   AlertTriangle,
-  ArrowLeft,
   Calendar,
   CheckCircle2,
   ExternalLink,
@@ -36,14 +35,7 @@ export default async function SchemeDetailPage({
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <Link
-          href="/schemes"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-blue-700"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Scheme Explorer
-        </Link>
+      <div className="flex items-center justify-end gap-4">
         <Link
           href={`/support?scheme=${encodeURIComponent(scheme.scheme_id)}`}
           className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-red-700"

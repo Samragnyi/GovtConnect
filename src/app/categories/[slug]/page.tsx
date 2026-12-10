@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Info, Sparkles } from "lucide-react";
+import { Info, Sparkles } from "lucide-react";
 import { CATEGORY_MAP } from "@/lib/constants/categories";
 import { listSchemes } from "@/lib/db";
 import type { SchemeCategorySlug } from "@/lib/types";
@@ -59,14 +59,6 @@ export default async function CategoryDetailPage({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-      <Link
-        href="/categories"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-blue-700"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        All Categories
-      </Link>
-
       <section className="rounded-2xl border border-blue-100 bg-white p-6 sm:p-8 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-4">

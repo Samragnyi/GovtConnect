@@ -21,6 +21,8 @@ export default async function SchemesPage({
     education: typeof params.education === "string" ? params.education : "All",
     age: typeof params.age === "string" ? params.age : "",
     maxIncome: typeof params.maxIncome === "string" ? params.maxIncome : "",
+    verification:
+      typeof params.verification === "string" ? params.verification : "All",
   };
 
   return (

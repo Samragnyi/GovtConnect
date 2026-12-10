@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Filter, RotateCcw, Search } from "lucide-react";
 import type { Scheme } from "@/lib/types";
 import {
@@ -9,6 +10,7 @@ import {
   SCHEME_CATEGORIES,
 } from "@/lib/constants/categories";
 import { INDIAN_STATES_AND_UTS } from "@/lib/constants/geography";
+import { useApp } from "@/components/AppProvider";
 import { SchemeCard } from "@/components/SchemeCard";
 
 export function SchemeExplorerClient({
@@ -26,8 +28,11 @@ export function SchemeExplorerClient({
     education?: string;
     age?: string;
     maxIncome?: string;
+    verification?: string;
   };
 }) {
+  const pathname = usePathname();
+  const { replaceCurrentTrailUrl } = useApp();
   const [q, setQ] = useState(initialFilters.q || "");
   const [state, setState] = useState(initialFilters.state || "All");
   const [category, setCategory] = useState(initialFilters.category || "All");
@@ -37,7 +42,92 @@ export function SchemeExplorerClient({
   const [education, setEducation] = useState(initialFilters.education || "All");
   const [age, setAge] = useState(initialFilters.age || "");
   const [maxIncome, setMaxIncome] = useState(initialFilters.maxIncome || "");
-  const [verification, setVerification] = useState("All");
+  const [verification, setVerification] = useState(
+    initialFilters.verification || "All"
+  );
+  const [searchSynced, setSearchSynced] = useState(false);
+
+  // Restore filters from window.location.search on mount / Back navigation (handles Next Router Cache)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const applyFromSearch = () => {
+      const sp = new URLSearchParams(window.location.search);
+      setQ(sp.get("q") ?? initialFilters.q ?? "");
+      setState(sp.get("state") ?? initialFilters.state ?? "All");
+      setCategory(sp.get("category") ?? initialFilters.category ?? "All");
+      setLevel(sp.get("level") ?? initialFilters.level ?? "All");
+      setGender(sp.get("gender") ?? initialFilters.gender ?? "All");
+      setOccupation(sp.get("occupation") ?? initialFilters.occupation ?? "All");
+      setEducation(sp.get("education") ?? initialFilters.education ?? "All");
+      setAge(sp.get("age") ?? initialFilters.age ?? "");
+      setMaxIncome(sp.get("maxIncome") ?? initialFilters.maxIncome ?? "");
+      setVerification(
+        sp.get("verification") ?? initialFilters.verification ?? "All"
+      );
+      setSearchSynced(true);
+    };
+
+    applyFromSearch();
+    window.addEventListener("popstate", applyFromSearch);
+    return () => window.removeEventListener("popstate", applyFromSearch);
+  }, [
+    initialFilters.age,
+    initialFilters.category,
+    initialFilters.education,
+    initialFilters.gender,
+    initialFilters.level,
+    initialFilters.maxIncome,
+    initialFilters.occupation,
+    initialFilters.q,
+    initialFilters.state,
+    initialFilters.verification,
+  ]);
+
+  // Keep URL query parameters and current nav trail entry in sync with active filters
+  useEffect(() => {
+    if (typeof window === "undefined" || !searchSynced) return;
+
+    const sp = new URLSearchParams();
+    if (q.trim()) sp.set("q", q);
+    if (state !== "All") sp.set("state", state);
+    const defaultCategory = initialFilters.category || "All";
+    if (category !== defaultCategory && category !== "All") {
+      sp.set("category", category);
+    } else if (!initialFilters.category && category !== "All") {
+      sp.set("category", category);
+    }
+    if (level !== "All") sp.set("level", level);
+    if (gender !== "All") sp.set("gender", gender);
+    if (occupation !== "All") sp.set("occupation", occupation);
+    if (education !== "All") sp.set("education", education);
+    if (age.trim()) sp.set("age", age);
+    if (maxIncome.trim()) sp.set("maxIncome", maxIncome);
+    if (verification !== "All") sp.set("verification", verification);
+
+    const qs = sp.toString();
+    const nextUrl = qs ? `${pathname}?${qs}` : pathname;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(window.history.state, "", nextUrl);
+    }
+    replaceCurrentTrailUrl(nextUrl);
+  }, [
+    pathname,
+    searchSynced,
+    q,
+    state,
+    category,
+    level,
+    gender,
+    occupation,
+    education,
+    age,
+    maxIncome,
+    verification,
+    initialFilters.category,
+    replaceCurrentTrailUrl,
+  ]);
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -125,7 +215,7 @@ export function SchemeExplorerClient({
   function resetAll() {
     setQ("");
     setState("All");
-    setCategory("All");
+    setCategory(initialFilters.category || "All");
     setLevel("All");
     setGender("All");
     setOccupation("All");
