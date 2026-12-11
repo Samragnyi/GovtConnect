@@ -22,8 +22,11 @@ import type {
   CategoryMatchRules,
   CategorySubcategory,
   DiscoveryCategory,
+  EligibilityInput,
+  EligibilityResult,
   FeedbackTicket,
   ReminderItem,
+  SavedEligibilityAssessment,
   SavedSchemeItem,
   Scheme,
   SchemeApplication,
@@ -275,6 +278,16 @@ function initSchema(db: DatabaseSync): void {
       is_active INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS eligibility_assessments (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      input_json TEXT NOT NULL,
+      summary_json TEXT NOT NULL,
+      results_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
     );
   `);
 
@@ -2132,4 +2145,105 @@ export function deleteDiscoveryCategory(slugOrId: string): boolean {
     .run(slugOrId, slugOrId);
   return res.changes > 0;
 }
+
+// ---------- SAVED ELIGIBILITY ASSESSMENTS ----------
+export function saveEligibilityAssessment(params: {
+  userId: string;
+  title: string;
+  input: EligibilityInput;
+  results: EligibilityResult[];
+}): SavedEligibilityAssessment {
+  const db = getDatabase();
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const summary = {
+    eligible: params.results.filter((r) => r.status === "eligible").length,
+    potential: params.results.filter((r) => r.status === "potential").length,
+    ineligible: params.results.filter((r) => r.status === "ineligible").length,
+    undetermined: params.results.filter((r) => r.status === "undetermined").length,
+  };
+  const snapshot = params.results.map((r) => ({
+    scheme_id: r.scheme.scheme_id,
+    scheme_name: r.scheme.name,
+    status: r.status,
+    matchSummary: r.matchSummary,
+  }));
+
+  db.prepare(`
+    INSERT INTO eligibility_assessments (
+      id, user_id, title, input_json, summary_json, results_json, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    params.userId,
+    params.title.trim() || "Eligibility Assessment",
+    JSON.stringify(params.input),
+    JSON.stringify(summary),
+    JSON.stringify(snapshot),
+    now
+  );
+
+  return {
+    id,
+    user_id: params.userId,
+    title: params.title.trim() || "Eligibility Assessment",
+    input: params.input,
+    summary,
+    results_snapshot: snapshot,
+    created_at: now,
+  };
+}
+
+export function listEligibilityAssessments(
+  userId: string
+): SavedEligibilityAssessment[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare(
+      "SELECT * FROM eligibility_assessments WHERE user_id = ? ORDER BY created_at DESC LIMIT 20"
+    )
+    .all(userId) as Record<string, unknown>[];
+
+  return rows.map((row) => ({
+    id: String(row.id),
+    user_id: String(row.user_id),
+    title: String(row.title),
+    input: safeJsonParse<EligibilityInput>(String(row.input_json), {
+      age: null,
+      gender: "",
+      state: "",
+      district: "",
+      residence_type: "",
+      occupation: "",
+      education_level: "",
+      annual_income_inr: null,
+      social_category: "",
+      has_disability: false,
+      disability_percentage: null,
+      is_student: false,
+      is_farmer: false,
+      is_entrepreneur: false,
+    }),
+    summary: safeJsonParse<SavedEligibilityAssessment["summary"]>(
+      String(row.summary_json),
+      { eligible: 0, potential: 0, ineligible: 0, undetermined: 0 }
+    ),
+    results_snapshot: safeJsonParse<
+      SavedEligibilityAssessment["results_snapshot"]
+    >(String(row.results_json), []),
+    created_at: String(row.created_at),
+  }));
+}
+
+export function deleteEligibilityAssessment(
+  userId: string,
+  id: string
+): boolean {
+  const db = getDatabase();
+  const res = db
+    .prepare("DELETE FROM eligibility_assessments WHERE id = ? AND user_id = ?")
+    .run(id, userId);
+  return res.changes > 0;
+}
+
 

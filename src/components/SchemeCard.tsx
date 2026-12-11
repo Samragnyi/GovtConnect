@@ -67,7 +67,10 @@ export function SchemeCard({
   view = "grid",
 }: {
   scheme: Scheme;
-  matchBadge?: { label: string; tone: "eligible" | "potential" | "ineligible" };
+  matchBadge?: {
+    label: string;
+    tone: "eligible" | "potential" | "ineligible" | "undetermined";
+  };
   view?: "grid" | "list";
 }) {
   const { savedIds, compareIds, toggleSave, toggleCompare, notify } = useApp();
@@ -196,7 +199,9 @@ export function SchemeCard({
                         ? "text-emerald-700"
                         : matchBadge.tone === "potential"
                         ? "text-amber-700"
-                        : "text-slate-500"
+                        : matchBadge.tone === "undetermined"
+                        ? "text-slate-600"
+                        : "text-red-700"
                     }`}
                   >
                     {matchBadge.label}
@@ -355,7 +360,9 @@ export function SchemeCard({
                 ? "text-emerald-700"
                 : matchBadge.tone === "potential"
                 ? "text-amber-700"
-                : "text-slate-500"
+                : matchBadge.tone === "undetermined"
+                ? "text-slate-600"
+                : "text-red-700"
             }`}
           >
             {matchBadge.label}

@@ -234,7 +234,10 @@ export function DashboardClient({
   }, [profile.district, profile.state, profile.residence_type]);
 
   const relevantEvaluations = useMemo(
-    () => evaluations.filter((e) => e.status !== "ineligible"),
+    () =>
+      evaluations.filter(
+        (e) => e.status === "eligible" || e.status === "potential"
+      ),
     [evaluations]
   );
   const eligibleCount = useMemo(
@@ -249,7 +252,11 @@ export function DashboardClient({
   const filteredRecommendations = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return evaluations.filter((item) => {
-      if (matchFilter === "relevant" && item.status === "ineligible") {
+      if (
+        matchFilter === "relevant" &&
+        item.status !== "eligible" &&
+        item.status !== "potential"
+      ) {
         return false;
       }
       if (matchFilter === "eligible" && item.status !== "eligible") {

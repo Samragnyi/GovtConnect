@@ -174,3 +174,15 @@ export const INCOME_CATEGORY_OPTIONS = [
   { value: "LIG", label: "LIG (Low Income Group)" },
   { value: "APL", label: "APL / General Household" },
 ] as const;
+
+export const EMPLOYMENT_STATUS_OPTIONS = [
+  { value: "", label: "Select employment status" },
+  { value: "student", label: "Student / In full-time education" },
+  { value: "unemployed", label: "Unemployed / Seeking employment" },
+  { value: "self_employed", label: "Self-Employed / Business / Farmer" },
+  { value: "employed_private", label: "Salaried (Private / Non-Government)" },
+  { value: "employed_govt", label: "Permanent Government / PSU Employee" },
+  { value: "daily_wage", label: "Daily Wage / Informal / Gig Worker" },
+  { value: "homemaker", label: "Homemaker / Unpaid Family Care" },
+  { value: "retired", label: "Retired / Senior Citizen" },
+] as const;

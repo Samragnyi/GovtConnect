@@ -106,6 +106,15 @@ export interface UserProfile {
   updated_at?: string;
 }
 
+export type TriStateAnswer = "" | "yes" | "no" | "unsure";
+
+export interface SchemeSpecificConditions {
+  cultivable_land_status?: TriStateAnswer;
+  pucca_house_ownership?: TriStateAnswer;
+  bpl_or_secc_listed?: TriStateAnswer;
+  urban_shg_or_vendor?: TriStateAnswer;
+}
+
 export interface EligibilityInput {
   age: number | null;
   gender: string;
@@ -114,7 +123,9 @@ export interface EligibilityInput {
   district: string;
   residence_type: string;
   occupation: string;
+  employment_status?: string;
   education_level: string;
+  annual_income_range?: string;
   annual_income_inr: number | null;
   income_category?: string;
   social_category: string;
@@ -123,16 +134,54 @@ export interface EligibilityInput {
   is_student: boolean;
   is_farmer: boolean;
   is_entrepreneur: boolean;
+  scheme_specific?: SchemeSpecificConditions;
   target_category?: string;
+}
+
+export type EligibilityStatus =
+  | "eligible"
+  | "potential"
+  | "ineligible"
+  | "undetermined";
+
+export interface EligibilityVerificationSource {
+  sourceName: string;
+  officialUrl: string | null;
+  governmentLevel: GovernmentLevel;
+  verificationStatus: VerificationStatus;
+  lastVerifiedDate: string | null;
 }
 
 export interface EligibilityResult {
   scheme: Scheme;
-  status: "eligible" | "potential" | "ineligible";
+  status: EligibilityStatus;
   score: number;
+  matchSummary: string;
   matchedRules: string[];
   verifyConditions: string[];
   unmetRules: string[];
+  requiredDocuments: SchemeDocument[];
+  verificationSource: EligibilityVerificationSource;
+}
+
+export interface SavedEligibilityAssessment {
+  id: string;
+  user_id: string;
+  title: string;
+  input: EligibilityInput;
+  summary: {
+    eligible: number;
+    potential: number;
+    ineligible: number;
+    undetermined: number;
+  };
+  results_snapshot: Array<{
+    scheme_id: string;
+    scheme_name: string;
+    status: EligibilityStatus;
+    matchSummary: string;
+  }>;
+  created_at: string;
 }
 
 export type ApplicationStage =
