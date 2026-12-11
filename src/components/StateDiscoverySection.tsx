@@ -329,11 +329,17 @@ export function StateDiscoverySection({
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
-              href={`/schemes?state=${encodeURIComponent(selectedState)}`}
+              href={`/states/${selectedState.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`}
               className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
             >
-              Browse {selectedState} Schemes
+              Open {selectedState} Page
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              href={`/schemes?state=${encodeURIComponent(selectedState)}`}
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-[#0F2744] hover:bg-slate-50 transition-colors whitespace-nowrap"
+            >
+              Browse Schemes
             </Link>
             <Link
               href={`/eligibility?state=${encodeURIComponent(selectedState)}`}
