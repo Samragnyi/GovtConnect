@@ -26,6 +26,10 @@ export default function RegisterPage() {
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [optionalDataConsent, setOptionalDataConsent] = useState(true);
   const [error, setError] = useState("");
+  const [existingAccountInfo, setExistingAccountInfo] = useState<{
+    identifier?: string;
+    requiresVerification?: boolean;
+  } | null>(null);
   const [loading, setLoading] = useState(false);
 
   const emailError = useMemo(() => {
@@ -51,14 +55,18 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (!authLoading && user) {
-      router.replace(user.onboarding_completed ? "/" : "/onboarding");
+      if (user.role === "admin" || user.role === "verifier") {
+        router.replace("/admin");
+      } else {
+        router.replace(user.onboarding_completed ? "/" : "/onboarding");
+      }
     }
   }, [authLoading, user, router]);
 
   if (!authLoading && user) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center text-sm text-slate-600">
-        Redirecting...
+        Redirecting to your GovtConnect account...
       </div>
     );
   }
@@ -70,7 +78,9 @@ export default function RegisterPage() {
 
   async function submitRegister(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setError("");
+    setExistingAccountInfo(null);
 
     if (fullName.trim().length < 2) {
       setError("Please enter your full name or preferred display name (min. 2 characters).");
@@ -106,6 +116,7 @@ export default function RegisterPage() {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
           full_name: fullName.trim(),
           email: email.trim(),
@@ -119,11 +130,50 @@ export default function RegisterPage() {
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Unable to create account right now.");
+        if (data.existing_account) {
+          setExistingAccountInfo({
+            identifier: data.identifier,
+            requiresVerification: Boolean(data.requires_verification),
+          });
+        }
         return;
       }
-      await refreshAuth();
-      notify("Account created! Let's set up your profile.", "success");
-      router.push("/onboarding");
+
+      if (data.authenticated === true) {
+        const authState = await refreshAuth();
+        if (!authState.ok || !authState.user) {
+          setError(
+            "Your account was created, but we could not confirm your session. Please sign in to continue."
+          );
+          return;
+        }
+        notify("Account created and signed in!", "success");
+        router.refresh();
+        router.replace(authState.user.onboarding_completed ? "/" : "/onboarding");
+        return;
+      }
+
+      // Path B: Verification required before establishing session
+      const targetIdentifier =
+        data.verification_identifier ||
+        email.trim().toLowerCase() ||
+        normalizeMobileNumber(mobileNumber) ||
+        mobileNumber.trim();
+
+      notify(
+        "Account created! Please complete 6-digit OTP verification to sign in.",
+        "info"
+      );
+      const params = new URLSearchParams({
+        mode: "otp",
+        from: "register",
+      });
+      if (targetIdentifier) {
+        params.set("identifier", targetIdentifier);
+      }
+      router.replace(`/auth/login?${params.toString()}`);
+    } catch {
+      setError("Network error while creating your account. Please check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -153,9 +203,33 @@ export default function RegisterPage() {
         {error && (
           <div
             role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
+            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800 space-y-1.5"
           >
-            {error}
+            <p>{error}</p>
+            {existingAccountInfo && (
+              <p>
+                <Link
+                  href={
+                    existingAccountInfo.requiresVerification
+                      ? `/auth/login?mode=otp${
+                          existingAccountInfo.identifier
+                            ? `&identifier=${encodeURIComponent(existingAccountInfo.identifier)}`
+                            : ""
+                        }`
+                      : `/auth/login${
+                          existingAccountInfo.identifier
+                            ? `?identifier=${encodeURIComponent(existingAccountInfo.identifier)}`
+                            : ""
+                        }`
+                  }
+                  className="font-semibold text-[#1D4ED8] underline"
+                >
+                  {existingAccountInfo.requiresVerification
+                    ? "Verify your existing account with OTP →"
+                    : "Sign in to your existing account →"}
+                </Link>
+              </p>
+            )}
           </div>
         )}
 

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { attachSessionCookie } from "@/lib/auth";
 import {
   createUser,
   findUserByEmail,
@@ -99,9 +98,15 @@ export async function POST(request: Request) {
         );
       }
       normalizedEmail = normalizeEmail(rawEmail);
-      if (findUserByEmail(normalizedEmail)) {
+      const existingByEmail = findUserByEmail(normalizedEmail);
+      if (existingByEmail) {
         return NextResponse.json(
-          { error: "An account with this email address already exists." },
+          {
+            error: "An account with this email address already exists. Please sign in instead.",
+            existing_account: true,
+            identifier: normalizedEmail,
+            requires_verification: !existingByEmail.contact_verified,
+          },
           { status: 409 }
         );
       }
@@ -119,9 +124,15 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      if (findUserByMobile(normalizedMobile)) {
+      const existingByMobile = findUserByMobile(normalizedMobile);
+      if (existingByMobile) {
         return NextResponse.json(
-          { error: "An account with this mobile number already exists." },
+          {
+            error: "An account with this mobile number already exists. Please sign in instead.",
+            existing_account: true,
+            identifier: normalizedMobile,
+            requires_verification: !existingByMobile.contact_verified,
+          },
           { status: 409 }
         );
       }
@@ -133,6 +144,7 @@ export async function POST(request: Request) {
       mobile_number: normalizedMobile,
       password: parsed.data.password,
       preferred_language: parsed.data.preferred_language,
+      contact_verified: false,
       consent_accepted: parsed.data.consent_accepted,
       optional_data_consent: parsed.data.optional_data_consent,
     });
@@ -144,10 +156,33 @@ export async function POST(request: Request) {
       hasMobile: Boolean(normalizedMobile),
     });
 
-    const response = NextResponse.json({ user }, { status: 201 });
-    await attachSessionCookie(response, user.id);
-    return response;
-  } catch {
+    const verificationIdentifier = normalizedEmail || normalizedMobile || "";
+    const verificationChannel = normalizedEmail ? "email" : "mobile";
+
+    return NextResponse.json(
+      {
+        ok: true,
+        user,
+        authenticated: false,
+        requires_verification: true,
+        verification_identifier: verificationIdentifier,
+        channel: verificationChannel,
+        message:
+          "Account created! Please verify your contact details with a 6-digit OTP to activate your session.",
+      },
+      { status: 201 }
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "";
+    if (msg.includes("UNIQUE constraint failed")) {
+      return NextResponse.json(
+        {
+          error: "An account with this email or mobile number already exists. Please sign in instead.",
+          existing_account: true,
+        },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       { error: "Unable to create account right now. Please try again." },
       { status: 500 }

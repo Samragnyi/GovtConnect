@@ -95,7 +95,7 @@ function EligibilityCheckerForm({
   initialCategory: string;
   user: User | null;
   profile: UserProfile | null;
-  refreshAuth: () => Promise<void>;
+  refreshAuth: () => Promise<unknown>;
   notify: (text: string, tone?: "info" | "success" | "error") => void;
   isClientHydrated: boolean;
   currentNavId: string | null;

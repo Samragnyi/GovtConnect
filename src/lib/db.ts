@@ -51,7 +51,8 @@ function getDatabase(): DatabaseSync {
 
   const dbPath = path.join(dataDir, "govtconnect.db");
   const db = new DatabaseSync(dbPath);
-  db.exec("PRAGMA journal_mode = WAL;");
+  db.exec("PRAGMA busy_timeout = 5000;");
+  db.exec("PRAGMA journal_mode = DELETE;");
   db.exec("PRAGMA foreign_keys = ON;");
 
   initSchema(db);
@@ -71,6 +72,7 @@ function initSchema(db: DatabaseSync): void {
       password_hash TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'citizen',
       preferred_language TEXT NOT NULL DEFAULT 'en',
+      contact_verified INTEGER NOT NULL DEFAULT 1,
       onboarding_completed INTEGER NOT NULL DEFAULT 0,
       consent_accepted INTEGER NOT NULL DEFAULT 0,
       consent_accepted_at TEXT,
@@ -335,6 +337,7 @@ function migrateExistingSchema(db: DatabaseSync): void {
     const userColNames = new Set(userColumns.map((c) => c.name));
     const additions: Array<[string, string]> = [
       ["preferred_language", "TEXT NOT NULL DEFAULT 'en'"],
+      ["contact_verified", "INTEGER NOT NULL DEFAULT 1"],
       ["onboarding_completed", "INTEGER NOT NULL DEFAULT 0"],
       ["privacy_policy_accepted_at", "TEXT"],
       ["terms_accepted_at", "TEXT"],
@@ -985,6 +988,8 @@ function mapUserRow(row: Record<string, unknown>): User {
     full_name: String(row.full_name),
     role: row.role as UserRole,
     preferred_language: lang === "hi" || lang === "bn" ? lang : "en",
+    contact_verified:
+      row.contact_verified === undefined ? true : Boolean(row.contact_verified),
     onboarding_completed: Boolean(row.onboarding_completed),
     consent_accepted: Boolean(row.consent_accepted),
     consent_accepted_at: row.consent_accepted_at ? String(row.consent_accepted_at) : null,
@@ -1062,6 +1067,7 @@ export function createUser(params: {
   full_name: string;
   password: string;
   preferred_language?: "en" | "hi" | "bn";
+  contact_verified?: boolean;
   consent_accepted: boolean;
   optional_data_consent?: boolean;
 }): User {
@@ -1078,36 +1084,56 @@ export function createUser(params: {
       ? params.preferred_language
       : "en";
   const optionalConsent = params.optional_data_consent ?? true;
+  const contactVerified = params.contact_verified ?? false;
 
-  db.prepare(`
-    INSERT INTO users (
-      id, email, mobile_number, full_name, password_hash, role,
-      preferred_language, onboarding_completed, consent_accepted, consent_accepted_at,
-      privacy_policy_accepted_at, terms_accepted_at, optional_data_consent,
-      created_at, updated_at
-    )
-    VALUES (?, ?, ?, ?, ?, 'citizen', ?, 0, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    id,
-    cleanEmail || null,
-    cleanMobile || null,
-    params.full_name.trim(),
-    passHash,
-    lang,
-    params.consent_accepted ? 1 : 0,
-    params.consent_accepted ? now : null,
-    params.consent_accepted ? now : null,
-    params.consent_accepted ? now : null,
-    optionalConsent ? 1 : 0,
-    now,
-    now
-  );
+  db.exec("BEGIN IMMEDIATE;");
+  try {
+    db.prepare(`
+      INSERT INTO users (
+        id, email, mobile_number, full_name, password_hash, role,
+        preferred_language, contact_verified, onboarding_completed, consent_accepted, consent_accepted_at,
+        privacy_policy_accepted_at, terms_accepted_at, optional_data_consent,
+        created_at, updated_at
+      )
+      VALUES (?, ?, ?, ?, ?, 'citizen', ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id,
+      cleanEmail || null,
+      cleanMobile || null,
+      params.full_name.trim(),
+      passHash,
+      lang,
+      contactVerified ? 1 : 0,
+      params.consent_accepted ? 1 : 0,
+      params.consent_accepted ? now : null,
+      params.consent_accepted ? now : null,
+      params.consent_accepted ? now : null,
+      optionalConsent ? 1 : 0,
+      now,
+      now
+    );
 
-  db.prepare(`
-    INSERT INTO profiles (user_id, updated_at) VALUES (?, ?)
-  `).run(id, now);
+    db.prepare(`
+      INSERT INTO profiles (user_id, updated_at) VALUES (?, ?)
+      ON CONFLICT(user_id) DO NOTHING
+    `).run(id, now);
+
+    db.exec("COMMIT;");
+  } catch (err) {
+    db.exec("ROLLBACK;");
+    throw err;
+  }
 
   return findUserById(id)!;
+}
+
+export function markUserContactVerified(userId: string): User | null {
+  const db = getDatabase();
+  const now = new Date().toISOString();
+  db.prepare(
+    "UPDATE users SET contact_verified = 1, updated_at = ? WHERE id = ?"
+  ).run(now, userId);
+  return findUserById(userId);
 }
 
 export function updateUserSettings(

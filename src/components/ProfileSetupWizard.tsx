@@ -170,6 +170,7 @@ export function ProfileSetupWizard({
       const res = await fetch("/api/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
           date_of_birth: dateOfBirth,
           age: age.trim() !== "" ? Number(age) : null,
@@ -202,8 +203,15 @@ export function ProfileSetupWizard({
         setError(data.error || "Unable to save profile details.");
         return false;
       }
-      await refreshAuth();
+      const authState = await refreshAuth();
+      if (!authState.ok || !authState.user) {
+        setError("Saved profile, but unable to verify active session. Please retry.");
+        return false;
+      }
       return true;
+    } catch {
+      setError("Network error while saving profile details. Please try again.");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -224,19 +232,30 @@ export function ProfileSetupWizard({
   }
 
   async function handleSkipAllToDashboard() {
+    setError("");
     setSaving(true);
     try {
-      await fetch("/api/account", {
+      const res = await fetch("/api/account", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({ onboarding_completed: true }),
       });
-      await refreshAuth();
-      notify(
-        "Setup skipped. Welcome to GovtConnect!",
-        "info"
-      );
-      router.push("/");
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Unable to update setup status right now.");
+        return;
+      }
+      const authState = await refreshAuth();
+      if (!authState.ok || !authState.user) {
+        setError("Setup saved, but unable to verify active session. Please retry.");
+        return;
+      }
+      notify("Setup skipped. Welcome to GovtConnect!", "info");
+      router.refresh();
+      router.replace("/");
+    } catch {
+      setError("Network error while skipping setup. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -246,7 +265,8 @@ export function ProfileSetupWizard({
     const ok = await persistProgress(true);
     if (ok) {
       notify("Profile setup complete! Welcome to GovtConnect.", "success");
-      router.push("/");
+      router.refresh();
+      router.replace("/");
     }
   }
 
@@ -294,7 +314,7 @@ export function ProfileSetupWizard({
           className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <SkipForward className="h-3.5 w-3.5" aria-hidden="true" />
-          Skip Setup to Dashboard
+          Skip to Homepage
         </button>
       </div>
 
@@ -1085,7 +1105,7 @@ export function ProfileSetupWizard({
               >
                 {saving
                   ? "Saving Profile..."
-                  : "Save & Go to Personalized Dashboard"}
+                  : "Complete Setup & Go to Homepage"}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
             )}

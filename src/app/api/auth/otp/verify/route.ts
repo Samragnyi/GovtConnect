@@ -4,6 +4,8 @@ import { attachSessionCookie } from "@/lib/auth";
 import {
   findUserById,
   findUserByIdentifier,
+  getProfile,
+  markUserContactVerified,
   recordAnalyticsEvent,
   verifyAndConsumeAuthChallenge,
 } from "@/lib/db";
@@ -57,13 +59,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const safeUser = findUserById(user.id)!;
+    const safeUser = markUserContactVerified(user.id) || findUserById(user.id)!;
+    const profile = getProfile(safeUser.id);
     recordAnalyticsEvent("user_login", {
       role: safeUser.role,
       method: `otp_${parsedId.type}`,
     });
 
-    const response = NextResponse.json({ user: safeUser });
+    const response = NextResponse.json({
+      ok: true,
+      authenticated: true,
+      user: safeUser,
+      profile,
+    });
     await attachSessionCookie(response, safeUser.id);
     return response;
   } catch {

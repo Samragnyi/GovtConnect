@@ -23,21 +23,32 @@ function LoginPageContent() {
   const searchParams = useSearchParams();
   const { user, authLoading, refreshAuth, notify } = useApp();
 
-  const [mode, setMode] = useState<LoginMode>(() => {
-    const qMode = searchParams.get("mode");
-    return qMode === "otp" || qMode === "password" || qMode === "forgot"
-      ? qMode
-      : "password";
-  });
-  const [identifier, setIdentifier] = useState(() => searchParams.get("identifier") || "");
+  const initialModeParam = searchParams.get("mode");
+  const initialIdentifierParam = searchParams.get("identifier") || "";
+  const fromRegister = searchParams.get("from") === "register";
+  const safeNextParam = (() => {
+    const raw = searchParams.get("next") || "";
+    return raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/auth")
+      ? raw
+      : null;
+  })();
+
+  const [mode, setMode] = useState<LoginMode>(() =>
+    initialModeParam === "otp" ||
+    initialModeParam === "password" ||
+    initialModeParam === "forgot"
+      ? initialModeParam
+      : "password"
+  );
+  const [identifier, setIdentifier] = useState(() => initialIdentifierParam);
   const [touchedId, setTouchedId] = useState(false);
 
   // Password login state
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  // OTP login state
-  const [otpSent, setOtpSent] = useState(() => searchParams.get("mode") === "otp" && Boolean(searchParams.get("identifier")));
+  // OTP login state (always start with otpSent=false so Send 6-Digit OTP is shown & pre-filled)
+  const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState("");
   const [otpPreviewCode, setOtpPreviewCode] = useState<string | null>(null);
   const [otpInfoMsg, setOtpInfoMsg] = useState("");
@@ -52,7 +63,11 @@ function LoginPageContent() {
   const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [error, setError] = useState("");
-  const [successMsg, setSuccessMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState(() =>
+    fromRegister && initialModeParam === "otp"
+      ? "Account created! Click 'Send 6-Digit OTP' below to verify your contact and activate your session."
+      : ""
+  );
   const [loading, setLoading] = useState(false);
 
   const parsedIdentifier = useMemo(
@@ -73,37 +88,36 @@ function LoginPageContent() {
     return null;
   }, [identifier, parsedIdentifier, touchedId]);
 
-  useEffect(() => {
-    if (!authLoading && user) {
-      if (user.role === "admin" || user.role === "verifier") {
+  const redirectAfterLogin = React.useCallback(
+    (targetUser: {
+      role?: string;
+      onboarding_completed?: boolean;
+    }) => {
+      if (targetUser.role === "admin" || targetUser.role === "verifier") {
         router.replace("/admin");
-      } else if (user.onboarding_completed === false) {
+      } else if (targetUser.onboarding_completed === false) {
         router.replace("/onboarding");
+      } else if (safeNextParam) {
+        router.replace(safeNextParam);
       } else {
         router.replace("/");
       }
+    },
+    [router, safeNextParam]
+  );
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      redirectAfterLogin(user);
     }
-  }, [authLoading, user, router]);
+  }, [authLoading, user, redirectAfterLogin]);
 
   if (!authLoading && user) {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center text-sm text-slate-600">
-        Redirecting to your account...
+        Redirecting to your GovtConnect account...
       </div>
     );
-  }
-
-  function redirectAfterLogin(targetUser: {
-    role?: string;
-    onboarding_completed?: boolean;
-  }) {
-    if (targetUser.role === "admin" || targetUser.role === "verifier") {
-      router.replace("/admin");
-    } else if (targetUser.onboarding_completed === false) {
-      router.replace("/onboarding");
-    } else {
-      router.replace("/");
-    }
   }
 
   function switchMode(nextMode: LoginMode) {
@@ -120,6 +134,7 @@ function LoginPageContent() {
 
   async function submitPasswordLogin(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setTouchedId(true);
     setError("");
     setSuccessMsg("");
@@ -138,6 +153,7 @@ function LoginPageContent() {
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
           identifier: parsedIdentifier.normalized,
           password,
@@ -145,12 +161,36 @@ function LoginPageContent() {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (res.status === 403 && data.requires_verification) {
+          setMode("otp");
+          setOtpSent(false);
+          setOtpCode("");
+          setOtpPreviewCode(null);
+          if (data.identifier) {
+            setIdentifier(data.identifier);
+          }
+          setSuccessMsg(
+            data.error ||
+              "Verification required. Click 'Send 6-Digit OTP' below to verify your contact and sign in."
+          );
+          return;
+        }
         setError(data.error || "Sign in failed. Please check your credentials.");
         return;
       }
-      await refreshAuth();
+
+      const authState = await refreshAuth();
+      if (!authState.ok || !authState.user) {
+        setError(
+          "Sign in succeeded, but your browser did not retain the session cookie. Please refresh and try again."
+        );
+        return;
+      }
       notify("Signed in successfully.", "success");
-      redirectAfterLogin(data.user || {});
+      router.refresh();
+      redirectAfterLogin(authState.user);
+    } catch {
+      setError("Network error while signing in. Please check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -158,6 +198,7 @@ function LoginPageContent() {
 
   async function requestLoginOtp(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setTouchedId(true);
     setError("");
     setSuccessMsg("");
@@ -172,6 +213,7 @@ function LoginPageContent() {
       const res = await fetch("/api/auth/otp/request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({ identifier: parsedIdentifier.normalized }),
       });
       const data = await res.json();
@@ -183,6 +225,8 @@ function LoginPageContent() {
       setOtpCode("");
       setOtpPreviewCode(data.previewCode || null);
       setOtpInfoMsg(data.message || "Verification code issued.");
+    } catch {
+      setError("Network error while requesting OTP. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -190,7 +234,14 @@ function LoginPageContent() {
 
   async function verifyLoginOtp(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setError("");
+    setSuccessMsg("");
+
+    if (!parsedIdentifier.valid) {
+      setError("Please enter a valid email address or 10-digit mobile number.");
+      return;
+    }
 
     if (!/^\d{6}$/.test(otpCode.trim())) {
       setError("Please enter the 6-digit numeric verification code.");
@@ -202,6 +253,7 @@ function LoginPageContent() {
       const res = await fetch("/api/auth/otp/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
           identifier: parsedIdentifier.normalized,
           code: otpCode.trim(),
@@ -212,9 +264,18 @@ function LoginPageContent() {
         setError(data.error || "Invalid verification code.");
         return;
       }
-      await refreshAuth();
+      const authState = await refreshAuth();
+      if (!authState.ok || !authState.user) {
+        setError(
+          "Verification succeeded, but your browser did not retain the session cookie. Please refresh and try again."
+        );
+        return;
+      }
       notify("Verified and signed in.", "success");
-      redirectAfterLogin(data.user || {});
+      router.refresh();
+      redirectAfterLogin(authState.user);
+    } catch {
+      setError("Network error while verifying OTP. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -222,6 +283,7 @@ function LoginPageContent() {
 
   async function requestPasswordReset(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setTouchedId(true);
     setError("");
     setSuccessMsg("");
@@ -236,6 +298,7 @@ function LoginPageContent() {
       const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({ identifier: parsedIdentifier.normalized }),
       });
       const data = await res.json();
@@ -247,6 +310,8 @@ function LoginPageContent() {
       setResetCode("");
       setResetPreviewCode(data.previewCode || null);
       setResetInfoMsg(data.message || "Password reset code issued.");
+    } catch {
+      setError("Network error while requesting password reset. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -254,6 +319,7 @@ function LoginPageContent() {
 
   async function completePasswordReset(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setError("");
 
     if (!/^\d{6}$/.test(resetCode.trim())) {
@@ -274,6 +340,7 @@ function LoginPageContent() {
       const res = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({
           identifier: parsedIdentifier.normalized,
           code: resetCode.trim(),
@@ -293,6 +360,8 @@ function LoginPageContent() {
         data.message || "Password updated successfully. Sign in with your new password."
       );
       notify("Password updated. Please sign in.", "success");
+    } catch {
+      setError("Network error while resetting password. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -822,10 +891,15 @@ function LoginPageContent() {
   );
 }
 
+function LoginPageWithKey() {
+  const searchParams = useSearchParams();
+  return <LoginPageContent key={searchParams.toString()} />;
+}
+
 export default function LoginPage() {
   return (
     <Suspense fallback={<div className="mx-auto max-w-lg px-4 py-16 text-center text-sm text-slate-600">Loading sign in...</div>}>
-      <LoginPageContent />
+      <LoginPageWithKey />
     </Suspense>
   );
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { attachSessionCookie } from "@/lib/auth";
 import { verifyPassword } from "@/lib/crypto";
-import { findUserByIdentifier, recordAnalyticsEvent } from "@/lib/db";
+import { findUserByIdentifier, getProfile, recordAnalyticsEvent } from "@/lib/db";
 import { parseAuthIdentifier } from "@/lib/validation";
 
 const loginSchema = z.object({
@@ -42,14 +42,32 @@ export async function POST(request: Request) {
       );
     }
 
+    if (userRecord.contact_verified === false) {
+      return NextResponse.json(
+        {
+          error:
+            "Your account requires 6-digit OTP verification before signing in with a password.",
+          requires_verification: true,
+          identifier: parsedId.normalized,
+        },
+        { status: 403 }
+      );
+    }
+
     const { password_hash: _removed, ...safeUser } = userRecord;
     void _removed;
+    const profile = getProfile(safeUser.id);
 
     recordAnalyticsEvent("user_login", {
       role: safeUser.role,
       method: `password_${parsedId.type}`,
     });
-    const response = NextResponse.json({ user: safeUser });
+    const response = NextResponse.json({
+      ok: true,
+      authenticated: true,
+      user: safeUser,
+      profile,
+    });
     await attachSessionCookie(response, userRecord.id);
     return response;
   } catch {

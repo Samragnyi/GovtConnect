@@ -34,10 +34,17 @@ interface ToastMessage {
   tone: "info" | "success" | "error";
 }
 
+interface AuthRefreshResult {
+  user: User | null;
+  profile: UserProfile | null;
+  ok: boolean;
+}
+
 interface AppContextValue {
   user: User | null;
   profile: UserProfile | null;
   authLoading: boolean;
+  authError: string | null;
   savedIds: string[];
   compareIds: string[];
   language: SupportedLanguage;
@@ -53,7 +60,7 @@ interface AppContextValue {
   getEntryPageState: <T>(namespace: string) => T | null;
   setEntryPageState: <T>(namespace: string, value: T) => void;
   setLanguage: (lang: SupportedLanguage) => void;
-  refreshAuth: () => Promise<void>;
+  refreshAuth: () => Promise<AuthRefreshResult>;
   toggleSave: (schemeId: string) => Promise<void>;
   toggleCompare: (schemeId: string) => void;
   clearCompare: () => void;
@@ -106,6 +113,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [language, setLanguageState] = useState<SupportedLanguage>("en");
@@ -116,6 +124,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isClientHydrated, setIsClientHydrated] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  const authSeqRef = useRef(0);
   const sessionRef = useRef<NavSessionState | null>(null);
   const entryUiStateRef = useRef<Record<string, Record<string, unknown>>>({});
   const isTransitioningRef = useRef(false);
@@ -142,59 +151,86 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const refreshAuth = useCallback(async () => {
+  const refreshAuth = useCallback(async (): Promise<AuthRefreshResult> => {
+    const seq = ++authSeqRef.current;
     try {
-      const res = await fetch("/api/auth/me", { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as {
-          user: User | null;
-          profile: UserProfile | null;
-        };
-        setUser(data.user);
-        setProfile(data.profile);
-        if (data.user) {
-          if (
-            data.user.preferred_language === "en" ||
-            data.user.preferred_language === "hi" ||
-            data.user.preferred_language === "bn"
-          ) {
-            setLanguageState(data.user.preferred_language);
-            if (typeof document !== "undefined") {
-              document.documentElement.lang = data.user.preferred_language;
-            }
-            try {
-              localStorage.setItem(LOCAL_LANG_KEY, data.user.preferred_language);
-            } catch {
-              // Ignore
-            }
+      const res = await fetch("/api/auth/me", {
+        cache: "no-store",
+        credentials: "same-origin",
+      });
+      if (!res.ok) {
+        if (seq === authSeqRef.current) {
+          setAuthError("Unable to verify your session right now. Please retry.");
+        }
+        return { user: null, profile: null, ok: false };
+      }
+
+      const data = (await res.json()) as {
+        user: User | null;
+        profile: UserProfile | null;
+      };
+
+      if (seq !== authSeqRef.current) {
+        return { user: data.user, profile: data.profile, ok: true };
+      }
+
+      setAuthError(null);
+      setUser(data.user);
+      setProfile(data.profile);
+
+      if (data.user) {
+        if (
+          data.user.preferred_language === "en" ||
+          data.user.preferred_language === "hi" ||
+          data.user.preferred_language === "bn"
+        ) {
+          setLanguageState(data.user.preferred_language);
+          if (typeof document !== "undefined") {
+            document.documentElement.lang = data.user.preferred_language;
           }
-          const savedRes = await fetch("/api/saved", { cache: "no-store" });
-          if (savedRes.ok) {
-            const savedData = (await savedRes.json()) as {
-              items: Array<{ scheme_id: string }>;
-            };
-            setSavedIds(savedData.items.map((i) => i.scheme_id));
-          }
-        } else {
           try {
-            const raw = localStorage.getItem(LOCAL_SAVED_KEY);
-            setSavedIds(raw ? (JSON.parse(raw) as string[]) : []);
+            localStorage.setItem(LOCAL_LANG_KEY, data.user.preferred_language);
           } catch {
-            setSavedIds([]);
+            // Ignore
           }
         }
+        const savedRes = await fetch("/api/saved", {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        if (savedRes.ok && seq === authSeqRef.current) {
+          const savedData = (await savedRes.json()) as {
+            items: Array<{ scheme_id: string }>;
+          };
+          setSavedIds(savedData.items.map((i) => i.scheme_id));
+        }
+      } else {
+        try {
+          const raw = localStorage.getItem(LOCAL_SAVED_KEY);
+          setSavedIds(raw ? (JSON.parse(raw) as string[]) : []);
+        } catch {
+          setSavedIds([]);
+        }
       }
+
+      return { user: data.user, profile: data.profile, ok: true };
     } catch {
-      // Ignore network error during hydration
+      if (seq === authSeqRef.current) {
+        setAuthError("Unable to connect to authentication service. Please retry.");
+      }
+      return { user: null, profile: null, ok: false };
     } finally {
-      setAuthLoading(false);
+      if (seq === authSeqRef.current) {
+        setAuthLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     let active = true;
+
     async function hydrate() {
-      await refreshAuth();
+      await Promise.resolve();
       if (!active) return;
       try {
         const rawCompare = localStorage.getItem(LOCAL_COMPARE_KEY);
@@ -214,6 +250,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // Ignore
       }
+      await refreshAuth();
     }
     void hydrate();
     return () => {
@@ -1093,12 +1130,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    setUser(null);
-    setProfile(null);
-    setSavedIds([]);
-    notify("Signed out safely.", "info");
-  }, [notify]);
+    authSeqRef.current++;
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    } finally {
+      setUser(null);
+      setProfile(null);
+      setAuthError(null);
+      try {
+        const raw = localStorage.getItem(LOCAL_SAVED_KEY);
+        setSavedIds(raw ? (JSON.parse(raw) as string[]) : []);
+      } catch {
+        setSavedIds([]);
+      }
+      notify("Signed out safely.", "info");
+      router.refresh();
+    }
+  }, [notify, router]);
 
   return (
     <AppContext.Provider
@@ -1106,6 +1157,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         user,
         profile,
         authLoading,
+        authError,
         savedIds,
         compareIds,
         language,

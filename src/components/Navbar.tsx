@@ -17,7 +17,7 @@ import { LANGUAGE_OPTIONS, type SupportedLanguage } from "@/lib/i18n";
 
 export function Navbar() {
   const pathname = usePathname();
-  const { user, language, t, setLanguage, logout } = useApp();
+  const { user, authLoading, language, t, setLanguage, logout } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -40,10 +40,13 @@ export function Navbar() {
     { href: "/#about-us", label: t.nav.aboutUs },
   ];
 
+  const displayName = user?.full_name?.trim() || "Citizen";
+  const firstName = displayName.split(" ")[0] || displayName;
+
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between gap-6">
+        <div className="flex h-16 items-center justify-between gap-4 sm:gap-6">
           {/* Zone 1: Brand Mark */}
           <Link
             href="/"
@@ -99,10 +102,20 @@ export function Navbar() {
               </select>
             </label>
 
-            {user ? (
-              <div className="flex items-center gap-3">
-                <span className="hidden lg:inline-flex items-center gap-1 text-xs font-semibold text-[#0F2744] bg-[#F5F9FF] border border-blue-100 rounded-lg px-3 py-1.5 whitespace-nowrap">
-                  Welcome, <strong className="text-[#1D4ED8]">{user.full_name}</strong>!
+            {authLoading ? (
+              <div
+                aria-label="Checking authentication status"
+                className="inline-flex h-9 w-40 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-500 animate-pulse"
+              >
+                Loading account...
+              </div>
+            ) : user ? (
+              <div className="flex items-center gap-2.5">
+                <span
+                  data-testid="header-welcome"
+                  className="inline-block text-xs font-semibold text-[#0F2744] bg-[#F5F9FF] border border-blue-100 rounded-lg px-3 py-1.5 whitespace-nowrap max-w-[240px] truncate"
+                >
+                  Welcome, <strong className="text-[#1D4ED8]">{displayName}</strong>!
                 </span>
                 <Link
                   href="/dashboard"
@@ -117,9 +130,7 @@ export function Navbar() {
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
                 >
                   <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="max-w-[90px] truncate">
-                    {user.full_name.split(" ")[0]}
-                  </span>
+                  <span className="max-w-[90px] truncate">{firstName}</span>
                 </Link>
                 <button
                   type="button"
@@ -149,9 +160,19 @@ export function Navbar() {
             )}
           </div>
 
-          {/* Mobile Menu Toggle */}
-          <div className="flex xl:hidden items-center gap-2">
-            <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-2 min-h-[44px] text-xs font-medium text-slate-700">
+          {/* Mobile Menu Toggle & Compact Welcome */}
+          <div className="flex xl:hidden items-center gap-2 min-w-0">
+            {!authLoading && user && (
+              <Link
+                href="/profile"
+                data-testid="mobile-header-welcome"
+                className="inline-block rounded-lg border border-blue-100 bg-[#F5F9FF] px-2.5 py-1.5 text-xs font-semibold text-[#0F2744] max-w-[145px] sm:max-w-[210px] truncate whitespace-nowrap"
+              >
+                Welcome, <strong className="text-[#1D4ED8]">{firstName}</strong>!
+              </Link>
+            )}
+
+            <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-2 min-h-[44px] text-xs font-medium text-slate-700 shrink-0">
               <Globe className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
               <span className="sr-only">Language selector</span>
               <select
@@ -174,7 +195,7 @@ export function Navbar() {
               aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav-drawer"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0"
             >
               {mobileOpen ? (
                 <X className="h-5 w-5" aria-hidden="true" />
@@ -193,6 +214,20 @@ export function Navbar() {
           aria-label="Mobile Navigation"
           className="xl:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3"
         >
+          {!authLoading && user && (
+            <div
+              data-testid="mobile-drawer-welcome"
+              className="flex items-center justify-between gap-2 rounded-lg border border-blue-100 bg-[#F5F9FF] px-3.5 py-2.5 text-xs font-semibold text-[#0F2744]"
+            >
+              <span className="truncate">
+                Welcome, <strong className="text-[#1D4ED8]">{displayName}</strong>!
+              </span>
+              <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                Signed in
+              </span>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
             {navLinks.map((item) => (
               <Link
@@ -221,7 +256,11 @@ export function Navbar() {
           </div>
 
           <div className="pt-3 border-t border-slate-200 flex flex-wrap gap-2">
-            {user ? (
+            {authLoading ? (
+              <div className="w-full min-h-[44px] flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-500">
+                Loading account...
+              </div>
+            ) : user ? (
               <>
                 <Link
                   href="/dashboard"
@@ -240,7 +279,7 @@ export function Navbar() {
                 <button
                   type="button"
                   onClick={() => {
-                    logout();
+                    void logout();
                     setMobileOpen(false);
                   }}
                   className="min-h-[44px] rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 cursor-pointer"

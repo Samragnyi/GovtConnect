@@ -72,6 +72,7 @@ export interface User {
   full_name: string;
   role: UserRole;
   preferred_language: "en" | "hi" | "bn";
+  contact_verified?: boolean;
   onboarding_completed: boolean;
   consent_accepted: boolean;
   consent_accepted_at: string | null;
