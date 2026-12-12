@@ -6,14 +6,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
-  Eye,
-  EyeOff,
   KeyRound,
   Lock,
   LogIn,
   Smartphone,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { PasswordInput } from "@/components/PasswordInput";
 import { parseAuthIdentifier } from "@/lib/validation";
 
 type LoginMode = "password" | "otp" | "forgot";
@@ -45,7 +44,6 @@ function LoginPageContent() {
 
   // Password login state
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
 
   // OTP login state (always start with otpSent=false so Send 6-Digit OTP is shown & pre-filled)
   const [otpSent, setOtpSent] = useState(false);
@@ -60,7 +58,6 @@ function LoginPageContent() {
   const [resetInfoMsg, setResetInfoMsg] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState(() =>
@@ -512,29 +509,13 @@ function LoginPageContent() {
                   Forgot password?
                 </button>
               </div>
-              <div className="relative">
-                <input
-                  id="login-password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="w-full min-h-[44px] rounded-lg border border-slate-300 pl-3.5 pr-11 py-2 text-sm text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-500 hover:text-[#0F2744] cursor-pointer"
-                >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
+              <PasswordInput
+                id="login-password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+              />
             </div>
 
             <button
@@ -785,30 +766,13 @@ function LoginPageContent() {
                   >
                     New Password (minimum 8 characters)
                   </label>
-                  <div className="relative">
-                    <input
-                      id="reset-new-password"
-                      type={showNewPassword ? "text" : "password"}
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Create a new password"
-                      className="w-full min-h-[44px] rounded-lg border border-slate-300 pl-3.5 pr-11 py-2 text-sm text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowNewPassword((v) => !v)}
-                      aria-label={
-                        showNewPassword ? "Hide password" : "Show password"
-                      }
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-500 hover:text-[#0F2744] cursor-pointer"
-                    >
-                      {showNewPassword ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
-                  </div>
+                  <PasswordInput
+                    id="reset-new-password"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Create a new password"
+                  />
                 </div>
 
                 <div>
@@ -818,13 +782,12 @@ function LoginPageContent() {
                   >
                     Confirm New Password
                   </label>
-                  <input
+                  <PasswordInput
                     id="reset-confirm-password"
-                    type="password"
+                    autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter your new password"
-                    className="w-full min-h-[44px] rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
                   />
                 </div>
 

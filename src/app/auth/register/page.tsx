@@ -3,8 +3,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Eye, EyeOff, ShieldCheck, UserPlus } from "lucide-react";
+import { Check, ShieldCheck, UserPlus } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { PasswordInput } from "@/components/PasswordInput";
 import { LANGUAGE_OPTIONS, type SupportedLanguage } from "@/lib/i18n";
 import {
   containsSensitiveGovernmentId,
@@ -20,7 +21,6 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [preferredLanguage, setPreferredLanguage] =
     useState<SupportedLanguage>(language);
   const [consentAccepted, setConsentAccepted] = useState(false);
@@ -312,29 +312,13 @@ export default function RegisterPage() {
             >
               Password
             </label>
-            <div className="relative">
-              <input
-                id="reg-password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Create a strong password (min. 8 characters)"
-                className="w-full min-h-[44px] rounded-lg border border-slate-300 pl-3.5 pr-11 py-2 text-sm text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-500 hover:text-[#0F2744] cursor-pointer"
-              >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
-            </div>
+            <PasswordInput
+              id="reg-password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Create a strong password (min. 8 characters)"
+            />
             <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
               <span
                 className={`inline-flex items-center gap-1 ${
