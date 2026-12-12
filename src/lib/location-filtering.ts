@@ -1,7 +1,8 @@
-import type {
-  PublicFacility,
-  PublicFacilityType,
-  StateProfileMeta,
+import {
+  type PublicFacility,
+  type PublicFacilityType,
+  type StateProfileMeta,
+  getStateProfileByName,
 } from "@/lib/constants/location-explorer";
 import type { GovernmentLevel, Scheme, SchemeCategorySlug } from "@/lib/types";
 
@@ -304,10 +305,28 @@ export interface StateEightPillarSummary {
 }
 
 export function buildStateEightPillars(
-  stateProfile: StateProfileMeta,
+  stateProfileInput: StateProfileMeta | string,
   schemes: Scheme[],
   facilities: PublicFacility[]
 ): StateEightPillarSummary {
+  const stateProfile =
+    typeof stateProfileInput === "string"
+      ? getStateProfileByName(stateProfileInput) || {
+          name: stateProfileInput,
+          slug: stateProfileInput.toLowerCase(),
+          code: "",
+          type: "State" as const,
+          capital: "",
+          region: "Central" as const,
+          pilotStatus: "Standard Coverage" as const,
+          officialPortal: null,
+          officialPortalLabel: "",
+          overview: "",
+          departments: [],
+          bounds: { latMin: 6.5, latMax: 37.2, lngMin: 68.0, lngMax: 97.5 },
+        }
+      : stateProfileInput;
+
   const applicableSchemes = schemes.filter(
     (s) =>
       s.state_coverage === "All India" ||

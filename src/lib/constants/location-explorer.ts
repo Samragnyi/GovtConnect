@@ -22,6 +22,7 @@ export interface StateDepartmentInfo {
   name: string;
   focus: string;
   officialUrl: string | null;
+  schemeCount?: number;
 }
 
 export interface StateProfileMeta {
@@ -38,6 +39,10 @@ export interface StateProfileMeta {
   departments: StateDepartmentInfo[];
   bounds: GeoBoundingBox;
 }
+
+export type StateExplorerMeta = StateProfileMeta;
+export type FacilityCategory = PublicFacilityType;
+export type PublicFacilityItem = PublicFacility;
 
 export interface IndiaMapNode {
   state: string;
@@ -85,6 +90,13 @@ export interface PublicFacility {
   lat: number | null;
   lng: number | null;
   isNationalLocator?: boolean;
+  services?: string[];
+  workingHours?: string;
+  helpline?: string | null;
+  eligibilityOrNote?: string;
+  officialPortal?: string | null;
+  department?: string;
+  localBody?: string;
 }
 
 export const INDIA_GEO_BOUNDS: GeoBoundingBox = {

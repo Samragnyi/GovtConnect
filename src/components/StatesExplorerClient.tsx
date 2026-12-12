@@ -157,8 +157,8 @@ export function StatesExplorerClient({
   );
 
   const pillars = useMemo(
-    () => buildStateEightPillars(schemes, allFacilities, stateObj.name),
-    [schemes, allFacilities, stateObj.name]
+    () => buildStateEightPillars(stateObj.name, schemes, allFacilities),
+    [stateObj.name, schemes, allFacilities]
   );
 
   const filteredStatesList = useMemo(() => {
@@ -404,7 +404,7 @@ export function StatesExplorerClient({
                           onClick={() =>
                             setFilters((prev) => ({
                               ...prev,
-                              areaType: area.val as any,
+                              areaType: area.val as "all" | "rural" | "urban",
                             }))
                           }
                           aria-pressed={active}

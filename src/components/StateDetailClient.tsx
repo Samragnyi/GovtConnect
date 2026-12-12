@@ -144,8 +144,8 @@ export function StateDetailClient({
   );
 
   const pillars = useMemo(
-    () => buildStateEightPillars(initialSchemes, allFacilities, rawProfile.name),
-    [initialSchemes, allFacilities, rawProfile.name]
+    () => buildStateEightPillars(rawProfile, initialSchemes, allFacilities),
+    [rawProfile, initialSchemes, allFacilities]
   );
 
   function handleResetFilters() {
@@ -269,7 +269,7 @@ export function StateDetailClient({
                   <li key={d.name} className="py-2.5 flex items-center justify-between gap-2">
                     <span className="font-medium text-[#0F2744]">{d.name}</span>
                     <span className="text-slate-500 tabular-nums">
-                      {d.schemeCount} {isHi ? "योजनाएं" : "schemes"}
+                      {(d.schemeCount ?? initialSchemes.filter((s) => s.department === d.name).length)} {isHi ? "योजनाएं" : "schemes"}
                     </span>
                   </li>
                 ))}

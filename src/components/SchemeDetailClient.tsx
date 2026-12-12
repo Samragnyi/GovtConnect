@@ -22,7 +22,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import type { Scheme, SchemeVerificationLog, ServiceCenter } from "@/lib/types";
+import type { Scheme, VerificationLog, ServiceCenter } from "@/lib/types";
 import type { SchemeSupplementalDetails } from "@/lib/scheme-details";
 import { CATEGORY_MAP } from "@/lib/constants/categories";
 import {
@@ -76,7 +76,7 @@ function VerificationStatusIcon({
 interface SchemeDetailClientProps {
   initialScheme: Scheme;
   allSchemes: Scheme[];
-  verificationLogs: SchemeVerificationLog[];
+  verificationLogs: VerificationLog[];
   allCenters: ServiceCenter[];
   initialDetails: SchemeSupplementalDetails;
 }

@@ -6,6 +6,7 @@ import { ArrowRight, ExternalLink, MapPin } from "lucide-react";
 import type { Scheme } from "@/lib/types";
 import { INDIAN_STATES_AND_UTS } from "@/lib/constants/geography";
 import { useApp } from "@/components/AppProvider";
+import { localizeStateName, localizeScheme, localizeOption } from "@/lib/locales/helpers";
 
 interface MapNode {
   state: string;

@@ -5,8 +5,11 @@ import type {
   SchemeApplicationStatus,
   ServiceCenter,
 } from "@/lib/types";
-import type { PublicFacilityItem } from "@/lib/location-filtering";
-import type { FacilityCategory, StateExplorerMeta } from "@/lib/constants/location-explorer";
+import type {
+  FacilityCategory,
+  PublicFacilityItem,
+  StateExplorerMeta,
+} from "@/lib/constants/location-explorer";
 import type { PublicServiceItem, ServiceCategoryMeta } from "@/lib/constants/public-services";
 import type { SchemeSupplementalDetails } from "@/lib/scheme-details";
 import type {
@@ -359,9 +362,9 @@ export function localizeStateProfile(
     ...meta,
     name: STATE_NAMES_HI[meta.name] || meta.name,
     type: (STATE_TYPE_HI[meta.type] as StateExplorerMeta["type"]) || meta.type,
-    region: REGION_NAMES_HI[meta.region] || meta.region,
+    region: (REGION_NAMES_HI[meta.region] as StateExplorerMeta["region"]) || meta.region,
     capital: hiMeta?.capital || meta.capital,
-    pilotStatus: PILOT_STATUS_HI[meta.pilotStatus] || meta.pilotStatus,
+    pilotStatus: (PILOT_STATUS_HI[meta.pilotStatus] as StateExplorerMeta["pilotStatus"]) || meta.pilotStatus,
     officialPortalLabel: localizePortalLabelHi(meta),
     overview: localizeStateOverviewHi(meta),
   };
@@ -372,7 +375,7 @@ export function localizeServiceCenter(
   lang: SupportedLanguage
 ): ServiceCenter {
   if (lang !== "hi") return center;
-  const patch = SERVICE_CENTERS_HI[center.center_id];
+  const patch = center.center_id ? SERVICE_CENTERS_HI[center.center_id] : undefined;
   const baseState = localizeStateName(center.state, lang);
   const baseDistrict = localizeDistrictName(center.district, lang);
   if (!patch) {

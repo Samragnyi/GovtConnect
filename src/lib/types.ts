@@ -24,8 +24,10 @@ export interface SchemeDocument {
   name: string;
   issuingAuthority: string;
   mandatory: boolean;
-  notes: string;
+  notes?: string;
 }
+
+
 
 export interface Scheme {
   id: string;
@@ -225,15 +227,24 @@ export interface ReminderItem {
   scheme_name?: string;
 }
 
+export type SchemeApplicationStatus = "planned" | "applied" | "approved" | "rejected";
+
+export type SchemeVerificationLog = VerificationLog;
+
 export interface ServiceCenter {
   id: string;
+  center_id?: string;
   name: string;
   service_type: string;
   government_level: GovernmentLevel;
   state: string;
   district: string;
   address: string;
+  department?: string;
   timings: string;
+  working_hours?: string;
+  services_offered?: string[];
+  operator_note?: string;
   helpline: string | null;
   official_url: string | null;
   verification_status: VerificationStatus;

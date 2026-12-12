@@ -318,6 +318,7 @@ export const UI_EN = {
     addToCompare: "Compare",
     inCompare: "In Compare",
     shareScheme: "Copy Link",
+    reportIssueBtn: "Report Incorrect Info",
     copiedToast: "Scheme link copied to clipboard.",
     unverifiedNotice:
       "Caution: This record is marked as Unverified or Demonstration Sample. Always confirm live circulars with the listed department or local BSK/CSC office before submitting documents.",

@@ -518,7 +518,7 @@ export function FacilityMapExplorer({
                       {isHi ? "उपलब्ध सेवाएं" : "Services Offered"}
                     </dt>
                     <dd className="mt-1 flex flex-wrap gap-1">
-                      {activeFacility.services.map((svc, i) => (
+                      {(activeFacility.services || []).map((svc, i) => (
                         <span
                           key={i}
                           className="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700"
@@ -598,7 +598,7 @@ export function FacilityMapExplorer({
                 </p>
 
                 <div className="flex flex-wrap gap-1 pt-1">
-                  {fac.services.slice(0, 3).map((s, i) => (
+                  {(fac.services || []).slice(0, 3).map((s, i) => (
                     <span
                       key={i}
                       className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700"
@@ -606,9 +606,9 @@ export function FacilityMapExplorer({
                       {s}
                     </span>
                   ))}
-                  {fac.services.length > 3 && (
+                  {(fac.services || []).length > 3 && (
                     <span className="text-[10px] text-slate-500 self-center">
-                      +{fac.services.length - 3} {isHi ? "और" : "more"}
+                      +{(fac.services || []).length - 3} {isHi ? "और" : "more"}
                     </span>
                   )}
                 </div>

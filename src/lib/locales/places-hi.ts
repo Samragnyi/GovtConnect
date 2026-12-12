@@ -1,5 +1,8 @@
-import type { FacilityCategory, StateExplorerMeta } from "@/lib/constants/location-explorer";
-import type { PublicFacilityItem } from "@/lib/location-filtering";
+import type {
+  FacilityCategory,
+  PublicFacilityItem,
+  StateExplorerMeta,
+} from "@/lib/constants/location-explorer";
 import type { ServiceCenter } from "@/lib/types";
 
 export const STATE_NAMES_HI: Record<string, string> = {
@@ -167,10 +170,10 @@ export const PILOT_STATUS_HI: Record<string, string> = {
 export const FACILITY_TYPE_LABELS_HI: Record<FacilityCategory, string> = {
   hospital: "अस्पताल / स्वास्थ्य केंद्र",
   school: "स्कूल / महाविद्यालय",
-  ration: "राशन / खाद्य आपूर्ति केंद्र",
-  employment: "रोजगार / कौशल केंद्र",
-  assistance: "सेवा सहायता केंद्र (BSK / CSC)",
-  municipal: "नगर निगम / ग्राम पंचायत / बीडीओ",
+  service_centre: "सेवा सहायता केंद्र (BSK / CSC)",
+  govt_office: "नगर निगम / ग्राम पंचायत / बीडीओ",
+  employment_centre: "रोजगार / कौशल केंद्र",
+  other: "अन्य सार्वजनिक सुविधा",
 };
 
 export const STATE_OVERVIEW_HI: Record<string, { overview: string; portalLabel: string; capital: string }> = {
