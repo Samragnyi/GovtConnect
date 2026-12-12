@@ -126,7 +126,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/accessibility" className="hover:text-[#1D4ED8] transition-colors">
-                  Accessibility
+                  Simplified Mode &amp; Accessibility
                 </Link>
               </li>
               <li>

@@ -23,6 +23,7 @@ import {
 import {
   getSchemeBySlugOrId,
   listSchemes,
+  listServiceCenters,
   listVerificationLogs,
 } from "@/lib/db";
 import { CATEGORY_MAP } from "@/lib/constants/categories";
@@ -30,6 +31,7 @@ import {
   getApplicationAvailability,
   getVerificationDisplay,
 } from "@/lib/scheme-search";
+import { getAssistedGuidance } from "@/lib/citizen-assistance";
 import {
   getRelatedSchemes,
   getSchemeSupplementalDetails,
@@ -83,6 +85,7 @@ export default async function SchemeDetailPage({
   const relatedSchemes = getRelatedSchemes(scheme, allSchemes, 3);
   const verificationLogs = listVerificationLogs(scheme.scheme_id);
   const latestLog = verificationLogs[0] || null;
+  const assistedGuidance = getAssistedGuidance(scheme, listServiceCenters());
 
   const cat = CATEGORY_MAP[scheme.category];
   const verification = getVerificationDisplay(scheme);
@@ -748,6 +751,100 @@ export default async function SchemeDetailPage({
           </section>
         </div>
 
+        {/* ASSISTED APPLICATION GUIDANCE & FACILITATION CENTRES */}
+        <section
+          aria-labelledby="assisted-guidance-heading"
+          className="rounded-xl border border-slate-200 bg-white p-6 space-y-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2
+                id="assisted-guidance-heading"
+                className="font-display text-lg font-bold text-[#0F2744]"
+              >
+                Assisted Application Guidance &amp; Help Centres
+              </h2>
+              <p className="text-xs text-slate-600 mt-0.5 max-w-2xl">
+                {assistedGuidance.centerNote}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+              <Link
+                href={assistedGuidance.checklistHref}
+                className="text-[#1D4ED8] hover:underline"
+              >
+                Prepare Document Checklist →
+              </Link>
+              <Link
+                href="/services"
+                className="text-[#0F2744] hover:text-[#1D4ED8]"
+              >
+                All Service Centres →
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {assistedGuidance.simpleSteps.map((st) => (
+              <div
+                key={st.stepNumber}
+                className="rounded-xl border border-slate-200 bg-[#F8FBFF] p-4 space-y-1.5"
+              >
+                <p className="font-mono text-[11px] font-bold text-[#1D4ED8] tabular-nums">
+                  STEP 0{st.stepNumber}
+                </p>
+                <p className="text-sm font-bold text-[#0F2744]">{st.title}</p>
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  {st.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {assistedGuidance.recommendedCenters.length > 0 && (
+            <div className="pt-3 border-t border-slate-100 space-y-3">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                Verified Citizen Assistance Centres ({assistedGuidance.recommendedCenters.length})
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                {assistedGuidance.recommendedCenters.map((center) => (
+                  <div
+                    key={center.id}
+                    className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-xs space-y-1.5"
+                  >
+                    <p className="font-semibold text-[#1D4ED8] text-[11px]">
+                      {center.service_type}
+                    </p>
+                    <p className="font-bold text-[#0F2744] text-sm">
+                      {center.name}
+                    </p>
+                    <p className="text-slate-600 flex items-start gap-1.5">
+                      <MapPin
+                        className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {center.address}, {center.district}, {center.state}
+                      </span>
+                    </p>
+                    <p className="text-slate-600 flex items-center gap-1.5">
+                      <Clock
+                        className="h-3.5 w-3.5 text-slate-400 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{center.timings}</span>
+                    </p>
+                    <p className="text-[11px] text-slate-500 pt-1">
+                      {center.government_level} Facility
+                      {center.helpline ? ` · Helpline: ${center.helpline}` : ""}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
         {/* RELATED SCHEMES & COMPARISON */}
         {relatedSchemes.length > 0 && (
           <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
@@ -816,64 +913,118 @@ export default async function SchemeDetailPage({
           </section>
         )}
 
-        {/* VISIBLE VERIFICATION TIMESTAMP & SOURCE AUDIT FOOTER */}
-        <footer className="rounded-xl border border-slate-200 bg-slate-50/70 p-5 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <p className="font-semibold text-[#0F2744]">
-              Verification Timestamp & Source Record
-            </p>
-            <p className="tabular-nums">
-              Record last verified:{" "}
-              <strong className="text-[#0F2744]">
-                {scheme.last_verified_date || "Unverified / Pending review"}
-              </strong>{" "}
-              · Catalog updated:{" "}
-              <span className="font-mono">
-                {scheme.updated_at.slice(0, 10)}
-              </span>
-              {latestLog && (
-                <>
-                  {" "}
-                  · Latest audit note ({latestLog.verified_at.slice(0, 10)}):{" "}
-                  {latestLog.notes}
-                </>
-              )}
-            </p>
-            <p>
-              Primary Source:{" "}
-              <strong className="text-[#0F2744]">{scheme.official_source}</strong>
-              {scheme.official_url && (
-                <>
-                  {" "}
-                  —{" "}
-                  <a
-                    href={scheme.official_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-[#1D4ED8] hover:underline break-all"
-                  >
-                    {scheme.official_url}
-                  </a>
-                </>
-              )}
-            </p>
+        {/* TRANSPARENT VERIFICATION HISTORY & SOURCE AUDIT PANEL */}
+        <section
+          aria-labelledby="verification-history-heading"
+          className="rounded-xl border border-slate-200 bg-slate-50/70 p-6 space-y-4 text-xs text-slate-600"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h2
+                id="verification-history-heading"
+                className="font-display text-sm font-bold text-[#0F2744]"
+              >
+                Transparent Verification History &amp; Official Source Record
+              </h2>
+              <p className="tabular-nums">
+                Record last verified:{" "}
+                <strong className="text-[#0F2744]">
+                  {scheme.last_verified_date || "Unverified / Pending review"}
+                </strong>{" "}
+                · Catalog updated:{" "}
+                <span className="font-mono">
+                  {scheme.updated_at.slice(0, 10)}
+                </span>
+                {latestLog && (
+                  <>
+                    {" "}
+                    · Latest audit ({latestLog.verified_at.slice(0, 10)}):{" "}
+                    {latestLog.notes}
+                  </>
+                )}
+              </p>
+              <p>
+                Primary Source:{" "}
+                <strong className="text-[#0F2744]">
+                  {scheme.official_source}
+                </strong>
+                {scheme.official_url && (
+                  <>
+                    {" "}
+                    —{" "}
+                    <a
+                      href={scheme.official_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#1D4ED8] hover:underline break-all"
+                    >
+                      {scheme.official_url}
+                    </a>
+                  </>
+                )}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <Link
+                href="/sources"
+                className="font-semibold text-[#0F2744] hover:text-[#1D4ED8] whitespace-nowrap"
+              >
+                Verification Policy
+              </Link>
+              <Link
+                href={`/support?scheme=${encodeURIComponent(scheme.scheme_id)}`}
+                className="font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
+              >
+                Report Correction
+              </Link>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link
-              href="/sources"
-              className="font-semibold text-[#0F2744] hover:text-[#1D4ED8] whitespace-nowrap"
-            >
-              Verification Policy
-            </Link>
-            <Link
-              href={`/support?scheme=${encodeURIComponent(scheme.scheme_id)}`}
-              className="font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
-            >
-              Report Correction
-            </Link>
+          <div className="border-t border-slate-200 pt-3">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-2">
+              Audit Log Timeline ({verificationLogs.length})
+            </p>
+            {verificationLogs.length === 0 ? (
+              <p className="text-xs text-slate-600">
+                Initial catalog snapshot recorded on{" "}
+                <span className="font-mono tabular-nums">
+                  {scheme.updated_at.slice(0, 10)}
+                </span>{" "}
+                under status <strong>{verification.label}</strong>. No manual audit edits logged since seeding.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500">
+                      <th className="py-1.5 pr-3 font-semibold">Date</th>
+                      <th className="py-1.5 pr-3 font-semibold">Reviewer</th>
+                      <th className="py-1.5 pr-3 font-semibold">Status</th>
+                      <th className="py-1.5 font-semibold">Audit Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/70">
+                    {verificationLogs.slice(0, 5).map((log) => (
+                      <tr key={log.id}>
+                        <td className="py-2 pr-3 font-mono tabular-nums whitespace-nowrap text-[#0F2744]">
+                          {log.verified_at.slice(0, 10)}
+                        </td>
+                        <td className="py-2 pr-3 whitespace-nowrap">
+                          {log.verifier_name || "Verification Team"}
+                        </td>
+                        <td className="py-2 pr-3 whitespace-nowrap font-semibold text-[#0F2744]">
+                          {log.new_status}
+                        </td>
+                        <td className="py-2 text-slate-700">{log.notes}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        </footer>
+        </section>
       </div>
     </div>
   );

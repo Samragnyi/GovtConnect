@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Accessibility,
   ArrowRight,
   Bell,
   Bookmark,
@@ -13,6 +14,7 @@ import {
   Calendar,
   Check,
   ClipboardCheck,
+  Clock,
   ExternalLink,
   FileCheck2,
   GitCompareArrows,
@@ -24,6 +26,9 @@ import {
   MapPin,
   Menu,
   MessageSquareText,
+  Mic,
+  Phone,
+  Plus,
   Search,
   Settings,
   Sparkles,
@@ -33,11 +38,18 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { LifeStageDiscoverySection } from "@/components/LifeStageDiscoverySection";
+import {
+  buildSuggestedReminders,
+  discoverMissedBenefits,
+  type SuggestedReminder,
+} from "@/lib/citizen-assistance";
 import type {
   EligibilityResult,
   ReminderItem,
   Scheme,
   SchemeApplication,
+  ServiceCenter,
   User,
   UserProfile,
 } from "@/lib/types";
@@ -186,6 +198,7 @@ export function DashboardClient({
   initialSavedIds,
   initialApplications,
   initialReminders,
+  serviceCenters,
   readyDocsCount,
 }: {
   user: User;
@@ -196,11 +209,21 @@ export function DashboardClient({
   initialSavedIds: string[];
   initialApplications: SchemeApplication[];
   initialReminders: ReminderItem[];
+  serviceCenters: ServiceCenter[];
   readyDocsCount: number;
 }) {
   const router = useRouter();
-  const { authLoading, savedIds, compareIds, toggleSave, logout, notify } =
-    useApp();
+  const {
+    authLoading,
+    savedIds,
+    compareIds,
+    simplifiedMode,
+    t,
+    toggleSave,
+    toggleSimplifiedMode,
+    logout,
+    notify,
+  } = useApp();
   const effectiveSavedIds = authLoading ? initialSavedIds : savedIds;
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -216,6 +239,9 @@ export function DashboardClient({
     useState<DashboardCategoryBucket["id"]>("education");
   const [reminders, setReminders] = useState<ReminderItem[]>(initialReminders);
   const [updatingReminderId, setUpdatingReminderId] = useState<string | null>(
+    null
+  );
+  const [addingSuggestionKey, setAddingSuggestionKey] = useState<string | null>(
     null
   );
 
@@ -319,6 +345,51 @@ export function DashboardClient({
 
   const selectedCategorySchemes = categoryMap[selectedCategory] || [];
 
+  const missedBenefits = useMemo(
+    () =>
+      discoverMissedBenefits(
+        evaluations,
+        effectiveSavedIds,
+        initialApplications,
+        4
+      ),
+    [evaluations, effectiveSavedIds, initialApplications]
+  );
+
+  const suggestedReminders = useMemo(
+    () =>
+      buildSuggestedReminders(
+        profile,
+        evaluations,
+        reminders,
+        effectiveSavedIds
+      ),
+    [profile, evaluations, reminders, effectiveSavedIds]
+  );
+
+  const localCenters = useMemo(() => {
+    const sorted = [...serviceCenters].sort((a, b) => {
+      const aScore =
+        (profile.district &&
+        a.district.toLowerCase() === profile.district.toLowerCase()
+          ? 4
+          : 0) +
+        (profile.state && a.state.toLowerCase() === profile.state.toLowerCase()
+          ? 2
+          : 0);
+      const bScore =
+        (profile.district &&
+        b.district.toLowerCase() === profile.district.toLowerCase()
+          ? 4
+          : 0) +
+        (profile.state && b.state.toLowerCase() === profile.state.toLowerCase()
+          ? 2
+          : 0);
+      return bScore - aScore;
+    });
+    return sorted.slice(0, 3);
+  }, [serviceCenters, profile.district, profile.state]);
+
   async function handleToggleReminder(id: string, currentRead: boolean) {
     setUpdatingReminderId(id);
     try {
@@ -338,6 +409,37 @@ export function DashboardClient({
       }
     } finally {
       setUpdatingReminderId(null);
+    }
+  }
+
+  async function handleAddSuggestedReminder(item: SuggestedReminder) {
+    setAddingSuggestionKey(item.key);
+    try {
+      const res = await fetch("/api/reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scheme_id: item.scheme_id,
+          title: item.title,
+          message: item.message,
+          due_date: item.due_date,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { reminder: ReminderItem };
+        setReminders((prev) => [
+          {
+            ...data.reminder,
+            scheme_name: item.scheme_name ?? undefined,
+          },
+          ...prev,
+        ]);
+        notify("Reminder scheduled in your dashboard.", "success");
+      } else {
+        notify("Unable to schedule reminder right now.", "error");
+      }
+    } finally {
+      setAddingSuggestionKey(null);
     }
   }
 
@@ -463,6 +565,37 @@ export function DashboardClient({
           </span>
         )}
       </Link>
+
+      <Link
+        href="/assistant"
+        onClick={() => setMobileMenuOpen(false)}
+        className="w-full min-h-[42px] flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-[#0F2744] whitespace-nowrap"
+      >
+        <Mic className="h-4 w-4 shrink-0 text-[#1D4ED8]" aria-hidden="true" />
+        <span>{t.nav.assistant}</span>
+      </Link>
+
+      <button
+        type="button"
+        onClick={() => {
+          toggleSimplifiedMode();
+          setMobileMenuOpen(false);
+        }}
+        aria-pressed={simplifiedMode}
+        className={`w-full min-h-[42px] flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap cursor-pointer ${
+          simplifiedMode
+            ? "bg-[#EFF6FF] text-[#1D4ED8] border border-blue-200"
+            : "text-slate-700 hover:bg-slate-50 hover:text-[#0F2744]"
+        }`}
+      >
+        <span className="inline-flex items-center gap-2.5">
+          <Accessibility className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Simplified Mode</span>
+        </span>
+        <span className="font-mono text-[10px]">
+          {simplifiedMode ? "ON" : "OFF"}
+        </span>
+      </button>
 
       <Link
         href="/profile#privacy-settings"
@@ -1049,6 +1182,109 @@ export function DashboardClient({
             )}
           </section>
 
+          {/* Missed-Benefit Discovery */}
+          {missedBenefits.length > 0 && (
+            <section
+              aria-labelledby="missed-benefits-heading"
+              className="rounded-xl border border-blue-200 bg-[#F8FBFF] p-5 sm:p-6 space-y-4"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[#1D4ED8]">
+                    Missed-Benefit Discovery
+                  </p>
+                  <h2
+                    id="missed-benefits-heading"
+                    className="font-display text-xl font-bold text-[#0F2744] mt-0.5"
+                  >
+                    {t.dashboard.missedBenefitsTitle}
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-0.5 max-w-2xl">
+                    {t.dashboard.missedBenefitsSubtitle}
+                  </p>
+                </div>
+                <span className="font-mono text-xs font-bold text-[#1D4ED8] tabular-nums">
+                  {missedBenefits.length} unexplored match
+                  {missedBenefits.length === 1 ? "" : "es"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {missedBenefits.map((item) => {
+                  const s = item.evaluation.scheme;
+                  return (
+                    <article
+                      key={`missed-${s.scheme_id}`}
+                      className="rounded-xl border border-slate-200 bg-white p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-semibold text-slate-600">
+                            {s.government_level} · {s.state_coverage}
+                          </span>
+                          <span className="font-mono font-semibold text-emerald-700 tabular-nums">
+                            {item.evaluation.score}% profile match
+                          </span>
+                        </div>
+                        <Link
+                          href={`/schemes/${s.slug}`}
+                          className="font-display text-sm font-bold text-[#0F2744] hover:text-[#1D4ED8] block"
+                        >
+                          {s.name}
+                        </Link>
+                        <p className="text-xs text-slate-700 leading-relaxed">
+                          <strong className="text-[#0F2744]">Benefit:</strong>{" "}
+                          {s.financial_assistance}
+                        </p>
+                        <p className="text-[11px] text-slate-600 bg-slate-50 rounded-lg px-2.5 py-2 border border-slate-200/80">
+                          {item.priorityReason}. Next: {item.nextStepLabel}.
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => toggleSave(s.scheme_id)}
+                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-blue-200 bg-[#F5F9FF] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100/70 cursor-pointer"
+                        >
+                          <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Save to Watchlist</span>
+                        </button>
+                        <div className="flex items-center gap-3 text-xs font-semibold">
+                          <Link
+                            href={item.checklistHref}
+                            className="text-slate-700 hover:text-[#1D4ED8]"
+                          >
+                            Docs
+                          </Link>
+                          <Link
+                            href={`/schemes/${s.slug}`}
+                            className="text-[#1D4ED8] hover:underline"
+                          >
+                            Review →
+                          </Link>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {/* Life-Stage Discovery */}
+          <LifeStageDiscoverySection
+            schemes={allSchemes}
+            initialAge={profile.age}
+            initialStudent={profile.is_student}
+            initialFarmer={profile.is_farmer}
+            initialEntrepreneur={profile.is_entrepreneur}
+            initialDisability={profile.has_disability}
+            initialGender={profile.gender}
+            initialResidence={profile.residence_type}
+            compact
+          />
+
           {/* Eligibility Categories (6 Personalized Categories) */}
           <section
             aria-label="Eligibility categories"
@@ -1334,7 +1570,105 @@ export function DashboardClient({
                 </div>
               </div>
             )}
+
+            {/* Smart Personalized Reminder Suggestions */}
+            {suggestedReminders.length > 0 && (
+              <div className="pt-4 border-t border-slate-100 space-y-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wide text-[#1D4ED8]">
+                    {t.dashboard.suggestedRemindersTitle}
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    {t.dashboard.suggestedRemindersSubtitle}
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {suggestedReminders.map((sug) => (
+                    <div
+                      key={sug.key}
+                      className="rounded-lg border border-blue-100 bg-[#F8FBFF] p-3.5 flex items-start justify-between gap-3"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <p className="text-xs font-bold text-[#0F2744]">
+                          {sug.title}
+                        </p>
+                        <p className="text-[11px] text-slate-600 leading-relaxed">
+                          {sug.message}
+                        </p>
+                        <p className="text-[11px] font-medium text-slate-500">
+                          {sug.reason}
+                          {sug.due_date ? ` · Suggested check-in: ${sug.due_date}` : ""}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={addingSuggestionKey === sug.key}
+                        onClick={() => handleAddSuggestedReminder(sug)}
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t.dashboard.scheduleReminder}</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
+
+          {/* Assisted Application Guidance & Nearby Citizen Centres */}
+          {localCenters.length > 0 && (
+            <section
+              aria-label="Assisted application guidance and local centres"
+              className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-lg font-bold text-[#0F2744]">
+                    {t.dashboard.assistedCenterHeading}
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Need help scanning certificates or submitting an official application? Visit a verified citizen facilitation centre near {profile.district || profile.state || "your area"}.
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 text-xs font-semibold">
+                  <Link href="/documents" className="text-[#1D4ED8] hover:underline">
+                    Document Assistant
+                  </Link>
+                  <Link href="/services" className="text-[#0F2744] hover:text-[#1D4ED8]">
+                    Full Directory →
+                  </Link>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {localCenters.map((c) => (
+                  <div
+                    key={c.id}
+                    className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-1.5 text-xs"
+                  >
+                    <p className="font-semibold text-[#1D4ED8] text-[11px]">
+                      {c.service_type}
+                    </p>
+                    <p className="font-bold text-[#0F2744] text-sm">{c.name}</p>
+                    <p className="text-slate-600">
+                      {c.address}, {c.district}, {c.state}
+                    </p>
+                    <p className="text-slate-600 flex items-center gap-1.5 pt-1">
+                      <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                      <span>{c.timings}</span>
+                    </p>
+                    {c.helpline && (
+                      <p className="text-slate-600 flex items-center gap-1.5 font-mono tabular-nums">
+                        <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                        <span>{c.helpline}</span>
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </div>

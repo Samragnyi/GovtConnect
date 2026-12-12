@@ -1,8 +1,12 @@
 import { listSchemes, listServiceCenters } from "@/lib/db";
+import { getGeminiClient } from "@/lib/genai";
+import type { SupportedLanguage } from "@/lib/i18n";
 import type { Scheme, UserProfile } from "@/lib/types";
 
 export interface AssistantReply {
   reply: string;
+  speechSummary: string;
+  language: SupportedLanguage;
   safetyBlocked: boolean;
   matchedSchemes: Array<{
     scheme_id: string;
@@ -42,12 +46,22 @@ function detectSensitiveInput(text: string): string | null {
   return null;
 }
 
+export function cleanForSpeech(markdownText: string): string {
+  return markdownText
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[`*_#>-]/g, " ")
+    .replace(/•/g, ". ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 900);
+}
+
 function findRelevantSchemes(query: string, profile?: UserProfile | null): Scheme[] {
   const all = listSchemes();
   const q = query.toLowerCase();
   const tokens = q
-    .split(/[^a-z0-9]+/)
-    .filter((t) => t.length >= 3);
+    .split(/[^a-z0-9\u0980-\u09ff\u0900-\u097f]+/)
+    .filter((t) => t.length >= 2);
 
   const scored = all.map((scheme) => {
     let score = 0;
@@ -69,16 +83,61 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
       if (scheme.name.toLowerCase().includes(token)) score += 4;
     }
 
-    // Semantic synonym boosts
-    if (/\b(girl|woman|women|daughter|marriage|female|mother)\b/.test(q) && scheme.category === "women-child") score += 6;
-    if (/\b(student|study|college|school|scholarship|loan|tuition|exam)\b/.test(q) && scheme.category === "scholarships") score += 6;
-    if (/\b(farm|farmer|crop|land|kisan|krishak|agri)\b/.test(q) && scheme.category === "farmers") score += 6;
-    if (/\b(health|hospital|medical|doctor|insurance|treatment)\b/.test(q) && scheme.category === "healthcare") score += 6;
-    if (/\b(old|senior|elder|pension|60|retired)\b/.test(q) && scheme.category === "senior-citizens") score += 6;
-    if (/\b(job|skill|training|business|loan|mudra|unemployed|work)\b/.test(q) && scheme.category === "employment-skills") score += 6;
-    if (/\b(disab|pwd|handicap|wheelchair|udid)\b/.test(q) && scheme.category === "disability") score += 6;
-    if (/\b(house|home|awas|housing|urban|shg)\b/.test(q) && scheme.category === "housing-finance") score += 6;
-    if (/\b(bengal|wb|kolkata|howrah|darjeeling|siliguri|bardhaman)\b/.test(q) && scheme.state_coverage === "West Bengal") score += 5;
+    // Multilingual semantic synonym boosts (English, Hindi, Bengali)
+    if (
+      (/(\b(girl|woman|women|daughter|marriage|female|mother)\b|महिला|लड़की|बालिका|বিবাহ|মহিলা|কন্যা|লক্ষ্মী)/i).test(q) &&
+      scheme.category === "women-child"
+    ) {
+      score += 6;
+    }
+    if (
+      (/(\b(student|study|college|school|scholarship|loan|tuition|exam)\b|छात्र|छात्रवृत्ति|स्कॉलरशिप|পড়াশোনা|বৃত্তি|ছাত্র)/i).test(q) &&
+      scheme.category === "scholarships"
+    ) {
+      score += 6;
+    }
+    if (
+      (/(\b(farm|farmer|crop|land|kisan|krishak|agri)\b|किसान|कृषि|फसल|কৃষক|কৃষি|জমি)/i).test(q) &&
+      scheme.category === "farmers"
+    ) {
+      score += 6;
+    }
+    if (
+      (/(\b(health|hospital|medical|doctor|insurance|treatment)\b|स्वास्थ्य|अस्पताल|चिकित्सा|স্বাস্থ্য|হাসপাতাল|চিকিৎসা)/i).test(q) &&
+      scheme.category === "healthcare"
+    ) {
+      score += 6;
+    }
+    if (
+      (/(\b(old|senior|elder|pension|60|retired)\b|बुजुर्ग|वरिष्ठ|पेंशन|প্রবীণ|পেনশন|বার্ধক্য)/i).test(q) &&
+      scheme.category === "senior-citizens"
+    ) {
+      score += 6;
+    }
+    if (
+      (/(\b(job|skill|training|business|loan|mudra|unemployed|work)\b|रोजगार|कौशल|व्यवसाय|দক্ষতা|চাকরি|কর্মসংস্থান|ব্যবসা)/i).test(q) &&
+      scheme.category === "employment-skills"
+    ) {
+      score += 6;
+    }
+    if (
+      (/(\b(disab|pwd|handicap|wheelchair|udid)\b|दिव्यांग|विकलांग|প্রতিবন্ধী)/i).test(q) &&
+      scheme.category === "disability"
+    ) {
+      score += 6;
+    }
+    if (
+      (/(\b(house|home|awas|housing|urban|shg)\b|आवास|घर|আবাসন|বাড়ি)/i).test(q) &&
+      scheme.category === "housing-finance"
+    ) {
+      score += 6;
+    }
+    if (
+      (/(\b(bengal|wb|kolkata|howrah|darjeeling|siliguri|bardhaman)\b|बंगाल|कोलकाता|বাংলা|পশ্চিমবঙ্গ|কলকাতা|হাওড়া)/i).test(q) &&
+      scheme.state_coverage === "West Bengal"
+    ) {
+      score += 5;
+    }
 
     if (profile?.state && (scheme.state_coverage === "All India" || scheme.state_coverage === profile.state)) {
       score += 2;
@@ -96,9 +155,16 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
   return matched.length > 0 ? matched : all.slice(0, 3);
 }
 
+const LANGUAGE_NAME: Record<SupportedLanguage, string> = {
+  en: "English (clear plain Indian citizen English)",
+  hi: "Hindi (Devanagari script — सरल और स्पष्ट हिंदी)",
+  bn: "Bengali (Bengali script — সহজ ও স্পষ্ট বাংলা)",
+};
+
 async function tryExternalLlm(
   userMessage: string,
   schemes: Scheme[],
+  language: SupportedLanguage,
   profile?: UserProfile | null
 ): Promise<{ text: string; mode: "gemini_api" | "openai_api" } | null> {
   const contextBlock = schemes
@@ -108,12 +174,14 @@ async function tryExternalLlm(
     )
     .join("\n");
 
-  const systemInstruction = `You are GovtConnect AI Assistant, an independent Indian citizen-help guide (NOT an official government portal).
+  const systemInstruction = `You are GovtConnect Voice & Citizen Assistant, an independent Indian citizen-help guide (NOT an official government portal).
 Rules:
-1. Ground every answer ONLY in the scheme records provided below. Never invent benefit amounts, deadlines, URLs, or eligibility rules.
-2. Clearly state if a record is a "Demonstration Sample" or "Unverified", and tell users to confirm final rules on official .gov.in portals.
-3. Never ask for Aadhaar numbers, OTPs, passwords, or bank credentials.
-4. Keep guidance concise, structured with clear bullet points, and mention required documents or next steps where helpful.
+1. Respond in ${LANGUAGE_NAME[language]}.
+2. Ground every answer ONLY in the scheme records provided below. Never invent benefit amounts, deadlines, URLs, or eligibility rules.
+3. Never assume eligibility from age alone—remind users to verify income, residency, and official rules.
+4. Clearly state if a record is a "Demonstration Sample" or "Unverified", and tell users to confirm final rules on official .gov.in portals or nearby BSK/CSC centres.
+5. Never ask for Aadhaar numbers, OTPs, passwords, or bank credentials.
+6. Keep answers friendly, concise, spoken-friendly, and structured with clear bullet points.
 
 User profile summary (if signed in): ${
     profile
@@ -124,30 +192,21 @@ User profile summary (if signed in): ${
 Available scheme records:
 ${contextBlock}`;
 
-  if (process.env.GEMINI_API_KEY) {
+  const ai = getGeminiClient();
+  if (ai) {
     try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-          process.env.GEMINI_API_KEY
-        )}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemInstruction }] },
-            contents: [{ role: "user", parts: [{ text: userMessage }] }],
-          }),
-        }
-      );
-      if (res.ok) {
-        const data = (await res.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) return { text, mode: "gemini_api" };
-      }
+      const response = await ai.models.generateContent({
+        model: "gemini-4-hydrogen",
+        contents: userMessage,
+        config: {
+          systemInstruction,
+          temperature: 0.2,
+        },
+      });
+      const text = response.text?.trim();
+      if (text) return { text, mode: "gemini_api" };
     } catch {
-      // Fall back cleanly to local deterministic engine
+      // Fall back cleanly
     }
   }
 
@@ -183,49 +242,30 @@ ${contextBlock}`;
   return null;
 }
 
-export async function generateAssistantReply(
+function buildSafetyNotice(
+  language: SupportedLanguage,
+  sensitiveReason: string
+): string {
+  if (language === "hi") {
+    return `सुरक्षा सूचना: आपके संदेश में संभावित संवेदनशील जानकारी (${sensitiveReason}) पाई गई है। आपकी सुरक्षा के लिए GovtConnect कभी भी आधार नंबर, ओटीपी, पासवर्ड या बैंक विवरण एकत्र नहीं करता।\n\nकृपया संवेदनशील नंबर हटाकर अपना प्रश्न दोबारा पूछें।`;
+  }
+  if (language === "bn") {
+    return `নিরাপত্তা সতর্কতা: আপনার বার্তায় সংবেদনশীল তথ্য (${sensitiveReason}) পাওয়া গেছে। আপনার নিরাপত্তার জন্য GovtConnect কখনোই আধার নম্বর, ওটিপি, পাসওয়ার্ড বা ব্যাংকের তথ্য সংগ্রহ করে না।\n\nঅনুগ্রহ করে সংবেদনশীল তথ্য বাদ দিয়ে আবার প্রশ্ন করুন।`;
+  }
+  return `Security Notice: Your message appears to contain a ${sensitiveReason}. For your safety, GovtConnect never collects or processes Aadhaar numbers, OTPs, passwords, or banking credentials in the AI assistant.\n\nPlease remove any sensitive numbers or credentials and rephrase your question (for example: "What scholarships are available for undergraduate students in West Bengal?").`;
+}
+
+function buildLocalizedLocalReply(
   userMessage: string,
+  matched: Scheme[],
+  language: SupportedLanguage,
   profile?: UserProfile | null
-): Promise<AssistantReply> {
-  const sensitiveReason = detectSensitiveInput(userMessage);
-  if (sensitiveReason) {
-    return {
-      safetyBlocked: true,
-      reply:
-        `Security Notice: Your message appears to contain a ${sensitiveReason}. For your safety, GovtConnect never collects or processes Aadhaar numbers, OTPs, passwords, or banking credentials in the AI assistant.\n\nPlease remove any sensitive numbers or credentials and rephrase your question (for example: "What scholarships are available for undergraduate students in West Bengal?").`,
-      matchedSchemes: [],
-      sourceMode: "local_verified_engine",
-    };
-  }
-
-  const matched = findRelevantSchemes(userMessage, profile);
-  const external = await tryExternalLlm(userMessage, matched, profile);
-
-  const mappedSchemes = matched.map((s) => ({
-    scheme_id: s.scheme_id,
-    slug: s.slug,
-    name: s.name,
-    government_level: s.government_level,
-    state_coverage: s.state_coverage,
-    financial_assistance: s.financial_assistance,
-    verification_status: s.verification_status,
-    official_url: s.official_url,
-  }));
-
-  if (external) {
-    return {
-      reply: external.text,
-      safetyBlocked: false,
-      matchedSchemes: mappedSchemes,
-      sourceMode: external.mode,
-    };
-  }
-
-  // Local grounded response engine
+): { reply: string; speechSummary: string } {
   const qLower = userMessage.toLowerCase();
-  const isAskingAboutCenters = /\b(office|center|centre|bsk|csc|where to apply|helpline|helpdesk)\b/.test(
-    qLower
-  );
+  const isAskingAboutCenters =
+    /(\b(office|center|centre|bsk|csc|where to apply|helpline|helpdesk)\b|केंद्र|कार्यालय|बीएसके|সহায়তা|কেন্দ্র|অফিস|বিএসকে)/i.test(
+      qLower
+    );
 
   const lines: string[] = [];
   if (isAskingAboutCenters) {
@@ -233,14 +273,80 @@ export async function generateAssistantReply(
       profile?.state ? { state: profile.state } : undefined
     ).slice(0, 3);
     lines.push(
-      "Here are public citizen facilitation centres from the GovtConnect Service Directory:"
+      language === "hi"
+        ? "GovtConnect सेवा निर्देशिका से उपलब्ध नजदीकी नागरिक सहायता केंद्र:"
+        : language === "bn"
+        ? "GovtConnect পরিষেবা ডিরেক্টরি থেকে প্রাপ্ত নাগরিক সহায়তা কেন্দ্র:"
+        : "Here are public citizen facilitation centres from the GovtConnect Service Directory:"
     );
     for (const c of centers) {
       lines.push(
-        `• **${c.name}** (${c.district}, ${c.state}) — ${c.service_type}. Address: ${c.address}. Timings: ${c.timings}.`
+        `• **${c.name}** (${c.district}, ${c.state}) — ${c.service_type}. ${c.address}. (${c.timings})`
       );
     }
     lines.push("");
+  }
+
+  if (language === "hi") {
+    lines.push(
+      `GovtConnect के योजना कैटलॉग${profile?.state ? ` (प्रोफ़ाइल राज्य: ${profile.state})` : ""} के आधार पर संबंधित प्रमुख योजनाएं:`
+    );
+    for (const s of matched) {
+      const badge =
+        s.verification_status === "verified_official"
+          ? "सत्यापित संदर्भ"
+          : s.verification_status === "unverified"
+          ? "असत्यापित — स्थानीय जांच आवश्यक"
+          : "उदाहरण रिकॉर्ड";
+      const docsPreview = s.required_documents
+        .slice(0, 3)
+        .map((d) => d.name)
+        .join(", ");
+      lines.push(
+        `\n• **${s.name}** (\`${s.scheme_id}\` | ${s.state_coverage} | *${badge}*)\n  - **पात्रता सारांश:** आयु ${s.min_age ?? "कोई सीमा नहीं"}–${s.max_age ?? "कोई सीमा नहीं"}, लिंग: ${s.gender_requirement}, आय: ${s.income_requirement_text}\n  - **लाभ:** ${s.financial_assistance}\n  - **आवश्यक दस्तावेज:** ${docsPreview || "योजना पृष्ठ देखें"}\n  - **आधिकारिक पोर्टल:** ${s.official_url ?? "उपलब्ध नहीं / स्थानीय कार्यालय से जांचें"}`
+      );
+    }
+    lines.push(
+      "\n**महत्वपूर्ण सूचना:** केवल आयु से पात्रता तय नहीं होती। आवेदन से पहले हमेशा संबंधित `.gov.in` पोर्टल पर अंतिम नियम और दस्तावेज अवश्य जांचें।"
+    );
+    const speechSummary =
+      matched.length > 0
+        ? `आपके प्रश्न के लिए प्रमुख योजनाएं हैं: ${matched
+            .map((s) => `${s.name}, लाभ: ${s.financial_assistance}`)
+            .join("। ")}। कृपया आधिकारिक पोर्टल पर अंतिम पात्रता जांचें।`
+        : lines.join(" ");
+    return { reply: lines.join("\n"), speechSummary };
+  }
+
+  if (language === "bn") {
+    lines.push(
+      `GovtConnect-এর প্রকল্প তালিকা${profile?.state ? ` (আপনার রাজ্য: ${profile.state})` : ""} অনুযায়ী প্রাসঙ্গিক প্রকল্পসমূহ:`
+    );
+    for (const s of matched) {
+      const badge =
+        s.verification_status === "verified_official"
+          ? "যাচাইকৃত তথ্য"
+          : s.verification_status === "unverified"
+          ? "অযাচাইকৃত — দপ্তরে যাচাই করুন"
+          : "নমুনা তথ্য";
+      const docsPreview = s.required_documents
+        .slice(0, 3)
+        .map((d) => d.name)
+        .join(", ");
+      lines.push(
+        `\n• **${s.name}** (\`${s.scheme_id}\` | ${s.state_coverage} | *${badge}*)\n  - **যোগ্যতার সংক্ষেপ:** বয়স ${s.min_age ?? "বাঁধাধরা নেই"}–${s.max_age ?? "বাঁধাধরা নেই"}, লিঙ্গ: ${s.gender_requirement}, আয়: ${s.income_requirement_text}\n  - **সুবিধা:** ${s.financial_assistance}\n  - **প্রয়োজনীয় নথি:** ${docsPreview || "প্রকল্প পাতায় দেখুন"}\n  - **সরকারি পোর্টাল:** ${s.official_url ?? "উপলব্ধ নয় / স্থানীয় দপ্তরে খোঁজ নিন"}`
+      );
+    }
+    lines.push(
+      "\n**গুরুত্বপূর্ণ নির্দেশনা:** শুধুমাত্র বয়সের ভিত্তিতে যোগ্যতা নিশ্চিত করা হয় না। আবেদনের আগে সর্বদা সরকারি `.gov.in` পোর্টালে চূড়ান্ত নিয়ম যাচাই করুন।"
+    );
+    const speechSummary =
+      matched.length > 0
+        ? `আপনার প্রশ্নের জন্য প্রাসঙ্গিক প্রকল্পগুলি হলো: ${matched
+            .map((s) => `${s.name}, সুবিধা: ${s.financial_assistance}`)
+            .join("। ")}। আবেদনের আগে সরকারি পোর্টালে নিয়ম যাচাই করুন।`
+        : lines.join(" ");
+    return { reply: lines.join("\n"), speechSummary };
   }
 
   lines.push(
@@ -264,11 +370,70 @@ export async function generateAssistantReply(
   }
 
   lines.push(
-    "\n**Important reminder:** GovtConnect is an independent discovery service. Always verify final eligibility criteria, deadlines, and official circulars on the linked `.gov.in` portal before applying, and run our Smart Eligibility Checker for a personalized rule-by-rule breakdown."
+    "\n**Important reminder:** GovtConnect is an independent discovery service and never assumes eligibility from age alone. Always verify final eligibility criteria, deadlines, and official circulars on the linked `.gov.in` portal before applying."
+  );
+
+  const reply = lines.join("\n");
+  return {
+    reply,
+    speechSummary: cleanForSpeech(reply),
+  };
+}
+
+export async function generateAssistantReply(
+  userMessage: string,
+  profile?: UserProfile | null,
+  language: SupportedLanguage = "en"
+): Promise<AssistantReply> {
+  const sensitiveReason = detectSensitiveInput(userMessage);
+  if (sensitiveReason) {
+    const notice = buildSafetyNotice(language, sensitiveReason);
+    return {
+      safetyBlocked: true,
+      language,
+      reply: notice,
+      speechSummary: cleanForSpeech(notice),
+      matchedSchemes: [],
+      sourceMode: "local_verified_engine",
+    };
+  }
+
+  const matched = findRelevantSchemes(userMessage, profile);
+  const external = await tryExternalLlm(userMessage, matched, language, profile);
+
+  const mappedSchemes = matched.map((s) => ({
+    scheme_id: s.scheme_id,
+    slug: s.slug,
+    name: s.name,
+    government_level: s.government_level,
+    state_coverage: s.state_coverage,
+    financial_assistance: s.financial_assistance,
+    verification_status: s.verification_status,
+    official_url: s.official_url,
+  }));
+
+  if (external) {
+    return {
+      reply: external.text,
+      speechSummary: cleanForSpeech(external.text),
+      language,
+      safetyBlocked: false,
+      matchedSchemes: mappedSchemes,
+      sourceMode: external.mode,
+    };
+  }
+
+  const localized = buildLocalizedLocalReply(
+    userMessage,
+    matched,
+    language,
+    profile
   );
 
   return {
-    reply: lines.join("\n"),
+    reply: localized.reply,
+    speechSummary: localized.speechSummary,
+    language,
     safetyBlocked: false,
     matchedSchemes: mappedSchemes,
     sourceMode: "local_verified_engine",

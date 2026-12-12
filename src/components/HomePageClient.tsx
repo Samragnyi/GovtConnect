@@ -25,6 +25,7 @@ import {
 import type { Scheme, ServiceCenter } from "@/lib/types";
 import { useApp } from "@/components/AppProvider";
 import { HeroIllustration } from "@/components/HeroIllustration";
+import { LifeStageDiscoverySection } from "@/components/LifeStageDiscoverySection";
 import { StateDiscoverySection } from "@/components/StateDiscoverySection";
 
 interface QuickCategoryCard {
@@ -447,6 +448,11 @@ export function HomePageClient({
           })}
         </div>
       </section>
+
+      {/* 2B. LIFE-STAGE SCHEME DISCOVERY */}
+      <div className="border-t border-slate-200 bg-[#F7FAFC]">
+        <LifeStageDiscoverySection schemes={schemes} />
+      </div>
 
       {/* 3. HOW IT WORKS */}
       <section

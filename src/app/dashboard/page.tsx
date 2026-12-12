@@ -7,6 +7,7 @@ import {
   listReminders,
   listSavedSchemes,
   listSchemes,
+  listServiceCenters,
 } from "@/lib/db";
 import { evaluateAllSchemes } from "@/lib/eligibility";
 import { DashboardClient } from "@/components/DashboardClient";
@@ -50,6 +51,11 @@ export default async function DashboardPage() {
   const saved = listSavedSchemes(user.id);
   const applications = listApplications(user.id);
   const reminders = listReminders(user.id);
+  const serviceCenters = listServiceCenters(
+    profile.state ? { state: profile.state } : undefined
+  );
+  const fallbackCenters =
+    serviceCenters.length > 0 ? serviceCenters : listServiceCenters();
   const docProgress = getDocumentProgress(user.id);
   const readyDocsCount = Object.values(docProgress).filter(Boolean).length;
 
@@ -98,6 +104,7 @@ export default async function DashboardPage() {
       initialSavedIds={saved.map((s) => s.scheme_id)}
       initialApplications={applications}
       initialReminders={reminders}
+      serviceCenters={fallbackCenters}
       readyDocsCount={readyDocsCount}
     />
   );

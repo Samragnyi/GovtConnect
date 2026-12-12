@@ -3,12 +3,19 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, Calendar, Check, Plus, Trash2 } from "lucide-react";
+import type { SuggestedReminder } from "@/lib/citizen-assistance";
 import type { ReminderItem, Scheme } from "@/lib/types";
 import { useApp } from "@/components/AppProvider";
 
 export default function NotificationsPage() {
-  const { user, authLoading, notify } = useApp();
+  const { user, authLoading, notify, t } = useApp();
   const [reminders, setReminders] = useState<ReminderItem[]>([]);
+  const [suggestedReminders, setSuggestedReminders] = useState<
+    SuggestedReminder[]
+  >([]);
+  const [addingSuggestionKey, setAddingSuggestionKey] = useState<string | null>(
+    null
+  );
   const [schemes, setSchemes] = useState<Scheme[]>([]);
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
@@ -24,10 +31,19 @@ export default function NotificationsPage() {
         setSchemes(sData.schemes);
       }
       if (user) {
-        const rRes = await fetch("/api/reminders", { cache: "no-store" });
+        const [rRes, iRes] = await Promise.all([
+          fetch("/api/reminders", { cache: "no-store" }),
+          fetch("/api/citizen-insights", { cache: "no-store" }),
+        ]);
         if (rRes.ok) {
           const rData = (await rRes.json()) as { reminders: ReminderItem[] };
           setReminders(rData.reminders);
+        }
+        if (iRes.ok) {
+          const iData = (await iRes.json()) as {
+            suggestedReminders?: SuggestedReminder[];
+          };
+          setSuggestedReminders(iData.suggestedReminders || []);
         }
       }
     } finally {
@@ -110,6 +126,30 @@ export default function NotificationsPage() {
     await loadAll();
   }
 
+  async function scheduleSuggested(sug: SuggestedReminder) {
+    setAddingSuggestionKey(sug.key);
+    try {
+      const res = await fetch("/api/reminders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scheme_id: sug.scheme_id,
+          title: sug.title,
+          message: sug.message,
+          due_date: sug.due_date,
+        }),
+      });
+      if (res.ok) {
+        notify("Personalized reminder scheduled.", "success");
+        await loadAll();
+      } else {
+        notify("Could not schedule reminder.", "error");
+      }
+    } finally {
+      setAddingSuggestionKey(null);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
       <div>
@@ -172,6 +212,45 @@ export default function NotificationsPage() {
           <Plus className="h-4 w-4" /> Save Reminder
         </button>
       </form>
+
+      {suggestedReminders.length > 0 && (
+        <section className="rounded-2xl border border-blue-200 bg-[#F8FBFF] p-5 space-y-3">
+          <div>
+            <h2 className="text-sm font-bold text-[#0F2744]">
+              {t.dashboard.suggestedRemindersTitle}
+            </h2>
+            <p className="text-xs text-slate-600 mt-0.5">
+              {t.dashboard.suggestedRemindersSubtitle}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {suggestedReminders.map((sug) => (
+              <div
+                key={sug.key}
+                className="rounded-xl border border-blue-100 bg-white p-3.5 flex items-start justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-0">
+                  <p className="text-xs font-bold text-[#0F2744]">{sug.title}</p>
+                  <p className="text-[11px] text-slate-600">{sug.message}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {sug.reason}
+                    {sug.due_date ? ` · Due: ${sug.due_date}` : ""}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={addingSuggestionKey === sug.key}
+                  onClick={() => scheduleSuggested(sug)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 shrink-0 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {t.dashboard.scheduleReminder}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="space-y-3">
         {reminders.length === 0 ? (

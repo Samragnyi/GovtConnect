@@ -3,9 +3,11 @@ import { z } from "zod";
 import { generateAssistantReply } from "@/lib/assistant";
 import { getCurrentUser } from "@/lib/auth";
 import { getProfile, recordAnalyticsEvent } from "@/lib/db";
+import type { SupportedLanguage } from "@/lib/i18n";
 
 const assistantSchema = z.object({
-  message: z.string().trim().min(2, "Please type a question.").max(1000),
+  message: z.string().trim().min(2, "Please type or speak a question.").max(1000),
+  language: z.enum(["en", "hi", "bn"]).optional(),
 });
 
 export async function POST(request: Request) {
@@ -21,11 +23,22 @@ export async function POST(request: Request) {
 
     const user = await getCurrentUser();
     const profile = user ? getProfile(user.id) : null;
-    const result = await generateAssistantReply(parsed.data.message, profile);
+    const preferredLang =
+      parsed.data.language ||
+      (user?.preferred_language === "hi" || user?.preferred_language === "bn"
+        ? (user.preferred_language as SupportedLanguage)
+        : "en");
+
+    const result = await generateAssistantReply(
+      parsed.data.message,
+      profile,
+      preferredLang
+    );
 
     recordAnalyticsEvent("assistant_query", {
       safetyBlocked: result.safetyBlocked,
       mode: result.sourceMode,
+      language: preferredLang,
     });
 
     return NextResponse.json(result);

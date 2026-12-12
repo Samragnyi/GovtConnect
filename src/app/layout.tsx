@@ -6,6 +6,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { FloatingAssistant } from "@/components/FloatingAssistant";
 import { BackBar } from "@/components/BackButton";
+import { SimplifiedModeBar } from "@/components/SimplifiedModeBar";
 import { TelemetryReporter } from "@/components/TelemetryReporter";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -77,6 +78,7 @@ export default function RootLayout({
         <AppProvider>
           <Navbar />
           <main id="main-content" className="flex-1">
+            <SimplifiedModeBar />
             <BackBar />
             {children}
           </main>

@@ -48,6 +48,7 @@ interface AppContextValue {
   savedIds: string[];
   compareIds: string[];
   language: SupportedLanguage;
+  simplifiedMode: boolean;
   t: HomeTranslations;
   canGoBackInternal: boolean;
   previousInternalUrl: string | null;
@@ -60,6 +61,8 @@ interface AppContextValue {
   getEntryPageState: <T>(namespace: string) => T | null;
   setEntryPageState: <T>(namespace: string, value: T) => void;
   setLanguage: (lang: SupportedLanguage) => void;
+  setSimplifiedMode: (enabled: boolean) => void;
+  toggleSimplifiedMode: () => void;
   refreshAuth: () => Promise<AuthRefreshResult>;
   toggleSave: (schemeId: string) => Promise<void>;
   toggleCompare: (schemeId: string) => void;
@@ -73,6 +76,7 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 const LOCAL_SAVED_KEY = "gc_guest_saved_schemes";
 const LOCAL_COMPARE_KEY = "gc_compare_schemes";
 const LOCAL_LANG_KEY = "gc_language";
+const LOCAL_SIMPLIFIED_KEY = "gc_simplified_mode";
 
 function readHistoryNavId(): string | null {
   if (typeof window === "undefined") return null;
@@ -117,6 +121,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [language, setLanguageState] = useState<SupportedLanguage>("en");
+  const [simplifiedMode, setSimplifiedModeState] = useState<boolean>(false);
   const [previousInternalUrl, setPreviousInternalUrl] = useState<string | null>(
     null
   );
@@ -246,6 +251,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ) {
           setLanguageState(rawLang);
           document.documentElement.lang = rawLang;
+        }
+        const rawSimplified = localStorage.getItem(LOCAL_SIMPLIFIED_KEY);
+        if (rawSimplified === "true") {
+          setSimplifiedModeState(true);
+          document.documentElement.classList.add("gc-simplified");
         }
       } catch {
         // Ignore
@@ -1048,6 +1058,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [user]
   );
 
+  const setSimplifiedMode = useCallback((enabled: boolean) => {
+    setSimplifiedModeState(enabled);
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle("gc-simplified", enabled);
+    }
+    try {
+      localStorage.setItem(LOCAL_SIMPLIFIED_KEY, enabled ? "true" : "false");
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const toggleSimplifiedMode = useCallback(() => {
+    setSimplifiedModeState((prev) => {
+      const next = !prev;
+      if (typeof document !== "undefined") {
+        document.documentElement.classList.toggle("gc-simplified", next);
+      }
+      try {
+        localStorage.setItem(LOCAL_SIMPLIFIED_KEY, next ? "true" : "false");
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  }, []);
+
   const toggleSave = useCallback(
     async (schemeId: string) => {
       if (user) {
@@ -1161,6 +1198,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         savedIds,
         compareIds,
         language,
+        simplifiedMode,
         t: TRANSLATIONS[language],
         canGoBackInternal,
         previousInternalUrl,
@@ -1173,6 +1211,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         getEntryPageState,
         setEntryPageState,
         setLanguage,
+        setSimplifiedMode,
+        toggleSimplifiedMode,
         refreshAuth,
         toggleSave,
         toggleCompare,

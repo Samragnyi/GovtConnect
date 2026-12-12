@@ -55,3 +55,53 @@ h4,
   outline: 2px solid #1d4ed8;
   outline-offset: 2px;
 }
+
+/* Accessibility-Focused Simplified Mode */
+html.gc-simplified {
+  font-size: 112.5%;
+}
+
+html.gc-simplified body {
+  background: #ffffff;
+  color: #09182c;
+  line-height: 1.7;
+  letter-spacing: 0.005em;
+}
+
+html.gc-simplified p,
+html.gc-simplified li,
+html.gc-simplified dd,
+html.gc-simplified dt {
+  line-height: 1.7;
+}
+
+html.gc-simplified a {
+  text-underline-offset: 3px;
+}
+
+html.gc-simplified main a:not([class*="bg-"]),
+html.gc-simplified footer a {
+  text-decoration: underline;
+}
+
+html.gc-simplified button,
+html.gc-simplified input,
+html.gc-simplified select,
+html.gc-simplified [role="button"] {
+  min-height: 46px;
+}
+
+html.gc-simplified .border-slate-200,
+html.gc-simplified .border-blue-100 {
+  border-color: #94a3b8;
+}
+
+html.gc-simplified .gc-hide-when-simplified {
+  display: none !important;
+}
+
+html.gc-simplified * {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
+

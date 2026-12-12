@@ -4,10 +4,12 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Accessibility,
   Globe,
   LayoutDashboard,
   LogOut,
   Menu,
+  Mic,
   ShieldCheck,
   User as UserIcon,
   X,
@@ -17,7 +19,16 @@ import { LANGUAGE_OPTIONS, type SupportedLanguage } from "@/lib/i18n";
 
 export function Navbar() {
   const pathname = usePathname();
-  const { user, authLoading, language, t, setLanguage, logout } = useApp();
+  const {
+    user,
+    authLoading,
+    language,
+    simplifiedMode,
+    t,
+    setLanguage,
+    toggleSimplifiedMode,
+    logout,
+  } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -253,6 +264,34 @@ export function Navbar() {
             >
               State Explorer
             </Link>
+            <Link
+              href="/assistant"
+              onClick={() => setMobileOpen(false)}
+              className="flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2 font-medium text-[#0F2744] hover:border-blue-300"
+            >
+              <Mic className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+              {t.nav.assistant}
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                toggleSimplifiedMode();
+                setMobileOpen(false);
+              }}
+              aria-pressed={simplifiedMode}
+              className={`flex min-h-[44px] items-center gap-2 rounded-lg border px-3.5 py-2 font-medium text-left cursor-pointer ${
+                simplifiedMode
+                  ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                  : "border-slate-200 bg-slate-50/70 text-[#0F2744] hover:border-blue-300"
+              }`}
+            >
+              <Accessibility className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {simplifiedMode
+                  ? t.accessibility.disableSimplified
+                  : t.accessibility.enableSimplified}
+              </span>
+            </button>
           </div>
 
           <div className="pt-3 border-t border-slate-200 flex flex-wrap gap-2">
