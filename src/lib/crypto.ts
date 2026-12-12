@@ -2,21 +2,78 @@ import crypto from "node:crypto";
 
 const GLOBAL_KEY = globalThis as unknown as {
   __govtconnect_secret?: string;
+  __govtconnect_secret_warned?: boolean;
 };
 
 function getAppSecret(): string {
-  if (process.env.GOVTCONNECT_SECRET && process.env.GOVTCONNECT_SECRET.length >= 16) {
-    return process.env.GOVTCONNECT_SECRET;
+  const configured = process.env.GOVTCONNECT_SECRET;
+  if (configured && configured.length >= 16) {
+    return configured;
   }
   if (!GLOBAL_KEY.__govtconnect_secret) {
-    // Deterministic fallback derived from workspace path for local development only.
-    // Production deployments MUST set GOVTCONNECT_SECRET in environment variables.
-    GLOBAL_KEY.__govtconnect_secret = crypto
-      .createHash("sha256")
-      .update(`govtconnect-local-dev-${process.cwd()}`)
-      .digest("hex");
+    const appEnv = (
+      process.env.APP_ENV ||
+      process.env.NEXT_PUBLIC_APP_ENV ||
+      process.env.NODE_ENV ||
+      "development"
+    ).toLowerCase();
+
+    if (appEnv === "production") {
+      // Ephemeral strong random key in memory if production secret was not provisioned yet
+      GLOBAL_KEY.__govtconnect_secret = crypto.randomBytes(32).toString("hex");
+      if (!GLOBAL_KEY.__govtconnect_secret_warned) {
+        GLOBAL_KEY.__govtconnect_secret_warned = true;
+        console.warn(
+          "[GovtConnect] GOVTCONNECT_SECRET is not set; using ephemeral per-process signing key."
+        );
+      }
+    } else {
+      // Deterministic local development fallback across dev server reloads
+      GLOBAL_KEY.__govtconnect_secret = crypto
+        .createHash("sha256")
+        .update(`govtconnect-local-dev-${process.cwd()}`)
+        .digest("hex");
+    }
   }
   return GLOBAL_KEY.__govtconnect_secret;
+}
+
+/**
+ * Redacts PII, government IDs, emails, phone numbers, and API credentials
+ * before persisting telemetry, error reports, or audit summaries.
+ */
+export function redactSensitiveInfo(input: string | null | undefined): string {
+  if (!input) return "";
+  let out = String(input);
+
+  // Strip configured runtime secrets if accidentally included in error messages
+  for (const key of [
+    process.env.GOVTCONNECT_SECRET,
+    process.env.SUPABASE_SERVICE_ROLE_KEY,
+    process.env.SUPABASE_ANON_KEY,
+    process.env.GEMINI_API_KEY,
+    process.env.OPENAI_API_KEY,
+    process.env.CRON_SECRET,
+    process.env.SMTP_PASS,
+    process.env.SMS_GATEWAY_API_KEY,
+  ]) {
+    if (key && key.length >= 8) {
+      out = out.split(key).join("[REDACTED_SECRET]");
+    }
+  }
+
+  // Redact common API tokens, Bearer headers, and PostgreSQL connection strings
+  out = out.replace(/postgres(?:ql)?:\/\/[^\s"']+/gi, "postgresql://[REDACTED_DSN]");
+  out = out.replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, "Bearer [REDACTED_TOKEN]");
+  out = out.replace(/\b(?:sk-|AIza|ghp_|eyJ)[A-Za-z0-9\-_]{12,}\b/g, "[REDACTED_KEY]");
+  // Redact Aadhaar-like 12-digit numbers & PANs
+  out = out.replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, "[REDACTED_ID]");
+  out = out.replace(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, "[REDACTED_PAN]");
+  // Redact emails and Indian mobile numbers
+  out = out.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[REDACTED_EMAIL]");
+  out = out.replace(/(?:\+91[\s-]?)?[6-9]\d{9}\b/g, "[REDACTED_PHONE]");
+
+  return out;
 }
 
 function getAesKey(): Buffer {

@@ -289,6 +289,52 @@ function initSchema(db: DatabaseSync): void {
       results_json TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version TEXT PRIMARY KEY,
+      description TEXT NOT NULL,
+      applied_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS link_health_checks (
+      id TEXT PRIMARY KEY,
+      target_type TEXT NOT NULL,
+      target_id TEXT NOT NULL,
+      target_name TEXT NOT NULL,
+      url TEXT NOT NULL,
+      http_status INTEGER,
+      health_status TEXT NOT NULL,
+      latency_ms INTEGER,
+      error_summary TEXT,
+      checked_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_link_health_target
+      ON link_health_checks(target_id, checked_at DESC);
+
+    CREATE TABLE IF NOT EXISTS monitoring_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      category TEXT NOT NULL,
+      severity TEXT NOT NULL DEFAULT 'info',
+      route TEXT NOT NULL,
+      metric_name TEXT,
+      metric_value REAL,
+      message TEXT NOT NULL,
+      context_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_monitoring_cat_time
+      ON monitoring_events(category, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS maintenance_runs (
+      id TEXT PRIMARY KEY,
+      run_type TEXT NOT NULL,
+      triggered_by TEXT NOT NULL,
+      summary_json TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
 
   migrateExistingSchema(db);
@@ -386,6 +432,30 @@ function migrateExistingSchema(db: DatabaseSync): void {
     if (!profileColNames.has(col)) {
       db.exec(`ALTER TABLE profiles ADD COLUMN ${col} ${def};`);
     }
+  }
+
+  const now = new Date().toISOString();
+  const migrationSeed: Array<[string, string]> = [
+    [
+      "0001_initial_core_schema",
+      "Core citizen accounts, schemes, applications, reminders, and governance tables",
+    ],
+    [
+      "0002_auth_otp_categories_assessments",
+      "Dual email/mobile auth, sessions, OTP challenges, data-driven categories, and eligibility snapshots",
+    ],
+    [
+      "0003_maintenance_monitoring_tables",
+      "Automated broken link checking, Web Vitals/error telemetry, and maintenance run audits",
+    ],
+  ];
+  const insertMigration = db.prepare(`
+    INSERT INTO schema_migrations (version, description, applied_at)
+    VALUES (?, ?, ?)
+    ON CONFLICT(version) DO NOTHING
+  `);
+  for (const [ver, desc] of migrationSeed) {
+    insertMigration.run(ver, desc, now);
   }
 }
 
@@ -2245,5 +2315,275 @@ export function deleteEligibilityAssessment(
     .run(id, userId);
   return res.changes > 0;
 }
+
+// ---------- MONITORING, MIGRATIONS & MAINTENANCE ----------
+export interface SchemaMigrationRecord {
+  version: string;
+  description: string;
+  applied_at: string;
+}
+
+export function listAppliedMigrations(): SchemaMigrationRecord[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare("SELECT version, description, applied_at FROM schema_migrations ORDER BY version ASC")
+    .all() as Array<Record<string, unknown>>;
+  return rows.map((r) => ({
+    version: String(r.version),
+    description: String(r.description),
+    applied_at: String(r.applied_at),
+  }));
+}
+
+export function getDatabaseHealthCheck(): {
+  ok: boolean;
+  engine: "sqlite" | "postgresql";
+  latencyMs: number;
+  latestMigration: string | null;
+  schemeCount: number;
+  serviceCenterCount: number;
+} {
+  const start = Date.now();
+  const db = getDatabase();
+  const schemeCount = (
+    db.prepare("SELECT COUNT(*) as c FROM schemes").get() as { c: number }
+  ).c;
+  const serviceCenterCount = (
+    db.prepare("SELECT COUNT(*) as c FROM service_centers").get() as { c: number }
+  ).c;
+  const latestMig = db
+    .prepare("SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1")
+    .get() as { version?: string } | undefined;
+
+  return {
+    ok: true,
+    engine: process.env.DATABASE_URL ? "postgresql" : "sqlite",
+    latencyMs: Date.now() - start,
+    latestMigration: latestMig?.version || null,
+    schemeCount,
+    serviceCenterCount,
+  };
+}
+
+export interface LinkHealthCheckRecord {
+  id: string;
+  target_type: "scheme" | "service_center";
+  target_id: string;
+  target_name: string;
+  url: string;
+  http_status: number | null;
+  health_status:
+    | "healthy"
+    | "redirect"
+    | "broken"
+    | "timeout"
+    | "blocked_unsafe"
+    | "missing_url";
+  latency_ms: number | null;
+  error_summary: string | null;
+  checked_at: string;
+}
+
+export function recordLinkHealthCheck(
+  entry: Omit<LinkHealthCheckRecord, "id" | "checked_at">
+): LinkHealthCheckRecord {
+  const db = getDatabase();
+  const id = crypto.randomUUID();
+  const checked_at = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO link_health_checks (
+      id, target_type, target_id, target_name, url, http_status,
+      health_status, latency_ms, error_summary, checked_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    entry.target_type,
+    entry.target_id,
+    entry.target_name,
+    entry.url,
+    entry.http_status,
+    entry.health_status,
+    entry.latency_ms,
+    entry.error_summary,
+    checked_at
+  );
+  return { id, ...entry, checked_at };
+}
+
+export function listLatestLinkHealthChecks(): LinkHealthCheckRecord[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare(`
+      SELECT lhc.*
+      FROM link_health_checks lhc
+      INNER JOIN (
+        SELECT target_id, MAX(checked_at) AS max_checked
+        FROM link_health_checks
+        GROUP BY target_id
+      ) latest
+      ON lhc.target_id = latest.target_id AND lhc.checked_at = latest.max_checked
+      ORDER BY lhc.checked_at DESC, lhc.target_name ASC
+    `)
+    .all() as Array<Record<string, unknown>>;
+
+  return rows.map((r) => ({
+    id: String(r.id),
+    target_type: r.target_type as "scheme" | "service_center",
+    target_id: String(r.target_id),
+    target_name: String(r.target_name),
+    url: String(r.url),
+    http_status: r.http_status === null ? null : Number(r.http_status),
+    health_status: r.health_status as LinkHealthCheckRecord["health_status"],
+    latency_ms: r.latency_ms === null ? null : Number(r.latency_ms),
+    error_summary: r.error_summary ? String(r.error_summary) : null,
+    checked_at: String(r.checked_at),
+  }));
+}
+
+export interface MonitoringEventRecord {
+  id: number;
+  category: "error" | "performance" | "security";
+  severity: "info" | "warn" | "error" | "critical";
+  route: string;
+  metric_name: string | null;
+  metric_value: number | null;
+  message: string;
+  context: Record<string, unknown>;
+  created_at: string;
+}
+
+export function insertMonitoringEvent(params: {
+  category: "error" | "performance" | "security";
+  severity: "info" | "warn" | "error" | "critical";
+  route: string;
+  metric_name?: string | null;
+  metric_value?: number | null;
+  message: string;
+  context?: Record<string, unknown>;
+}): void {
+  try {
+    const db = getDatabase();
+    db.prepare(`
+      INSERT INTO monitoring_events (
+        category, severity, route, metric_name, metric_value, message, context_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      params.category,
+      params.severity,
+      params.route.slice(0, 120),
+      params.metric_name || null,
+      params.metric_value ?? null,
+      params.message.slice(0, 500),
+      JSON.stringify(params.context || {}),
+      new Date().toISOString()
+    );
+  } catch {
+    // Monitoring writes must remain non-blocking
+  }
+}
+
+export function listMonitoringEvents(limit = 40): MonitoringEventRecord[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare("SELECT * FROM monitoring_events ORDER BY id DESC LIMIT ?")
+    .all(limit) as Array<Record<string, unknown>>;
+
+  return rows.map((r) => ({
+    id: Number(r.id),
+    category: r.category as MonitoringEventRecord["category"],
+    severity: r.severity as MonitoringEventRecord["severity"],
+    route: String(r.route),
+    metric_name: r.metric_name ? String(r.metric_name) : null,
+    metric_value: r.metric_value === null ? null : Number(r.metric_value),
+    message: String(r.message),
+    context: safeJsonParse<Record<string, unknown>>(String(r.context_json || "{}"), {}),
+    created_at: String(r.created_at),
+  }));
+}
+
+export function getPerformanceMetricsSummary() {
+  const db = getDatabase();
+  const rows = db
+    .prepare(`
+      SELECT metric_name, COUNT(*) as samples, AVG(metric_value) as avg_value, MAX(metric_value) as max_value
+      FROM monitoring_events
+      WHERE category = 'performance' AND metric_name IS NOT NULL AND metric_value IS NOT NULL
+      GROUP BY metric_name
+    `)
+    .all() as Array<{
+      metric_name: string;
+      samples: number;
+      avg_value: number;
+      max_value: number;
+    }>;
+
+  const errorCount24h = (
+    db
+      .prepare(
+        `SELECT COUNT(*) as c FROM monitoring_events
+         WHERE category = 'error' AND created_at >= ?`
+      )
+      .get(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()) as { c: number }
+  ).c;
+
+  return {
+    metrics: rows.map((r) => ({
+      name: r.metric_name,
+      samples: Number(r.samples),
+      avgValue: Math.round(Number(r.avg_value) * 100) / 100,
+      maxValue: Math.round(Number(r.max_value) * 100) / 100,
+    })),
+    errorCount24h,
+  };
+}
+
+export interface MaintenanceRunRecord {
+  id: string;
+  run_type: "link_check" | "catalog_audit" | "cron_sweep" | "backup_export";
+  triggered_by: string;
+  summary: Record<string, unknown>;
+  status: "completed" | "partial" | "failed";
+  created_at: string;
+}
+
+export function recordMaintenanceRun(params: {
+  run_type: MaintenanceRunRecord["run_type"];
+  triggered_by: string;
+  summary: Record<string, unknown>;
+  status: MaintenanceRunRecord["status"];
+}): MaintenanceRunRecord {
+  const db = getDatabase();
+  const id = crypto.randomUUID();
+  const created_at = new Date().toISOString();
+  db.prepare(`
+    INSERT INTO maintenance_runs (id, run_type, triggered_by, summary_json, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    params.run_type,
+    params.triggered_by,
+    JSON.stringify(params.summary),
+    params.status,
+    created_at
+  );
+  return { id, ...params, created_at };
+}
+
+export function listMaintenanceRuns(limit = 15): MaintenanceRunRecord[] {
+  const db = getDatabase();
+  const rows = db
+    .prepare("SELECT * FROM maintenance_runs ORDER BY created_at DESC LIMIT ?")
+    .all(limit) as Array<Record<string, unknown>>;
+
+  return rows.map((r) => ({
+    id: String(r.id),
+    run_type: r.run_type as MaintenanceRunRecord["run_type"],
+    triggered_by: String(r.triggered_by),
+    summary: safeJsonParse<Record<string, unknown>>(String(r.summary_json || "{}"), {}),
+    status: r.status as MaintenanceRunRecord["status"],
+    created_at: String(r.created_at),
+  }));
+}
+
 
 

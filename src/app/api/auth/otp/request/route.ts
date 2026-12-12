@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { hasExternalMessagingGateway } from "@/lib/crypto";
+import { getEnvironmentPosture } from "@/lib/env";
 import { createAuthChallenge, findUserByIdentifier } from "@/lib/db";
 import { parseAuthIdentifier } from "@/lib/validation";
 
@@ -41,6 +42,19 @@ export async function POST(request: Request) {
       );
     }
 
+    const gatewayConfigured = hasExternalMessagingGateway();
+    const posture = getEnvironmentPosture();
+
+    if (!gatewayConfigured && !posture.demoOtpPreviewAllowed) {
+      return NextResponse.json(
+        {
+          error:
+            "OTP delivery gateway is not configured for production. Please sign in with your password or contact support.",
+        },
+        { status: 503 }
+      );
+    }
+
     const challenge = createAuthChallenge({
       userId: user.id,
       identifier: parsedId.normalized,
@@ -51,8 +65,6 @@ export async function POST(request: Request) {
     if (!challenge.ok) {
       return NextResponse.json({ error: challenge.error }, { status: 429 });
     }
-
-    const gatewayConfigured = hasExternalMessagingGateway();
 
     return NextResponse.json({
       ok: true,

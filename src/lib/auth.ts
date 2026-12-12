@@ -11,7 +11,11 @@ async function getCookieAttributes() {
   const forwardedProto = (headerStore.get("x-forwarded-proto") || "").toLowerCase();
   const origin = (headerStore.get("origin") || "").toLowerCase();
   const referer = (headerStore.get("referer") || "").toLowerCase();
+  const isProdRuntime =
+    process.env.APP_ENV === "production" ||
+    process.env.VERCEL_ENV === "production";
   const isHttps =
+    isProdRuntime ||
     forwardedProto.includes("https") ||
     origin.startsWith("https://") ||
     referer.startsWith("https://");
@@ -32,6 +36,33 @@ async function getCookieAttributes() {
     secure: false,
     path: "/",
   };
+}
+
+/**
+ * Verifies Origin header against Host / X-Forwarded-Host on state-changing requests
+ * to prevent cross-site request forgery when using cookie-based authentication.
+ */
+export async function verifySameOriginMutation(
+  request: Request
+): Promise<boolean> {
+  const origin = request.headers.get("origin");
+  if (!origin) return true; // Same-origin fetch/curl without explicit Origin header
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const expectedHost = (
+      request.headers.get("x-forwarded-host") ||
+      request.headers.get("host") ||
+      ""
+    )
+      .split(",")[0]
+      .trim()
+      .toLowerCase();
+
+    if (!expectedHost) return true;
+    return originHost === expectedHost;
+  } catch {
+    return false;
+  }
 }
 
 export async function getCurrentUser(): Promise<User | null> {
@@ -73,8 +104,21 @@ export async function clearSessionCookie(response: NextResponse): Promise<void> 
 }
 
 export async function requireApiUser(
-  allowedRoles?: UserRole[]
+  allowedRoles?: UserRole[],
+  request?: Request
 ): Promise<{ user: User } | { errorResponse: NextResponse }> {
+  if (request && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
+    const sameOrigin = await verifySameOriginMutation(request);
+    if (!sameOrigin) {
+      return {
+        errorResponse: NextResponse.json(
+          { error: "Cross-origin mutation rejected." },
+          { status: 403 }
+        ),
+      };
+    }
+  }
+
   const user = await getCurrentUser();
   if (!user) {
     return {

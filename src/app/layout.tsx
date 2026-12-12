@@ -6,6 +6,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { FloatingAssistant } from "@/components/FloatingAssistant";
 import { BackBar } from "@/components/BackButton";
+import { TelemetryReporter } from "@/components/TelemetryReporter";
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-display",
@@ -81,6 +82,7 @@ export default function RootLayout({
           </main>
           <Footer />
           <FloatingAssistant />
+          <TelemetryReporter />
         </AppProvider>
       </body>
     </html>

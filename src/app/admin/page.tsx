@@ -20,6 +20,7 @@ import type {
 import { SCHEME_CATEGORIES } from "@/lib/constants/categories";
 import { useApp } from "@/components/AppProvider";
 import { VerificationBadge } from "@/components/VerificationBadge";
+import { AdminMaintenancePanel } from "@/components/AdminMaintenancePanel";
 
 interface AnalyticsData {
   totalSchemes: number;
@@ -30,7 +31,14 @@ interface AnalyticsData {
   byVerification: Record<string, number>;
 }
 
-type AdminTab = "overview" | "schemes" | "categories" | "verification" | "tickets";
+type AdminTab =
+  | "overview"
+  | "schemes"
+  | "categories"
+  | "verification"
+  | "tickets"
+  | "maintenance"
+  | "deploy";
 
 export default function AdminDashboardPage() {
   const {
@@ -320,6 +328,8 @@ export default function AdminDashboardPage() {
               ["categories", `Categories (${categoriesList.length})`],
               ["verification", "Content Verification"],
               ["tickets", `Corrections & Support (${tickets.length})`],
+              ["maintenance", "Maintenance & Links"],
+              ["deploy", "Deploy & Monitoring"],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -965,6 +975,12 @@ export default function AdminDashboardPage() {
           ))}
         </div>
       )}
+
+      {/* Maintenance & Links Tab */}
+      {tab === "maintenance" && <AdminMaintenancePanel mode="maintenance" />}
+
+      {/* Deployment & Monitoring Tab */}
+      {tab === "deploy" && <AdminMaintenancePanel mode="deploy" />}
     </div>
   );
 }

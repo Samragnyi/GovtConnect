@@ -1,38 +1,85 @@
--- GovtConnect PostgreSQL / Supabase Production Schema
+-- GovtConnect Supabase / PostgreSQL Production Schema (Consolidated Reference)
 -- Independent Citizen Information & Discovery Platform
--- Note: Never store Aadhaar numbers, OTPs, or banking credentials.
+-- Security invariant: Never store Aadhaar numbers, PANs, raw OTPs, or banking credentials.
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version TEXT PRIMARY KEY,
+  description TEXT NOT NULL,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email TEXT UNIQUE NOT NULL,
+  email TEXT,
+  mobile_number TEXT,
   full_name TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'citizen' CHECK (role IN ('citizen', 'verifier', 'admin')),
+  preferred_language TEXT NOT NULL DEFAULT 'en' CHECK (preferred_language IN ('en', 'hi', 'bn')),
+  contact_verified BOOLEAN NOT NULL DEFAULT TRUE,
+  onboarding_completed BOOLEAN NOT NULL DEFAULT FALSE,
   consent_accepted BOOLEAN NOT NULL DEFAULT FALSE,
   consent_accepted_at TIMESTAMPTZ,
+  privacy_policy_accepted_at TIMESTAMPTZ,
+  terms_accepted_at TIMESTAMPTZ,
+  optional_data_consent BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique
+  ON users (LOWER(email)) WHERE email IS NOT NULL AND email <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_mobile_unique
+  ON users (mobile_number) WHERE mobile_number IS NOT NULL AND mobile_number <> '';
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_user_expires ON sessions(user_id, expires_at);
+
+CREATE TABLE IF NOT EXISTS auth_challenges (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  identifier TEXT NOT NULL,
+  channel TEXT NOT NULL CHECK (channel IN ('email', 'mobile')),
+  purpose TEXT NOT NULL CHECK (purpose IN ('login_otp', 'password_reset')),
+  code_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  expires_at TIMESTAMPTZ NOT NULL,
+  consumed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_challenges_lookup
+  ON auth_challenges (identifier, purpose, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS profiles (
   user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   age INTEGER CHECK (age IS NULL OR (age >= 0 AND age <= 120)),
-  gender TEXT CHECK (gender IN ('female', 'male', 'other', 'prefer_not_to_say')),
-  state TEXT,
-  district TEXT,
-  residence_type TEXT CHECK (residence_type IN ('rural', 'urban')),
-  occupation TEXT,
-  education_level TEXT,
+  date_of_birth TEXT DEFAULT '',
+  gender TEXT CHECK (gender IN ('', 'female', 'male', 'other', 'prefer_not_to_say')),
+  marital_status TEXT DEFAULT '',
+  state TEXT DEFAULT '',
+  district TEXT DEFAULT '',
+  residence_type TEXT CHECK (residence_type IN ('', 'rural', 'urban')),
+  occupation TEXT DEFAULT '',
+  education_level TEXT DEFAULT '',
   annual_income_inr INTEGER CHECK (annual_income_inr IS NULL OR annual_income_inr >= 0),
-  social_category TEXT,
+  income_range TEXT DEFAULT '',
+  income_category TEXT DEFAULT '',
+  social_category TEXT DEFAULT '',
   has_disability BOOLEAN DEFAULT FALSE,
   disability_percentage INTEGER CHECK (disability_percentage IS NULL OR (disability_percentage >= 0 AND disability_percentage <= 100)),
   is_student BOOLEAN DEFAULT FALSE,
   is_farmer BOOLEAN DEFAULT FALSE,
   is_entrepreneur BOOLEAN DEFAULT FALSE,
-  encrypted_sensitive_notes TEXT, -- AES-256-GCM encrypted optional household context
+  encrypted_sensitive_notes TEXT DEFAULT '',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -47,10 +94,10 @@ CREATE TABLE IF NOT EXISTS schemes (
   state_coverage TEXT NOT NULL DEFAULT 'All India',
   district_coverage TEXT NOT NULL DEFAULT 'All Districts',
   category TEXT NOT NULL,
-  target_beneficiaries TEXT NOT NULL,
+  target_beneficiaries JSONB NOT NULL DEFAULT '[]'::jsonb,
   min_age INTEGER,
   max_age INTEGER,
-  gender_requirement TEXT DEFAULT 'Any',
+  gender_requirement TEXT NOT NULL DEFAULT 'Any',
   income_limit_inr INTEGER,
   income_requirement_text TEXT NOT NULL DEFAULT 'Not specified / Check official guidelines',
   education_requirement TEXT NOT NULL DEFAULT 'Any',
@@ -72,6 +119,47 @@ CREATE TABLE IF NOT EXISTS schemes (
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'upcoming', 'closed', 'under_review')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_schemes_category ON schemes(category);
+CREATE INDEX IF NOT EXISTS idx_schemes_state ON schemes(state_coverage);
+CREATE INDEX IF NOT EXISTS idx_schemes_status ON schemes(status);
+CREATE INDEX IF NOT EXISTS idx_schemes_verification ON schemes(verification_status);
+
+CREATE TABLE IF NOT EXISTS categories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug TEXT UNIQUE NOT NULL,
+  legacy_slug TEXT,
+  title TEXT NOT NULL,
+  short_title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  intro TEXT NOT NULL,
+  overview TEXT NOT NULL,
+  audience TEXT NOT NULL,
+  icon_name TEXT NOT NULL DEFAULT 'LayoutGrid',
+  illustration_key TEXT NOT NULL DEFAULT 'civic',
+  subcategories JSONB NOT NULL DEFAULT '[]'::jsonb,
+  available_benefits JSONB NOT NULL DEFAULT '[]'::jsonb,
+  eligibility_conditions JSONB NOT NULL DEFAULT '[]'::jsonb,
+  financial_assistance_summary TEXT NOT NULL DEFAULT '',
+  essential_documents JSONB NOT NULL DEFAULT '[]'::jsonb,
+  faqs JSONB NOT NULL DEFAULT '[]'::jsonb,
+  related_slugs JSONB NOT NULL DEFAULT '[]'::jsonb,
+  match_rules JSONB NOT NULL DEFAULT '{}'::jsonb,
+  sort_order INTEGER NOT NULL DEFAULT 100,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS eligibility_assessments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  input_json JSONB NOT NULL,
+  summary_json JSONB NOT NULL,
+  results_json JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS saved_schemes (
@@ -160,6 +248,40 @@ CREATE TABLE IF NOT EXISTS analytics_events (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_schemes_category ON schemes(category);
-CREATE INDEX IF NOT EXISTS idx_schemes_state ON schemes(state_coverage);
-CREATE INDEX IF NOT EXISTS idx_schemes_status ON schemes(status);
+CREATE TABLE IF NOT EXISTS link_health_checks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  target_type TEXT NOT NULL CHECK (target_type IN ('scheme', 'service_center')),
+  target_id TEXT NOT NULL,
+  target_name TEXT NOT NULL,
+  url TEXT NOT NULL,
+  http_status INTEGER,
+  health_status TEXT NOT NULL CHECK (health_status IN ('healthy', 'redirect', 'broken', 'timeout', 'blocked_unsafe', 'missing_url')),
+  latency_ms INTEGER,
+  error_summary TEXT,
+  checked_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_link_health_target ON link_health_checks(target_id, checked_at DESC);
+
+CREATE TABLE IF NOT EXISTS monitoring_events (
+  id BIGSERIAL PRIMARY KEY,
+  category TEXT NOT NULL CHECK (category IN ('error', 'performance', 'security')),
+  severity TEXT NOT NULL DEFAULT 'info' CHECK (severity IN ('info', 'warn', 'error', 'critical')),
+  route TEXT NOT NULL,
+  metric_name TEXT,
+  metric_value DOUBLE PRECISION,
+  message TEXT NOT NULL,
+  context_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_monitoring_cat_time ON monitoring_events(category, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS maintenance_runs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  run_type TEXT NOT NULL CHECK (run_type IN ('link_check', 'catalog_audit', 'cron_sweep', 'backup_export')),
+  triggered_by TEXT NOT NULL,
+  summary_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  status TEXT NOT NULL CHECK (status IN ('completed', 'partial', 'failed')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
