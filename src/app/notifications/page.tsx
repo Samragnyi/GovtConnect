@@ -172,6 +172,7 @@ export default function NotificationsPage() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <input
             type="text"
+            aria-label="Reminder title"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -180,11 +181,13 @@ export default function NotificationsPage() {
           />
           <input
             type="date"
+            aria-label="Reminder due date"
             value={dueDate}
             onChange={(e) => setDueDate(e.target.value)}
             className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
           />
           <select
+            aria-label="Link reminder to scheme"
             value={schemeId}
             onChange={(e) => setSchemeId(e.target.value)}
             className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
@@ -198,6 +201,7 @@ export default function NotificationsPage() {
           </select>
           <input
             type="text"
+            aria-label="Reminder details or action note"
             required
             value={message}
             onChange={(e) => setMessage(e.target.value)}
@@ -303,9 +307,10 @@ export default function NotificationsPage() {
                 <button
                   type="button"
                   onClick={() => removeReminder(r.id)}
+                  aria-label={`Delete reminder ${r.title}`}
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-500 hover:text-red-700 cursor-pointer"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>

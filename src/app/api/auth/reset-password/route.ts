@@ -6,6 +6,7 @@ import {
   updateUserPassword,
   verifyAndConsumeAuthChallenge,
 } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { parseAuthIdentifier } from "@/lib/validation";
 
 const resetSchema = z.object({
@@ -22,6 +23,19 @@ const resetSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit({
+      key: `reset_pwd:${ip}`,
+      limit: 15,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many password reset attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await request.json();
     const parsed = resetSchema.safeParse(body);
     if (!parsed.success) {

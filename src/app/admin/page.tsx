@@ -106,6 +106,9 @@ export default function AdminDashboardPage() {
 
   // Verification modal/inline state
   const [verifyNotes, setVerifyNotes] = useState<Record<string, string>>({});
+  const [confirmDeleteSchemeId, setConfirmDeleteSchemeId] = useState<string | null>(
+    null
+  );
 
   async function loadOverview() {
     setLoading(true);
@@ -245,10 +248,10 @@ export default function AdminDashboardPage() {
   }
 
   async function handleDeleteScheme(schemeId: string) {
-    if (!window.confirm(`Delete scheme ${schemeId}?`)) return;
     const res = await fetch(`/api/schemes/${encodeURIComponent(schemeId)}`, {
       method: "DELETE",
     });
+    setConfirmDeleteSchemeId(null);
     if (res.ok) {
       notify("Scheme deleted.", "info");
       await loadOverview();
@@ -546,15 +549,34 @@ export default function AdminDashboardPage() {
                       />
                     </td>
                     <td className="p-3.5">
-                      {user.role === "admin" && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteScheme(s.scheme_id)}
-                          className="inline-flex items-center gap-1 text-xs text-red-600 hover:underline cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" /> Delete
-                        </button>
-                      )}
+                      {user.role === "admin" &&
+                        (confirmDeleteSchemeId === s.scheme_id ? (
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteScheme(s.scheme_id)}
+                              className="rounded bg-red-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-700 cursor-pointer"
+                            >
+                              Confirm Delete
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteSchemeId(null)}
+                              className="rounded border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteSchemeId(s.scheme_id)}
+                            aria-label={`Delete scheme ${s.name}`}
+                            className="inline-flex items-center gap-1 text-xs text-red-600 hover:underline cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete
+                          </button>
+                        ))}
                     </td>
                   </tr>
                 ))}

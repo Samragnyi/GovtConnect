@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getCurrentUser, requireApiUser } from "@/lib/auth";
+import {
+  getCurrentUser,
+  requireApiUser,
+  verifySameOriginMutation,
+} from "@/lib/auth";
 import {
   createFeedbackTicket,
   listFeedbackTickets,
   updateFeedbackTicketStatus,
 } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const feedbackSchema = z.object({
   ticket_type: z.enum(["scheme_correction", "broken_link", "support", "feedback"]),
@@ -13,6 +18,12 @@ const feedbackSchema = z.object({
   subject: z.string().trim().min(3).max(180),
   description: z.string().trim().min(10).max(2000),
   contact_email: z.string().email().nullable().optional(),
+});
+
+const patchFeedbackSchema = z.object({
+  id: z.string().trim().min(1),
+  status: z.enum(["open", "in_review", "resolved"]),
+  resolution_note: z.string().trim().max(500).optional(),
 });
 
 export async function GET() {
@@ -29,6 +40,19 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit({
+      key: `feedback_post:${ip}`,
+      limit: 12,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many feedback submissions. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await request.json();
     const parsed = feedbackSchema.safeParse(body);
     if (!parsed.success) {
@@ -38,6 +62,12 @@ export async function POST(request: Request) {
       );
     }
     const user = await getCurrentUser();
+    if (user && !(await verifySameOriginMutation(request))) {
+      return NextResponse.json(
+        { error: "Cross-origin mutation rejected." },
+        { status: 403 }
+      );
+    }
     const ticket = createFeedbackTicket({
       user_id: user?.id || null,
       ...parsed.data,
@@ -49,17 +79,25 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireApiUser(["admin", "verifier"]);
+  const auth = await requireApiUser(["admin", "verifier"], request);
   if ("errorResponse" in auth) return auth.errorResponse;
 
-  const body = (await request.json()) as {
-    id?: string;
-    status?: "open" | "in_review" | "resolved";
-    resolution_note?: string;
-  };
-  if (!body.id || !body.status) {
-    return NextResponse.json({ error: "id and status are required" }, { status: 400 });
+  try {
+    const body = await request.json();
+    const parsed = patchFeedbackSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "id and status are required" },
+        { status: 400 }
+      );
+    }
+    updateFeedbackTicketStatus(
+      parsed.data.id,
+      parsed.data.status,
+      parsed.data.resolution_note
+    );
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
   }
-  updateFeedbackTicketStatus(body.id, body.status, body.resolution_note);
-  return NextResponse.json({ ok: true });
 }

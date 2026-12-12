@@ -98,10 +98,14 @@ export default function SupportPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+              <label
+                htmlFor="support-ticket-type"
+                className="block text-xs font-semibold text-[#0F2744] mb-1"
+              >
                 Report Type
               </label>
               <select
+                id="support-ticket-type"
                 value={ticketType}
                 onChange={(e) =>
                   setTicketType(e.target.value as FeedbackTicket["ticket_type"])
@@ -116,10 +120,14 @@ export default function SupportPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+              <label
+                htmlFor="support-scheme-id"
+                className="block text-xs font-semibold text-[#0F2744] mb-1"
+              >
                 Related Scheme (optional)
               </label>
               <select
+                id="support-scheme-id"
                 value={schemeId}
                 onChange={(e) => setSchemeId(e.target.value)}
                 className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
@@ -135,10 +143,14 @@ export default function SupportPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+            <label
+              htmlFor="support-subject"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
               Subject
             </label>
             <input
+              id="support-subject"
               type="text"
               required
               minLength={3}
@@ -150,10 +162,14 @@ export default function SupportPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+            <label
+              htmlFor="support-description"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
               Details (include official circular reference if reporting a scheme update)
             </label>
             <textarea
+              id="support-description"
               required
               minLength={10}
               rows={4}
@@ -165,10 +181,14 @@ export default function SupportPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0F2744] mb-1">
+            <label
+              htmlFor="support-email"
+              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            >
               Contact Email (optional)
             </label>
             <input
+              id="support-email"
               type="email"
               value={contactEmail}
               onChange={(e) => setContactEmail(e.target.value)}

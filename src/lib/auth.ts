@@ -45,6 +45,11 @@ async function getCookieAttributes() {
 export async function verifySameOriginMutation(
   request: Request
 ): Promise<boolean> {
+  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+  if (secFetchSite === "cross-site") {
+    return false;
+  }
+
   const origin = request.headers.get("origin");
   if (!origin) return true; // Same-origin fetch/curl without explicit Origin header
   try {

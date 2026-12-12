@@ -73,7 +73,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiUser(["admin"]);
+  const auth = await requireApiUser(["admin"], request);
   if ("errorResponse" in auth) return auth.errorResponse;
 
   try {
@@ -121,7 +121,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireApiUser(["admin"]);
+  const auth = await requireApiUser(["admin"], request);
   if ("errorResponse" in auth) return auth.errorResponse;
 
   const { searchParams } = new URL(request.url);

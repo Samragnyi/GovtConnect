@@ -385,7 +385,7 @@ export function DocumentAssistantClient({
       {/* Segmented Control: Document Checklist vs Application Guide */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-3">
         <div
-          className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1"
+          className="flex flex-wrap sm:inline-flex w-full sm:w-auto max-w-full items-center gap-1 rounded-lg bg-slate-100 p-1"
           role="tablist"
           aria-label="Assistant Sections"
         >
@@ -394,13 +394,13 @@ export function DocumentAssistantClient({
             role="tab"
             aria-selected={activeTab === "checklist"}
             onClick={() => setActiveTab("checklist")}
-            className={`min-h-[38px] inline-flex items-center gap-2 rounded-md px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`min-h-[38px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-md px-3 sm:px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer text-center ${
               activeTab === "checklist"
                 ? "bg-white text-[#0F2744] shadow-sm"
                 : "text-slate-600 hover:text-[#0F2744]"
             }`}
           >
-            <FileText className="h-4 w-4" aria-hidden="true" />
+            <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Document Checklist &amp; Explanations ({totalDocs})</span>
           </button>
           <button
@@ -408,13 +408,13 @@ export function DocumentAssistantClient({
             role="tab"
             aria-selected={activeTab === "walkthrough"}
             onClick={() => setActiveTab("walkthrough")}
-            className={`min-h-[38px] inline-flex items-center gap-2 rounded-md px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`min-h-[38px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-md px-3 sm:px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer text-center ${
               activeTab === "walkthrough"
                 ? "bg-white text-[#0F2744] shadow-sm"
                 : "text-slate-600 hover:text-[#0F2744]"
             }`}
           >
-            <ListOrdered className="h-4 w-4" aria-hidden="true" />
+            <ListOrdered className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>7-Step Application Walkthrough ({completedSteps}/{totalSteps})</span>
           </button>
         </div>

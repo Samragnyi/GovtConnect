@@ -3,6 +3,7 @@ import { z } from "zod";
 import { hasExternalMessagingGateway } from "@/lib/crypto";
 import { getEnvironmentPosture } from "@/lib/env";
 import { createAuthChallenge, findUserByIdentifier } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { parseAuthIdentifier } from "@/lib/validation";
 
 const requestOtpSchema = z.object({
@@ -11,6 +12,19 @@ const requestOtpSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit({
+      key: `otp_req:${ip}`,
+      limit: 15,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many OTP requests. Please wait a few minutes and try again." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await request.json();
     const parsed = requestOtpSchema.safeParse(body);
     if (!parsed.success) {

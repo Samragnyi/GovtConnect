@@ -35,7 +35,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireApiUser();
+  const auth = await requireApiUser(undefined, request);
   if ("errorResponse" in auth) return auth.errorResponse;
 
   try {
@@ -68,8 +68,8 @@ export async function PATCH(request: Request) {
   }
 }
 
-export async function DELETE() {
-  const auth = await requireApiUser();
+export async function DELETE(request: Request) {
+  const auth = await requireApiUser(undefined, request);
   if ("errorResponse" in auth) return auth.errorResponse;
 
   const deleted = deleteUserAccount(auth.user.id);

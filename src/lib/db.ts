@@ -10,7 +10,11 @@ import {
   hashPassword,
   verifyChallengeCodeHash,
 } from "@/lib/crypto";
-import { normalizeMobileNumber, parseAuthIdentifier } from "@/lib/validation";
+import {
+  normalizeMobileNumber,
+  parseAuthIdentifier,
+  sanitizeExternalUrl,
+} from "@/lib/validation";
 import { SEED_SCHEMES, SEED_SERVICE_CENTERS } from "@/lib/seed-data";
 import {
   SEED_DISCOVERY_CATEGORIES,
@@ -796,7 +800,9 @@ function mapSchemeRow(row: Record<string, unknown>): Scheme {
     deadline: String(row.deadline),
     required_documents: safeJsonParse<SchemeDocument[]>(String(row.required_documents), []),
     application_steps: safeJsonParse<string[]>(String(row.application_steps), []),
-    official_url: row.official_url ? String(row.official_url) : null,
+    official_url: sanitizeExternalUrl(
+      row.official_url ? String(row.official_url) : null
+    ),
     official_source: String(row.official_source),
     verification_status: row.verification_status as Scheme["verification_status"],
     is_demonstration_data: Boolean(row.is_demonstration_data),
@@ -1594,29 +1600,28 @@ export function upsertProfile(userId: string, data: Partial<UserProfile>): UserP
 // ---------- SAVED SCHEMES ----------
 export function listSavedSchemes(userId: string): SavedSchemeItem[] {
   const db = getDatabase();
-  const rows = db
-    .prepare(
-      `SELECT ss.*, s.* FROM saved_schemes ss
-       JOIN schemes s ON s.scheme_id = ss.scheme_id
-       WHERE ss.user_id = ?
-       ORDER BY ss.created_at DESC`
-    )
-    .all(userId) as Record<string, unknown>[];
-
-  // Re-query cleanly to avoid column id collision
   const savedRows = db
     .prepare("SELECT * FROM saved_schemes WHERE user_id = ? ORDER BY created_at DESC")
     .all(userId) as Record<string, unknown>[];
 
-  void rows;
-  return savedRows.map((r) => ({
-    id: String(r.id),
-    user_id: String(r.user_id),
-    scheme_id: String(r.scheme_id),
-    notes: String(r.notes || ""),
-    created_at: String(r.created_at),
-    scheme: getSchemeBySlugOrId(String(r.scheme_id)) ?? undefined,
-  }));
+  if (savedRows.length === 0) return [];
+
+  const schemeById = new Map<string, Scheme>();
+  for (const scheme of listSchemes()) {
+    schemeById.set(scheme.scheme_id, scheme);
+  }
+
+  return savedRows.map((r) => {
+    const schemeId = String(r.scheme_id);
+    return {
+      id: String(r.id),
+      user_id: String(r.user_id),
+      scheme_id: schemeId,
+      notes: String(r.notes || ""),
+      created_at: String(r.created_at),
+      scheme: schemeById.get(schemeId) ?? undefined,
+    };
+  });
 }
 
 export function toggleSavedScheme(
@@ -1650,17 +1655,27 @@ export function listApplications(userId: string): SchemeApplication[] {
     .prepare("SELECT * FROM applications WHERE user_id = ? ORDER BY updated_at DESC")
     .all(userId) as Record<string, unknown>[];
 
-  return rows.map((r) => ({
-    id: String(r.id),
-    user_id: String(r.user_id),
-    scheme_id: String(r.scheme_id),
-    stage: r.stage as ApplicationStage,
-    reference_note: String(r.reference_note || ""),
-    applied_date: r.applied_date ? String(r.applied_date) : null,
-    next_action: String(r.next_action || ""),
-    updated_at: String(r.updated_at),
-    scheme: getSchemeBySlugOrId(String(r.scheme_id)) ?? undefined,
-  }));
+  if (rows.length === 0) return [];
+
+  const schemeById = new Map<string, Scheme>();
+  for (const scheme of listSchemes()) {
+    schemeById.set(scheme.scheme_id, scheme);
+  }
+
+  return rows.map((r) => {
+    const schemeId = String(r.scheme_id);
+    return {
+      id: String(r.id),
+      user_id: String(r.user_id),
+      scheme_id: schemeId,
+      stage: r.stage as ApplicationStage,
+      reference_note: String(r.reference_note || ""),
+      applied_date: r.applied_date ? String(r.applied_date) : null,
+      next_action: String(r.next_action || ""),
+      updated_at: String(r.updated_at),
+      scheme: schemeById.get(schemeId) ?? undefined,
+    };
+  });
 }
 
 export function upsertApplication(params: {
@@ -1838,7 +1853,9 @@ export function listServiceCenters(filters?: {
     address: String(r.address),
     timings: String(r.timings),
     helpline: r.helpline ? String(r.helpline) : null,
-    official_url: r.official_url ? String(r.official_url) : null,
+    official_url: sanitizeExternalUrl(
+      r.official_url ? String(r.official_url) : null
+    ),
     verification_status: r.verification_status as ServiceCenter["verification_status"],
   }));
 

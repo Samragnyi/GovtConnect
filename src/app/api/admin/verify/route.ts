@@ -12,7 +12,7 @@ const verifySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const auth = await requireApiUser(["admin", "verifier"]);
+  const auth = await requireApiUser(["admin", "verifier"], request);
   if ("errorResponse" in auth) return auth.errorResponse;
 
   try {

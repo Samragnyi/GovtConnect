@@ -17,7 +17,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiUser();
+  const auth = await requireApiUser(undefined, request);
   if ("errorResponse" in auth) return auth.errorResponse;
 
   try {

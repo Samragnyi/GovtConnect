@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { clearSessionCookie, getCurrentUser } from "@/lib/auth";
+import {
+  clearSessionCookie,
+  getCurrentUser,
+  verifySameOriginMutation,
+} from "@/lib/auth";
 import { getProfile } from "@/lib/db";
 
 export async function GET() {
@@ -11,7 +15,13 @@ export async function GET() {
   return NextResponse.json({ user, profile, authenticated: true });
 }
 
-export async function POST() {
+export async function POST(request: Request) {
+  if (!(await verifySameOriginMutation(request))) {
+    return NextResponse.json(
+      { error: "Cross-origin mutation rejected." },
+      { status: 403 }
+    );
+  }
   const response = NextResponse.json({ ok: true });
   await clearSessionCookie(response);
   return response;

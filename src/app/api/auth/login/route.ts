@@ -3,6 +3,7 @@ import { z } from "zod";
 import { attachSessionCookie } from "@/lib/auth";
 import { verifyPassword } from "@/lib/crypto";
 import { findUserByIdentifier, getProfile, recordAnalyticsEvent } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { parseAuthIdentifier } from "@/lib/validation";
 
 const loginSchema = z.object({
@@ -13,6 +14,24 @@ const loginSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const ipLimit = checkRateLimit({
+      key: `login_ip:${ip}`,
+      limit: 25,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (!ipLimit.allowed) {
+      return NextResponse.json(
+        {
+          error: "Too many sign-in attempts. Please wait a few minutes before trying again.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(ipLimit.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await request.json();
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
@@ -31,6 +50,24 @@ export async function POST(request: Request) {
             "Please enter a valid email address or 10-digit Indian mobile number.",
         },
         { status: 400 }
+      );
+    }
+
+    const idLimit = checkRateLimit({
+      key: `login_id:${ip}:${parsedId.normalized}`,
+      limit: 8,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (!idLimit.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Too many failed sign-in attempts for this account. Please wait a few minutes or reset your password.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(idLimit.retryAfterSeconds) },
+        }
       );
     }
 

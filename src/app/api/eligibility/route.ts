@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth";
+import {
+  getCurrentUser,
+  requireApiUser,
+  verifySameOriginMutation,
+} from "@/lib/auth";
 import {
   deleteEligibilityAssessment,
   listEligibilityAssessments,
@@ -82,6 +86,12 @@ export async function POST(request: Request) {
     let savedAssessment = null;
 
     if (saveToProfile || saveResultSnapshot) {
+      if (!(await verifySameOriginMutation(request))) {
+        return NextResponse.json(
+          { error: "Cross-origin mutation rejected." },
+          { status: 403 }
+        );
+      }
       const user = await getCurrentUser();
       if (!user) {
         return NextResponse.json(
@@ -163,10 +173,9 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const auth = await requireApiUser(undefined, request);
+    if ("errorResponse" in auth) return auth.errorResponse;
+    const { user } = auth;
     const { searchParams } = new URL(request.url);
     const id = searchParams.get("id") || "";
     if (!id) {

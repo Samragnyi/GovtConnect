@@ -5,6 +5,7 @@ import {
   captureSafeAnalyticsEvent,
   captureServerError,
 } from "@/lib/monitoring";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const telemetrySchema = z.discriminatedUnion("kind", [
   z.object({
@@ -38,6 +39,19 @@ const telemetrySchema = z.discriminatedUnion("kind", [
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit({
+      key: `telemetry:${ip}`,
+      limit: 90,
+      windowMs: 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { ok: false, error: "Rate limit exceeded" },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await request.json();
     const parsed = telemetrySchema.safeParse(body);
     if (!parsed.success) {

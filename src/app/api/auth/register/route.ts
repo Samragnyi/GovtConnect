@@ -6,6 +6,7 @@ import {
   findUserByMobile,
   recordAnalyticsEvent,
 } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import {
   containsSensitiveGovernmentId,
   isValidEmail,
@@ -37,6 +38,24 @@ const registerSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit({
+      key: `register_ip:${ip}`,
+      limit: 12,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        {
+          error: "Too many account creation attempts from this connection. Please try again later.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rl.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await request.json();
 
     // Reject explicit attempts to submit Aadhaar or PAN fields

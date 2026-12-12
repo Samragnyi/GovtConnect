@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ThinkingLevel, Type } from "@google/genai";
 import { z } from "zod";
 import { getGeminiClient } from "@/lib/genai";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const explainSchema = z.object({
   input: z.object({
@@ -73,6 +74,19 @@ const STATUS_DISPLAY: Record<string, string> = {
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit({
+      key: `elig_explain:${ip}`,
+      limit: 18,
+      windowMs: 5 * 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many explanation requests. Please wait a moment and try again." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await request.json();
     const parsed = explainSchema.safeParse(body);
     if (!parsed.success) {

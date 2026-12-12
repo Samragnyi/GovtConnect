@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { hasExternalMessagingGateway } from "@/lib/crypto";
 import { createAuthChallenge, findUserByIdentifier } from "@/lib/db";
+import { getEnvironmentPosture } from "@/lib/env";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { parseAuthIdentifier } from "@/lib/validation";
 
 const forgotSchema = z.object({
@@ -13,6 +15,25 @@ const forgotSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit({
+      key: `forgot_pwd:${ip}`,
+      limit: 12,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Too many password reset requests from this connection. Please wait and try again.",
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rl.retryAfterSeconds) },
+        }
+      );
+    }
+
     const body = await request.json();
     const parsed = forgotSchema.safeParse(body);
     if (!parsed.success) {
@@ -44,6 +65,19 @@ export async function POST(request: Request) {
       );
     }
 
+    const gatewayConfigured = hasExternalMessagingGateway();
+    const posture = getEnvironmentPosture();
+
+    if (!gatewayConfigured && !posture.demoOtpPreviewAllowed) {
+      return NextResponse.json(
+        {
+          error:
+            "Password reset delivery gateway is not configured for production. Please contact GovtConnect support.",
+        },
+        { status: 503 }
+      );
+    }
+
     const challenge = createAuthChallenge({
       userId: user.id,
       identifier: parsedId.normalized,
@@ -54,8 +88,6 @@ export async function POST(request: Request) {
     if (!challenge.ok) {
       return NextResponse.json({ error: challenge.error }, { status: 429 });
     }
-
-    const gatewayConfigured = hasExternalMessagingGateway();
 
     return NextResponse.json({
       ok: true,

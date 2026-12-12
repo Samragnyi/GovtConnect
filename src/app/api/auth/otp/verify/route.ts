@@ -9,6 +9,7 @@ import {
   recordAnalyticsEvent,
   verifyAndConsumeAuthChallenge,
 } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { parseAuthIdentifier } from "@/lib/validation";
 
 const verifyOtpSchema = z.object({
@@ -21,6 +22,19 @@ const verifyOtpSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit({
+      key: `otp_verify:${ip}`,
+      limit: 20,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many OTP verification attempts. Please try again shortly." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+      );
+    }
+
     const body = await request.json();
     const parsed = verifyOtpSchema.safeParse(body);
     if (!parsed.success) {

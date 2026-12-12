@@ -9,6 +9,7 @@ import {
   type SortOption,
   filterAndSortSchemes,
 } from "@/lib/scheme-search";
+import { isSafeHttpUrl } from "@/lib/validation";
 
 const createSchemeSchema = z.object({
   scheme_id: z.string().trim().min(3).max(60),
@@ -55,7 +56,12 @@ const createSchemeSchema = z.object({
     )
     .default([]),
   application_steps: z.array(z.string()).default([]),
-  official_url: z.string().url().nullable().default(null),
+  official_url: z
+    .string()
+    .trim()
+    .refine((u) => isSafeHttpUrl(u), "Official URL must use http:// or https://")
+    .nullable()
+    .default(null),
   official_source: z.string().default("Unverified source"),
   verification_status: z
     .enum(["verified_official", "demo_sample", "unverified", "needs_review"])
@@ -122,7 +128,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireApiUser(["admin", "verifier"]);
+  const auth = await requireApiUser(["admin", "verifier"], request);
   if ("errorResponse" in auth) return auth.errorResponse;
 
   try {
