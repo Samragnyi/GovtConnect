@@ -1,0 +1,25 @@
+"use client";
+
+import React from "react";
+import { useApp } from "@/components/AppProvider";
+
+export function StatesExplorerHeader() {
+  const { language, ui } = useApp();
+  const isHi = language === "hi";
+
+  return (
+    <header className="space-y-2">
+      <p className="text-xs text-slate-600">
+        {isHi
+          ? "स्थान-आधारित लाभ खोज · 28 राज्य एवं 8 केंद्र शासित प्रदेश · मानचित्र व सूची दृश्य"
+          : "Location-Based Benefits Discovery · 28 States & 8 Union Territories · Map & List Views"}
+      </p>
+      <h1 className="font-display text-3xl font-bold text-[#0F2744] text-balance">
+        {ui.states.title}
+      </h1>
+      <p className="text-sm text-slate-600 max-w-3xl leading-relaxed">
+        {ui.states.subtitle}
+      </p>
+    </header>
+  );
+}

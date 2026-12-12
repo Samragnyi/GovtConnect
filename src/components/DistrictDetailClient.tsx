@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Building2, MapPin } from "lucide-react";
 import { INDIAN_STATES_AND_UTS } from "@/lib/constants/geography";
 import {
   getSupportedLocalBodies,
@@ -19,9 +19,15 @@ import type { Scheme, ServiceCenter } from "@/lib/types";
 import { LocationFiltersBar } from "@/components/LocationFiltersBar";
 import { FacilityMapExplorer } from "@/components/FacilityMapExplorer";
 import { SchemeCard } from "@/components/SchemeCard";
+import { useApp } from "@/components/AppProvider";
+import {
+  localizeDistrictName,
+  localizeStateName,
+  localizeStateProfile,
+} from "@/lib/locales/helpers";
 
 export function DistrictDetailClient({
-  stateProfile,
+  stateProfile: rawProfile,
   districtName,
   schemes,
   serviceCenters,
@@ -31,9 +37,20 @@ export function DistrictDetailClient({
   schemes: Scheme[];
   serviceCenters: ServiceCenter[];
 }) {
+  const { language } = useApp();
+  const isHi = language === "hi";
+
+  const stateProfile = useMemo(
+    () => localizeStateProfile(rawProfile, language),
+    [rawProfile, language]
+  );
+
+  const dispState = localizeStateName(rawProfile.name, language);
+  const dispDistrict = localizeDistrictName(districtName, language);
+
   const [filters, setFilters] = useState<LocationExplorerFilterState>({
     ...DEFAULT_LOCATION_FILTERS,
-    state: stateProfile.name,
+    state: rawProfile.name,
     district: districtName,
   });
 
@@ -43,15 +60,15 @@ export function DistrictDetailClient({
   );
 
   const localBodies = useMemo(
-    () => getSupportedLocalBodies(stateProfile.name, districtName),
-    [stateProfile.name, districtName]
+    () => getSupportedLocalBodies(rawProfile.name, districtName),
+    [rawProfile.name, districtName]
   );
 
   const stateObj = useMemo(
     () =>
-      INDIAN_STATES_AND_UTS.find((s) => s.name === stateProfile.name) ||
+      INDIAN_STATES_AND_UTS.find((s) => s.name === rawProfile.name) ||
       INDIAN_STATES_AND_UTS[0],
-    [stateProfile.name]
+    [rawProfile.name]
   );
 
   const availableDepartments = useMemo(() => {
@@ -59,13 +76,13 @@ export function DistrictDetailClient({
     for (const s of schemes) {
       if (
         s.state_coverage === "All India" ||
-        s.state_coverage.toLowerCase() === stateProfile.name.toLowerCase()
+        s.state_coverage.toLowerCase() === rawProfile.name.toLowerCase()
       ) {
         set.add(s.department);
       }
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [schemes, stateProfile.name]);
+  }, [schemes, rawProfile.name]);
 
   const filteredSchemes = useMemo(
     () => filterSchemesByLocationAndFacets(schemes, filters),
@@ -95,42 +112,97 @@ export function DistrictDetailClient({
   function handleResetFilters() {
     setFilters({
       ...DEFAULT_LOCATION_FILTERS,
-      state: stateProfile.name,
+      state: rawProfile.name,
       district: districtName,
     });
   }
 
   return (
-    <div className="space-y-8">
-      {/* Supported Blocks / Municipalities Summary (only when supported) */}
-      {localBodies.length > 0 && (
-        <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-display text-base font-bold text-[#0F2744]">
-              Supported Municipalities &amp; CD Blocks in {districtName}
-            </h2>
-            <span className="text-xs text-slate-500 tabular-nums">
-              {localBodies.length} mapped local bodies
-            </span>
+    <div className="space-y-6">
+      {/* Breadcrumb */}
+      <nav
+        aria-label="Breadcrumb"
+        className="text-xs text-slate-500 flex flex-wrap items-center gap-2"
+      >
+        <Link href="/states" className="hover:text-[#1D4ED8] hover:underline">
+          {isHi ? "राज्य एवं जिला एक्सप्लोरर" : "State & District Explorer"}
+        </Link>
+        <span aria-hidden="true">/</span>
+        <Link
+          href={`/states/${rawProfile.slug}`}
+          className="hover:text-[#1D4ED8] hover:underline"
+        >
+          {dispState}
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span className="font-medium text-[#0F2744]">{dispDistrict}</span>
+      </nav>
+
+      {/* District Header */}
+      <header className="rounded-xl border border-slate-200 bg-white p-6 space-y-2.5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="text-xs text-slate-600">
+              {dispDistrict} {isHi ? "जिला" : "District"} · {dispState} ({stateProfile.type}) ·{" "}
+              {localBodies.length > 0
+                ? isHi
+                  ? `${localBodies.length} मैप किए गए स्थानीय निकाय`
+                  : `${localBodies.length} mapped local bodies`
+                : isHi
+                ? "प्रखंड/नगर पालिका मैपिंग विस्तारित हो रही है"
+                : "Block/Municipality mapping expanding"}
+            </p>
+            <h1 className="font-display text-3xl font-bold text-[#0F2744] text-balance">
+              {dispDistrict}, {dispState} — {isHi ? "स्थानीय योजनाएं एवं सुविधाएं" : "Local Schemes & Facilities"}
+            </h1>
+            <p className="text-sm text-slate-600 max-w-3xl leading-relaxed">
+              {isHi
+                ? `${dispDistrict} में जिला-स्तरीय पहल, राज्य व केंद्रीय लाभ, और सत्यापित सार्वजनिक सेवा केंद्रों की समीक्षा करें।`
+                : `Review district-level initiatives, State and Central government benefits, and verified public-service locations in ${districtName}.`}
+            </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                setFilters((prev) => ({
-                  ...prev,
-                  blockOrMunicipality: "All",
-                  areaType: "all",
-                }))
-              }
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                filters.blockOrMunicipality === "All"
-                  ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
+
+          <Link
+            href={`/states/${rawProfile.slug}`}
+            className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-[#0F2744] hover:bg-slate-50 whitespace-nowrap shrink-0"
+          >
+            {isHi ? `${dispState} अवलोकन पर वापस जाएं` : `Back to ${rawProfile.name} Overview`}
+          </Link>
+        </div>
+      </header>
+
+      {/* Local Bodies Quick Chips */}
+      {localBodies.length > 0 && (
+        <section
+          aria-labelledby="local-bodies-heading"
+          className="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2
+              id="local-bodies-heading"
+              className="font-display text-sm font-bold text-[#0F2744]"
             >
-              All Blocks &amp; Municipalities
-            </button>
+              {isHi
+                ? `${dispDistrict} में प्रखंड एवं नगर पालिकाएं (${localBodies.length})`
+                : `Blocks & Municipalities Mapped in ${districtName} (${localBodies.length})`}
+            </h2>
+            {filters.blockOrMunicipality !== "All" && (
+              <button
+                type="button"
+                onClick={() =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    blockOrMunicipality: "All",
+                  }))
+                }
+                className="text-xs font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+              >
+                {isHi ? "सभी प्रखंड दिखाएं" : "Show all blocks"}
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-2">
             {localBodies.map((lb) => {
               const active = filters.blockOrMunicipality === lb.name;
               return (
@@ -144,13 +216,16 @@ export function DistrictDetailClient({
                       areaType: lb.areaType,
                     }))
                   }
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     active
                       ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      : "border-slate-200 bg-slate-50 text-[#0F2744] hover:bg-white hover:border-blue-300"
                   }`}
                 >
-                  {lb.name} ({lb.areaType === "urban" ? "Urban" : "Rural"})
+                  <span>{localizeDistrictName(lb.name, language)}</span>{" "}
+                  <span className="opacity-80 text-[11px]">
+                    ({isHi ? (lb.areaType === "urban" ? "शहरी" : "ग्रामीण") : lb.areaType})
+                  </span>
                 </button>
               );
             })}
@@ -158,7 +233,7 @@ export function DistrictDetailClient({
         </section>
       )}
 
-      {/* Filters (without State/District dropdowns since locked to this district page) */}
+      {/* Location Filter Toolbar */}
       <LocationFiltersBar
         filters={filters}
         onChange={setFilters}
@@ -168,90 +243,76 @@ export function DistrictDetailClient({
         showDistrictSelector={false}
       />
 
-      {/* District-Level Schemes Section */}
-      <section aria-labelledby="district-specific-heading" className="space-y-4">
-        <div>
-          <h2
-            id="district-specific-heading"
-            className="font-display text-xl font-bold text-[#0F2744]"
-          >
-            District &amp; Municipal Schemes in {districtName}{" "}
-            <span className="text-slate-500 font-normal tabular-nums">
-              ({districtOnlySchemes.length})
-            </span>
-          </h2>
-          <p className="text-xs text-slate-600">
-            Programs specifically targeted at {districtName} or administered by local municipal / district authorities.
-          </p>
-        </div>
+      {/* Facilities Map */}
+      <FacilityMapExplorer
+        facilities={allFacilities}
+        selectedState={rawProfile.name}
+        selectedDistrict={districtName}
+        selectedBlock={filters.blockOrMunicipality}
+        areaType={filters.areaType}
+        title={isHi ? `${dispDistrict} में सार्वजनिक सुविधाएं` : `Public Facilities in ${districtName}`}
+      />
 
-        {districtOnlySchemes.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-5 text-xs text-slate-600 leading-relaxed">
-            No district-exclusive pilot schemes are currently isolated for{" "}
-            <strong>{districtName}</strong> under your active filters. State-level{" "}
-            {stateProfile.name} and Central Government schemes applicable in {districtName} are listed below.
+      {/* District-Specific Schemes */}
+      {districtOnlySchemes.length > 0 && (
+        <section aria-labelledby="district-schemes-heading" className="space-y-4">
+          <div>
+            <h2
+              id="district-schemes-heading"
+              className="font-display text-lg font-bold text-[#0F2744]"
+            >
+              {isHi
+                ? `${dispDistrict}-विशिष्ट योजनाएं (${districtOnlySchemes.length})`
+                : `${districtName}-Specific Schemes (${districtOnlySchemes.length})`}
+            </h2>
+            <p className="text-xs text-slate-600">
+              {isHi
+                ? "विशेष रूप से इस जिले या इसके स्थानीय निकायों के लिए लक्षित योजनाएं।"
+                : "Schemes specifically targeted to this district or local administration."}
+            </p>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {districtOnlySchemes.map((s) => (
               <SchemeCard key={s.scheme_id} scheme={s} />
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
-      {/* Verified Public-Service Locations (Map & List Views) */}
-      <FacilityMapExplorer
-        facilities={allFacilities}
-        selectedState={stateProfile.name}
-        selectedDistrict={districtName}
-        selectedBlock={filters.blockOrMunicipality}
-        areaType={filters.areaType}
-        title={`Verified Public-Service Locations in ${districtName}`}
-      />
-
-      {/* Applicable State & Central Schemes */}
-      <section aria-labelledby="district-applicable-heading" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2
-              id="district-applicable-heading"
-              className="font-display text-xl font-bold text-[#0F2744]"
-            >
-              {stateProfile.name} State &amp; Central Schemes Available in{" "}
-              {districtName}{" "}
-              <span className="text-slate-500 font-normal tabular-nums">
-                ({stateAndCentralSchemes.length})
-              </span>
-            </h2>
-            <p className="text-xs text-slate-600">
-              All statewide and national benefits citizens in {districtName} can apply for based on eligibility.
-            </p>
-          </div>
-          <Link
-            href={`/eligibility?state=${encodeURIComponent(stateProfile.name)}&district=${encodeURIComponent(districtName)}`}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] hover:underline"
+      {/* State & Central Schemes in District */}
+      <section aria-labelledby="state-schemes-heading" className="space-y-4">
+        <div>
+          <h2
+            id="state-schemes-heading"
+            className="font-display text-lg font-bold text-[#0F2744]"
           >
-            <span>Check Eligibility for {districtName}</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
+            {isHi
+              ? `${dispDistrict} में उपलब्ध राज्य एवं केंद्रीय योजनाएं (${stateAndCentralSchemes.length})`
+              : `State & Central Schemes Active in ${districtName} (${stateAndCentralSchemes.length})`}
+          </h2>
+          <p className="text-xs text-slate-600">
+            {isHi
+              ? "अखिल भारतीय और राज्यव्यापी योजनाएं जो इस जिले के निवासियों के लिए भी खुली हैं।"
+              : "All-India and state-level public programs open to eligible residents in this district."}
+          </p>
         </div>
 
         {stateAndCentralSchemes.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-6 text-center space-y-2.5">
+          <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-3">
             <p className="text-sm font-semibold text-[#0F2744]">
-              No State or Central schemes match your current filter combination.
+              {isHi ? "कोई योजना मेल नहीं खाती।" : "No schemes match your active filters."}
             </p>
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex min-h-[38px] items-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+              className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
             >
-              Clear all filters
+              {isHi ? "फ़िल्टर साफ़ करें" : "Clear filters"}
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {stateAndCentralSchemes.map((s) => (
               <SchemeCard key={s.scheme_id} scheme={s} />
             ))}
@@ -259,21 +320,27 @@ export function DistrictDetailClient({
         )}
       </section>
 
-      {/* Switch to Nearby Districts */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-        <h3 className="font-display text-sm font-bold text-[#0F2744]">
-          Other Districts in {stateProfile.name}
-        </h3>
-        <div className="flex flex-wrap gap-2">
+      {/* Other Districts Quick Navigator */}
+      <section
+        aria-labelledby="other-districts-heading"
+        className="rounded-xl border border-slate-200 bg-white p-5 space-y-3"
+      >
+        <h2
+          id="other-districts-heading"
+          className="font-display text-sm font-bold text-[#0F2744]"
+        >
+          {isHi ? `${dispState} के अन्य जिले` : `Other Districts in ${rawProfile.name}`}
+        </h2>
+        <div className="flex flex-wrap gap-2 text-xs">
           {stateObj.districts
-            .filter((d) => d !== districtName)
+            .filter((d) => d.toLowerCase() !== districtName.toLowerCase())
             .map((d) => (
               <Link
                 key={d}
-                href={`/states/${stateProfile.slug}/${slugifyPlace(d)}`}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors"
+                href={`/states/${rawProfile.slug}/${slugifyPlace(d)}`}
+                className="rounded-md border border-slate-200 px-2.5 py-1 text-slate-700 hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors"
               >
-                {d}
+                {localizeDistrictName(d, language)}
               </Link>
             ))}
         </div>

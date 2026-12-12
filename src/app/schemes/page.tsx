@@ -1,5 +1,6 @@
 import { listSchemes } from "@/lib/db";
 import { SchemeExplorerClient } from "@/components/SchemeExplorerClient";
+import { SchemesPageHeader } from "@/components/SchemesPageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -39,14 +40,7 @@ export default async function SchemesPage({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8">
-      <div className="mb-6">
-        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F2744]">
-          Government Scheme Explorer
-        </h1>
-        <p className="mt-1.5 text-sm text-slate-600 max-w-3xl leading-relaxed">
-          Search and compare Central, State, and District public welfare schemes without signing in. Every entry shows its source verification state and never claims an application window is open unless verified.
-        </p>
-      </div>
+      <SchemesPageHeader />
 
       <SchemeExplorerClient
         initialSchemes={schemes}

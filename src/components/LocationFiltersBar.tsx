@@ -15,6 +15,12 @@ import {
   type TargetBeneficiaryFilter,
 } from "@/lib/location-filtering";
 import type { GovernmentLevel, SchemeCategorySlug } from "@/lib/types";
+import { useApp } from "@/components/AppProvider";
+import {
+  localizeDistrictName,
+  localizeOption,
+  localizeStateName,
+} from "@/lib/locales/helpers";
 
 export function LocationFiltersBar({
   filters,
@@ -31,6 +37,9 @@ export function LocationFiltersBar({
   showStateSelector?: boolean;
   showDistrictSelector?: boolean;
 }) {
+  const { language } = useApp();
+  const isHi = language === "hi";
+
   const stateObj =
     INDIAN_STATES_AND_UTS.find((s) => s.name === filters.state) ||
     INDIAN_STATES_AND_UTS[0];
@@ -51,13 +60,13 @@ export function LocationFiltersBar({
 
   return (
     <section
-      aria-label="Filter schemes and facilities"
+      aria-label={isHi ? "योजना और सुविधा फ़िल्टर" : "Filter schemes and facilities"}
       className="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-display text-sm font-bold text-[#0F2744] flex items-center gap-2">
           <Filter className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-          <span>Location &amp; Scheme Filters</span>
+          <span>{isHi ? "स्थान और योजना फ़िल्टर" : "Location & Scheme Filters"}</span>
         </h3>
 
         {hasActiveFilters && (
@@ -67,7 +76,7 @@ export function LocationFiltersBar({
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Clear all filters</span>
+            <span>{isHi ? "सभी फ़िल्टर हटाएं" : "Clear all filters"}</span>
           </button>
         )}
       </div>
@@ -80,7 +89,7 @@ export function LocationFiltersBar({
               htmlFor="loc-filter-state"
               className="block text-xs font-medium text-slate-600 mb-1"
             >
-              State / Union Territory
+              {isHi ? "राज्य / केंद्र शासित प्रदेश" : "State / Union Territory"}
             </label>
             <select
               id="loc-filter-state"
@@ -97,7 +106,15 @@ export function LocationFiltersBar({
             >
               {INDIAN_STATES_AND_UTS.map((s) => (
                 <option key={s.code} value={s.name}>
-                  {s.name} ({s.type === "Union Territory" ? "UT" : "State"})
+                  {localizeStateName(s.name, language)} (
+                  {isHi
+                    ? s.type === "Union Territory"
+                      ? "केंद्र शासित"
+                      : "राज्य"
+                    : s.type === "Union Territory"
+                    ? "UT"
+                    : "State"}
+                  )
                 </option>
               ))}
             </select>
@@ -110,7 +127,7 @@ export function LocationFiltersBar({
               htmlFor="loc-filter-district"
               className="block text-xs font-medium text-slate-600 mb-1"
             >
-              District
+              {isHi ? "जिला" : "District"}
             </label>
             <select
               id="loc-filter-district"
@@ -125,11 +142,13 @@ export function LocationFiltersBar({
               className="w-full min-h-[40px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
             >
               <option value="All">
-                All Districts ({stateObj.districts.length})
+                {isHi
+                  ? `सभी जिले (${stateObj.districts.length})`
+                  : `All Districts (${stateObj.districts.length})`}
               </option>
               {stateObj.districts.map((d) => (
                 <option key={d} value={d}>
-                  {d}
+                  {localizeDistrictName(d, language)}
                 </option>
               ))}
             </select>
@@ -141,7 +160,7 @@ export function LocationFiltersBar({
             htmlFor="loc-filter-local-body"
             className="block text-xs font-medium text-slate-600 mb-1"
           >
-            Block or Municipality
+            {isHi ? "प्रखंड अथवा नगर पालिका" : "Block or Municipality"}
           </label>
           <select
             id="loc-filter-local-body"
@@ -158,17 +177,33 @@ export function LocationFiltersBar({
             className="w-full min-h-[40px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
           >
             {filters.district === "All" ? (
-              <option value="All">Select a district first</option>
+              <option value="All">
+                {isHi ? "पहले एक जिला चुनें" : "Select a district first"}
+              </option>
             ) : !localBodySupported ? (
-              <option value="All">Not mapped yet for {filters.district}</option>
+              <option value="All">
+                {isHi
+                  ? `${localizeDistrictName(filters.district, language)} के लिए अभी मैप नहीं किया गया`
+                  : `Not mapped yet for ${filters.district}`}
+              </option>
             ) : (
               <>
                 <option value="All">
-                  All Blocks &amp; Municipalities ({localBodies.length})
+                  {isHi
+                    ? `सभी प्रखंड एवं नगर पालिकाएं (${localBodies.length})`
+                    : `All Blocks & Municipalities (${localBodies.length})`}
                 </option>
                 {localBodies.map((lb) => (
                   <option key={lb.name} value={lb.name}>
-                    {lb.name} ({lb.areaType === "urban" ? "Urban" : "Rural"})
+                    {localizeDistrictName(lb.name, language)} (
+                    {isHi
+                      ? lb.areaType === "urban"
+                        ? "शहरी"
+                        : "ग्रामीण"
+                      : lb.areaType === "urban"
+                      ? "Urban"
+                      : "Rural"}
+                    )
                   </option>
                 ))}
               </>
@@ -178,19 +213,19 @@ export function LocationFiltersBar({
 
         <div>
           <span className="block text-xs font-medium text-slate-600 mb-1">
-            Rural or Urban Area
+            {isHi ? "ग्रामीण अथवा शहरी क्षेत्र" : "Rural or Urban Area"}
           </span>
           <div
             className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1 min-h-[40px]"
             role="group"
-            aria-label="Filter by rural or urban area"
+            aria-label={isHi ? "ग्रामीण या शहरी फ़िल्टर" : "Filter by rural or urban area"}
           >
             {(
               [
-                { value: "all", label: "All" },
-                { value: "rural", label: "Rural" },
-                { value: "urban", label: "Urban" },
-              ] as Array<{ value: AreaTypeFilter; label: string }>
+                { value: "all", labelEn: "All", labelHi: "सभी" },
+                { value: "rural", labelEn: "Rural", labelHi: "ग्रामीण" },
+                { value: "urban", labelEn: "Urban", labelHi: "शहरी" },
+              ] as Array<{ value: AreaTypeFilter; labelEn: string; labelHi: string }>
             ).map((opt) => {
               const active = filters.areaType === opt.value;
               return (
@@ -210,7 +245,7 @@ export function LocationFiltersBar({
                       : "text-slate-600 hover:text-[#0F2744]"
                   }`}
                 >
-                  {opt.label}
+                  {isHi ? opt.labelHi : opt.labelEn}
                 </button>
               );
             })}
@@ -225,7 +260,7 @@ export function LocationFiltersBar({
             htmlFor="loc-filter-category"
             className="block text-xs font-medium text-slate-600 mb-1"
           >
-            Scheme Category
+            {isHi ? "योजना श्रेणी" : "Scheme Category"}
           </label>
           <select
             id="loc-filter-category"
@@ -238,10 +273,10 @@ export function LocationFiltersBar({
             }
             className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
           >
-            <option value="All">All Categories</option>
+            <option value="All">{isHi ? "सभी श्रेणियां" : "All Categories"}</option>
             {SCHEME_CATEGORIES.map((c) => (
               <option key={c.slug} value={c.slug}>
-                {c.shortTitle}
+                {localizeOption("categoryShort", c.slug, language)}
               </option>
             ))}
           </select>
@@ -252,7 +287,7 @@ export function LocationFiltersBar({
             htmlFor="loc-filter-department"
             className="block text-xs font-medium text-slate-600 mb-1"
           >
-            Government Department
+            {isHi ? "सरकारी विभाग" : "Government Department"}
           </label>
           <select
             id="loc-filter-department"
@@ -265,7 +300,7 @@ export function LocationFiltersBar({
             }
             className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
           >
-            <option value="All">All Departments</option>
+            <option value="All">{isHi ? "सभी विभाग" : "All Departments"}</option>
             {departments.map((dept) => (
               <option key={dept} value={dept}>
                 {dept}
@@ -279,7 +314,7 @@ export function LocationFiltersBar({
             htmlFor="loc-filter-beneficiary"
             className="block text-xs font-medium text-slate-600 mb-1"
           >
-            Target Beneficiaries
+            {isHi ? "लक्षित लाभार्थी" : "Target Beneficiaries"}
           </label>
           <select
             id="loc-filter-beneficiary"
@@ -294,7 +329,7 @@ export function LocationFiltersBar({
           >
             {TARGET_BENEFICIARY_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {opt.label}
+                {localizeOption("targetBeneficiary", opt.value, language)}
               </option>
             ))}
           </select>
@@ -305,7 +340,7 @@ export function LocationFiltersBar({
             htmlFor="loc-filter-level"
             className="block text-xs font-medium text-slate-600 mb-1"
           >
-            Government Level
+            {isHi ? "शासन स्तर" : "Government Level"}
           </label>
           <select
             id="loc-filter-level"
@@ -318,10 +353,18 @@ export function LocationFiltersBar({
             }
             className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
           >
-            <option value="All">Central, State &amp; District</option>
-            <option value="State">State Level Only</option>
-            <option value="Central">Central (All India)</option>
-            <option value="District">District / Municipal Only</option>
+            <option value="All">
+              {isHi ? "केंद्रीय, राज्य एवं जिला" : "Central, State & District"}
+            </option>
+            <option value="State">
+              {isHi ? "केवल राज्य स्तर" : "State Level Only"}
+            </option>
+            <option value="Central">
+              {isHi ? "केंद्रीय (अखिल भारतीय)" : "Central (All India)"}
+            </option>
+            <option value="District">
+              {isHi ? "केवल जिला / नगर पालिका" : "District / Municipal Only"}
+            </option>
           </select>
         </div>
 
@@ -330,11 +373,11 @@ export function LocationFiltersBar({
             htmlFor="loc-filter-elig-gender"
             className="block text-xs font-medium text-slate-600 mb-1"
           >
-            Eligibility: Gender / Age
+            {isHi ? "पात्रता: लिंग / आयु" : "Eligibility: Gender / Age"}
           </label>
           <div className="grid grid-cols-2 gap-1.5">
             <select
-              aria-label="Filter by gender eligibility"
+              aria-label={isHi ? "लिंग पात्रता फ़िल्टर" : "Filter by gender eligibility"}
               value={filters.eligibilityGender}
               onChange={(e) =>
                 onChange({
@@ -344,13 +387,13 @@ export function LocationFiltersBar({
               }
               className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
             >
-              <option value="All">Any Gender</option>
-              <option value="Female">Women / Girls</option>
-              <option value="Any">Open to All</option>
+              <option value="All">{isHi ? "कोई भी लिंग" : "Any Gender"}</option>
+              <option value="Female">{isHi ? "महिला / बालिका" : "Women / Girls"}</option>
+              <option value="Any">{isHi ? "सभी के लिए" : "Open to All"}</option>
             </select>
 
             <select
-              aria-label="Filter by age eligibility"
+              aria-label={isHi ? "आयु पात्रता फ़िल्टर" : "Filter by age eligibility"}
               value={filters.eligibilityAge}
               onChange={(e) =>
                 onChange({
@@ -360,10 +403,10 @@ export function LocationFiltersBar({
               }
               className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
             >
-              <option value="All">Any Age</option>
-              <option value="children_youth">Youth (13–25)</option>
-              <option value="adults">Adults (18–59)</option>
-              <option value="seniors">Seniors (60+)</option>
+              <option value="All">{isHi ? "कोई भी आयु" : "Any Age"}</option>
+              <option value="children_youth">{isHi ? "युवा (13–25)" : "Youth (13–25)"}</option>
+              <option value="adults">{isHi ? "वयस्क (18–59)" : "Adults (18–59)"}</option>
+              <option value="seniors">{isHi ? "वरिष्ठ (60+)" : "Seniors (60+)"}</option>
             </select>
           </div>
         </div>
@@ -373,7 +416,7 @@ export function LocationFiltersBar({
             htmlFor="loc-filter-elig-income"
             className="block text-xs font-medium text-slate-600 mb-1"
           >
-            Eligibility: Income Rule
+            {isHi ? "पात्रता: आय नियम" : "Eligibility: Income Rule"}
           </label>
           <select
             id="loc-filter-elig-income"
@@ -386,10 +429,10 @@ export function LocationFiltersBar({
             }
             className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
           >
-            <option value="All">Any Income Criteria</option>
-            <option value="up_to_1_5l">Includes Income ≤ ₹1.5L</option>
-            <option value="up_to_2_5l">Includes Income ≤ ₹2.5L</option>
-            <option value="no_cap">No Fixed Income Cap</option>
+            <option value="All">{isHi ? "कोई भी आय मानदंड" : "Any Income Criteria"}</option>
+            <option value="up_to_1_5l">{isHi ? "आय ≤ ₹1.5 लाख" : "Includes Income ≤ ₹1.5L"}</option>
+            <option value="up_to_2_5l">{isHi ? "आय ≤ ₹2.5 लाख" : "Includes Income ≤ ₹2.5L"}</option>
+            <option value="no_cap">{isHi ? "कोई निश्चित आय सीमा नहीं" : "No Fixed Income Cap"}</option>
           </select>
         </div>
       </div>

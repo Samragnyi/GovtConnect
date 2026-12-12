@@ -33,6 +33,14 @@ import type { ServiceCenter } from "@/lib/types";
 import { FacilityMapExplorer } from "@/components/FacilityMapExplorer";
 import { useApp } from "@/components/AppProvider";
 import type { AreaTypeFilter } from "@/lib/location-filtering";
+import {
+  localizeDistrictName,
+  localizeOption,
+  localizePublicService,
+  localizeServiceCategory,
+  localizeServiceCenter,
+  localizeStateName,
+} from "@/lib/locales/helpers";
 
 interface ServiceDirectorySnapshot {
   q: string;
@@ -46,18 +54,20 @@ interface ServiceDirectorySnapshot {
 }
 
 const SERVICE_SYNONYMS: Record<string, string[]> = {
-  aadhar: ["aadhaar", "uidai"],
-  license: ["licence", "driving", "sarathi"],
+  aadhar: ["aadhaar", "uidai", "आधार"],
+  aadhaar: ["aadhar", "uidai", "आधार"],
+  आधार: ["aadhar", "aadhaar", "uidai"],
+  license: ["licence", "driving", "sarathi", "लाइसेंस"],
   dl: ["driving", "licence", "sarathi"],
   rc: ["vehicle", "vahan", "registration"],
-  birth: ["certificate", "edistrict", "birth/death"],
-  caste: ["sc/st/obc", "certificate", "edistrict"],
-  opd: ["hospital", "ors", "appointment"],
-  job: ["employment", "ncs", "exchange"],
-  grievance: ["cpgrams", "complaint", "rti"],
-  complaint: ["grievance", "cpgrams", "rera"],
-  pension: ["jeevan", "pramaan", "senior", "elderline"],
-  bank: ["pmjdy", "jan dhan", "dbt", "ippb"],
+  birth: ["certificate", "edistrict", "जन्म", "प्रमाण"],
+  caste: ["sc/st/obc", "certificate", "जाति"],
+  opd: ["hospital", "ors", "appointment", "अस्पताल"],
+  job: ["employment", "ncs", "exchange", "नौकरी", "रोजगार"],
+  grievance: ["cpgrams", "complaint", "rti", "शिकायत"],
+  complaint: ["grievance", "cpgrams", "rera", "शिकायत"],
+  pension: ["jeevan", "pramaan", "senior", "elderline", "पेंशन"],
+  bank: ["pmjdy", "jan dhan", "dbt", "ippb", "बैंक"],
 };
 
 function matchesServiceSearch(service: PublicServiceItem, rawQuery: string): boolean {
@@ -94,8 +104,25 @@ export function ServiceDirectoryClient({
 }: {
   initialCenters: ServiceCenter[];
 }) {
-  const { isClientHydrated, currentNavId, getEntryPageState, setEntryPageState } =
+  const { isClientHydrated, currentNavId, getEntryPageState, setEntryPageState, language } =
     useApp();
+  const isHi = language === "hi";
+
+  const localizedCategories = useMemo(
+    () => SERVICE_CATEGORIES.map((c) => localizeServiceCategory(c, language)),
+    [language]
+  );
+
+  const localizedServices = useMemo(
+    () => PUBLIC_SERVICES.map((s) => localizePublicService(s, language)),
+    [language]
+  );
+
+  const localizedCenters = useMemo(
+    () => initialCenters.map((c) => localizeServiceCenter(c, language)),
+    [initialCenters, language]
+  );
+
   const initialSaved = isClientHydrated
     ? getEntryPageState<ServiceDirectorySnapshot>("services_v2")
     : null;
@@ -109,7 +136,7 @@ export function ServiceDirectoryClient({
   );
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
 
-  // Facility Finder controls
+  // Facility finder states
   const [facilityState, setFacilityState] = useState(
     () => initialSaved?.facilityState || "West Bengal"
   );
@@ -169,34 +196,37 @@ export function ServiceDirectoryClient({
     setEntryPageState,
   ]);
 
-  const categoryCounts = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const s of PUBLIC_SERVICES) {
-      map[s.category] = (map[s.category] || 0) + 1;
-    }
-    return map;
-  }, []);
-
-  const filteredServices = useMemo(() => {
-    return PUBLIC_SERVICES.filter((svc) => {
-      if (category !== "All" && svc.category !== category) return false;
-      if (govLevel !== "All" && svc.governmentLevel !== govLevel) return false;
-      if (!matchesServiceSearch(svc, q)) return false;
-      return true;
-    });
-  }, [category, govLevel, q]);
-
   const allFacilities = useMemo(
-    () => mergePublicFacilities(initialCenters),
-    [initialCenters]
+    () => mergePublicFacilities(localizedCenters),
+    [localizedCenters]
   );
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const s of localizedServices) {
+      counts[s.category] = (counts[s.category] || 0) + 1;
+    }
+    return counts;
+  }, [localizedServices]);
+
+  const filteredServices = useMemo(() => {
+    return localizedServices.filter((service) => {
+      if (category !== "All" && service.category !== category) return false;
+      if (govLevel !== "All" && service.governmentLevel !== govLevel) return false;
+      return matchesServiceSearch(service, q);
+    });
+  }, [localizedServices, category, govLevel, q]);
+
   const searchedFacilities = useMemo(() => {
-    const fq = facilitySearch.trim().toLowerCase();
     return allFacilities.filter((f) => {
-      if (facilityTypeHighlight && facilityTypeHighlight.length > 0 && !f.isNationalLocator) {
-        if (!facilityTypeHighlight.includes(f.facilityType)) return false;
+      if (
+        facilityTypeHighlight &&
+        facilityTypeHighlight.length > 0 &&
+        !facilityTypeHighlight.includes(f.facilityType)
+      ) {
+        return false;
       }
+      const fq = facilitySearch.trim().toLowerCase();
       if (!fq) return true;
       const hay = `${f.name} ${f.facilityTypeLabel} ${f.address} ${f.district} ${f.state} ${f.sourceName}`.toLowerCase();
       return hay.includes(fq);
@@ -235,7 +265,7 @@ export function ServiceDirectoryClient({
 
   return (
     <div className="space-y-10">
-      {/* Clear Distinction Banner: Schemes vs Public Services vs Physical Facilities vs General Info */}
+      {/* Clear Distinction Banner */}
       <section
         aria-labelledby="civic-distinction-heading"
         className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4"
@@ -245,71 +275,83 @@ export function ServiceDirectoryClient({
             id="civic-distinction-heading"
             className="font-display text-base font-bold text-[#0F2744]"
           >
-            Understanding GovtConnect Resources: Schemes, Services, Facilities &amp; Information
+            {isHi
+              ? "GovtConnect संसाधनों को समझें: योजनाएं, नागरिक सेवाएं, भौतिक केंद्र एवं सामान्य जानकारी"
+              : "Understanding GovtConnect Resources: Schemes, Services, Facilities & Information"}
           </h2>
           <p className="mt-1 text-xs text-slate-600">
-            This directory covers statutory public services and citizen facilities—not only welfare benefits.
+            {isHi
+              ? "यह निर्देशिका केवल कल्याणकारी लाभों तक सीमित नहीं है, बल्कि वैधानिक नागरिक सेवाओं और केंद्रों को भी कवर करती है।"
+              : "This directory covers statutory public services and citizen facilities—not only welfare benefits."}
           </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-slate-100 text-xs">
           <div className="space-y-1">
             <h3 className="font-semibold text-[#0F2744]">
-              01. Government Schemes
+              {isHi ? "01. सरकारी योजनाएं" : "01. Government Schemes"}
             </h3>
             <p className="text-slate-600 leading-relaxed">
-              Targeted financial assistance, scholarships, pensions, or subsidies with specific age, income, or social eligibility rules.
+              {isHi
+                ? "लक्षित वित्तीय सहायता, छात्रवृत्ति, पेंशन या सब्सिडी जिसमें विशिष्ट आयु, आय या सामाजिक पात्रता नियम होते हैं।"
+                : "Targeted financial assistance, scholarships, pensions, or subsidies with specific age, income, or social eligibility rules."}
             </p>
             <Link
               href="/schemes"
               className="inline-block font-semibold text-[#1D4ED8] hover:underline pt-0.5"
             >
-              Browse Welfare Schemes →
+              {isHi ? "कल्याणकारी योजनाएं देखें →" : "Browse Welfare Schemes →"}
             </Link>
           </div>
 
           <div className="space-y-1">
             <h3 className="font-semibold text-[#0F2744]">
-              02. Public Services (This Directory)
+              {isHi ? "02. नागरिक सेवाएं (यह निर्देशिका)" : "02. Public Services (This Directory)"}
             </h3>
             <p className="text-slate-600 leading-relaxed">
-              Everyday registrations, certificates, licences, OPD booking, RTI, and grievance portals open to residents regardless of welfare status.
+              {isHi
+                ? "दैनिक पंजीकरण, प्रमाण पत्र, लाइसेंस, अस्पताल ओपीडी बुकिंग, आरटीआई और शिकायत पोर्टल जो सभी नागरिकों के लिए खुले हैं।"
+                : "Everyday registrations, certificates, licences, OPD booking, RTI, and grievance portals open to residents regardless of welfare status."}
             </p>
             <a
               href="#service-directory-listings"
               className="inline-block font-semibold text-[#1D4ED8] hover:underline pt-0.5"
             >
-              Search 13 Service Categories →
+              {isHi ? "13 सेवा श्रेणियां खोजें →" : "Search 13 Service Categories →"}
             </a>
           </div>
 
           <div className="space-y-1">
             <h3 className="font-semibold text-[#0F2744]">
-              03. Physical Facilities
+              {isHi ? "03. भौतिक केंद्र व कार्यालय" : "03. Physical Facilities"}
             </h3>
             <p className="text-slate-600 leading-relaxed">
-              Verified brick-and-mortar Government Hospitals, Schools, BSKs, CSCs, Employment Exchanges, and Municipal Offices.
+              {isHi
+                ? "सत्यापित सरकारी अस्पताल, विद्यालय, बांग्ला सहायता केंद्र (BSK), सीएससी, रोजगार कार्यालय और नगरपालिका डेस्क।"
+                : "Verified brick-and-mortar Government Hospitals, Schools, BSKs, CSCs, Employment Exchanges, and Municipal Offices."}
             </p>
             <a
               href="#nearest-facility-finder"
               className="inline-block font-semibold text-[#1D4ED8] hover:underline pt-0.5"
             >
-              Find Nearest Verified Facility →
+              {isHi ? "नजदीकी सत्यापित केंद्र खोजें →" : "Find Nearest Verified Facility →"}
             </a>
           </div>
 
           <div className="space-y-1">
             <h3 className="font-semibold text-[#0F2744]">
-              04. General Information
+              {isHi ? "04. सामान्य जानकारी व स्रोत" : "04. General Information"}
             </h3>
             <p className="text-slate-600 leading-relaxed">
-              Independent reference notes, fee schedules, helplines, and official portal links. GovtConnect never collects application fees.
+              {isHi
+                ? "स्वतंत्र संदर्भ, शुल्क तालिकाएं, हेल्पलाइन और आधिकारिक पोर्टल लिंक। GovtConnect कभी आवेदन शुल्क नहीं लेता।"
+                : "Independent reference notes, fee schedules, helplines, and official portal links. GovtConnect never collects application fees."}
             </p>
             <Link
               href="/sources"
               className="inline-block font-semibold text-[#1D4ED8] hover:underline pt-0.5"
             >
-              Verification &amp; Official Sources →
+              {isHi ? "सत्यापन एवं आधिकारिक स्रोत →" : "Verification & Official Sources →"}
             </Link>
           </div>
         </div>
@@ -327,7 +369,9 @@ export function ServiceDirectoryClient({
               id="services-search-heading"
               className="font-display text-lg font-bold text-[#0F2744]"
             >
-              Search Public Services ({filteredServices.length} of {PUBLIC_SERVICES.length})
+              {isHi
+                ? `नागरिक सेवाएं खोजें (${filteredServices.length} / ${PUBLIC_SERVICES.length})`
+                : `Search Public Services (${filteredServices.length} of ${PUBLIC_SERVICES.length})`}
             </h2>
             {(q || category !== "All" || govLevel !== "All") && (
               <button
@@ -336,7 +380,7 @@ export function ServiceDirectoryClient({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reset service filters</span>
+                <span>{isHi ? "फ़िल्टर रीसेट करें" : "Reset service filters"}</span>
               </button>
             )}
           </div>
@@ -351,15 +395,19 @@ export function ServiceDirectoryClient({
                 type="search"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                aria-label="Search public services"
-                placeholder="Search Aadhaar, Birth Certificate, Driving Licence, OPD, RTI, Banking, BSK..."
+                aria-label={isHi ? "नागरिक सेवाएं खोजें" : "Search public services"}
+                placeholder={
+                  isHi
+                    ? "आधार, जन्म प्रमाण पत्र, ड्राइविंग लाइसेंस, ओपीडी, आरटीआई, बैंकिंग, बीएसके खोजें..."
+                    : "Search Aadhaar, Birth Certificate, Driving Licence, OPD, RTI, Banking, BSK..."
+                }
                 className="w-full min-h-[42px] rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-sm focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
 
             <div className="md:col-span-4">
               <select
-                aria-label="Filter by service category"
+                aria-label={isHi ? "सेवा श्रेणी अनुसार फ़िल्टर" : "Filter by service category"}
                 value={category}
                 onChange={(e) =>
                   setCategory(e.target.value as "All" | ServiceCategorySlug)
@@ -367,9 +415,11 @@ export function ServiceDirectoryClient({
                 className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
               >
                 <option value="All">
-                  All 13 Service Categories ({PUBLIC_SERVICES.length})
+                  {isHi
+                    ? `सभी 13 सेवा श्रेणियां (${PUBLIC_SERVICES.length})`
+                    : `All 13 Service Categories (${PUBLIC_SERVICES.length})`}
                 </option>
-                {SERVICE_CATEGORIES.map((cat) => (
+                {localizedCategories.map((cat) => (
                   <option key={cat.slug} value={cat.slug}>
                     {cat.title} ({categoryCounts[cat.slug] || 0})
                   </option>
@@ -379,17 +429,17 @@ export function ServiceDirectoryClient({
 
             <div className="md:col-span-2">
               <select
-                aria-label="Filter by government level"
+                aria-label={isHi ? "शासन स्तर फ़िल्टर" : "Filter by government level"}
                 value={govLevel}
                 onChange={(e) =>
                   setGovLevel(e.target.value as "All" | "Central" | "State" | "Local")
                 }
                 className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
               >
-                <option value="All">All Levels</option>
-                <option value="Central">Central</option>
-                <option value="State">State</option>
-                <option value="Local">Local / Municipal</option>
+                <option value="All">{isHi ? "सभी स्तर" : "All Levels"}</option>
+                <option value="Central">{isHi ? "केंद्रीय" : "Central"}</option>
+                <option value="State">{isHi ? "राज्य" : "State"}</option>
+                <option value="Local">{isHi ? "स्थानीय / नगर पालिका" : "Local / Municipal"}</option>
               </select>
             </div>
           </div>
@@ -398,7 +448,7 @@ export function ServiceDirectoryClient({
           <div
             className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100"
             role="group"
-            aria-label="Service categories"
+            aria-label={isHi ? "सेवा श्रेणियां" : "Service categories"}
           >
             <button
               type="button"
@@ -410,9 +460,9 @@ export function ServiceDirectoryClient({
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               }`}
             >
-              All Categories
+              {isHi ? "सभी श्रेणियां" : "All Categories"}
             </button>
-            {SERVICE_CATEGORIES.map((cat) => {
+            {localizedCategories.map((cat) => {
               const active = category === cat.slug;
               return (
                 <button
@@ -434,16 +484,16 @@ export function ServiceDirectoryClient({
         </div>
 
         {/* Active Category Context Note */}
-        {category !== "All" && SERVICE_CATEGORY_MAP[category] && (
+        {category !== "All" && (
           <div className="rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
             <div>
               <strong className="text-[#0F2744]">
-                {SERVICE_CATEGORY_MAP[category].title}:
+                {localizedCategories.find((c) => c.slug === category)?.title || category}:
               </strong>{" "}
-              {SERVICE_CATEGORY_MAP[category].description}
+              {localizedCategories.find((c) => c.slug === category)?.description}
             </div>
             <span className="tabular-nums text-slate-500">
-              {filteredServices.length} service{filteredServices.length === 1 ? "" : "s"}
+              {filteredServices.length} {isHi ? "सेवाएं" : filteredServices.length === 1 ? "service" : "services"}
             </span>
           </div>
         )}
@@ -452,23 +502,25 @@ export function ServiceDirectoryClient({
         {filteredServices.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-3">
             <p className="text-sm font-semibold text-[#0F2744]">
-              No public services matched &ldquo;{q}&rdquo;.
+              {isHi ? `"${q}" से कोई सेवा मेल नहीं खाती।` : `No public services matched "${q}".`}
             </p>
             <p className="text-xs text-slate-600">
-              Try searching a broader term like certificate, licence, hospital, pension, employment, or clear your active filters.
+              {isHi
+                ? "प्रमाण पत्र, लाइसेंस, अस्पताल, पेंशन या रोजगार जैसे व्यापक शब्द खोजें।"
+                : "Try searching a broader term like certificate, licence, hospital, pension, employment, or clear your active filters."}
             </p>
             <button
               type="button"
               onClick={handleResetServiceFilters}
               className="inline-flex min-h-[38px] items-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
             >
-              Show All Public Services
+              {isHi ? "सभी नागरिक सेवाएं दिखाएं" : "Show All Public Services"}
             </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {filteredServices.map((svc) => {
-              const catMeta = SERVICE_CATEGORY_MAP[svc.category];
+              const catMeta = localizedCategories.find((c) => c.slug === svc.category);
               const isExpanded = expandedIds.includes(svc.id);
 
               return (
@@ -477,22 +529,21 @@ export function ServiceDirectoryClient({
                   className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-4"
                 >
                   <div className="space-y-3">
-                    {/* Unboxed Metadata Line (Zero-Pill Discipline) */}
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
                       <span className="font-semibold text-[#1D4ED8]">
                         {catMeta?.title || svc.category}
                       </span>
                       <span aria-hidden="true" className="text-slate-300">·</span>
                       <span className="font-medium text-[#0F2744]">
-                        {svc.governmentLevel} Service
+                        {localizeOption("governmentLevel", svc.governmentLevel, language)}{" "}
+                        {isHi ? "सेवा" : "Service"}
                       </span>
                       <span aria-hidden="true" className="text-slate-300">·</span>
                       <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                        Reviewed {svc.lastVerifiedDate}
+                        {isHi ? "समीक्षा:" : "Reviewed"} {svc.lastVerifiedDate}
                       </span>
                     </div>
 
-                    {/* Service Name & Responsible Department */}
                     <div>
                       <h3 className="font-display text-lg font-bold text-[#0F2744] leading-snug">
                         {svc.name}
@@ -506,16 +557,14 @@ export function ServiceDirectoryClient({
                       </p>
                     </div>
 
-                    {/* Description */}
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                       {svc.description}
                     </p>
 
-                    {/* Core Facts (Who Can Use, Fees, Processing Time) */}
                     <dl className="pt-3 border-t border-slate-100 space-y-2.5 text-xs">
                       <div>
                         <dt className="font-medium text-slate-500">
-                          Who Can Use It
+                          {isHi ? "कौन उपयोग कर सकता है" : "Who Can Use It"}
                         </dt>
                         <dd className="mt-0.5 text-[#0F2744] font-medium">
                           {svc.whoCanUse}
@@ -526,7 +575,7 @@ export function ServiceDirectoryClient({
                         <div>
                           <dt className="font-medium text-slate-500 flex items-center gap-1">
                             <Wallet className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                            <span>Service Fees (Verified)</span>
+                            <span>{isHi ? "सेवा शुल्क (सत्यापित)" : "Service Fees (Verified)"}</span>
                           </dt>
                           <dd className="mt-0.5 text-slate-700 leading-relaxed">
                             {svc.serviceFees}
@@ -536,7 +585,7 @@ export function ServiceDirectoryClient({
                         <div>
                           <dt className="font-medium text-slate-500 flex items-center gap-1">
                             <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                            <span>Processing Time</span>
+                            <span>{isHi ? "प्रसंस्करण समय" : "Processing Time"}</span>
                           </dt>
                           <dd className="mt-0.5 text-slate-700 leading-relaxed">
                             {svc.processingTime}
@@ -545,23 +594,24 @@ export function ServiceDirectoryClient({
                       </div>
                     </dl>
 
-                    {/* Expandable Full Service Record (All Remaining 12 Fields) */}
                     {isExpanded && (
                       <div className="pt-3 border-t border-slate-200 space-y-3 text-xs">
                         <div>
                           <p className="font-semibold text-[#0F2744]">
-                            Eligibility (If Applicable)
+                            {isHi ? "पात्रता (यदि लागू हो)" : "Eligibility (If Applicable)"}
                           </p>
                           <p className="mt-0.5 text-slate-600 leading-relaxed">
                             {svc.eligibility ||
-                              "No income or special welfare eligibility restriction; standard resident/citizen statutory verification applies."}
+                              (isHi
+                                ? "कोई आय या विशेष कल्याण पात्रता प्रतिबंध नहीं; मानक नागरिक वैधानिक सत्यापन लागू होता है।"
+                                : "No income or special welfare eligibility restriction; standard resident/citizen statutory verification applies.")}
                           </p>
                         </div>
 
                         <div>
                           <p className="font-semibold text-[#0F2744] flex items-center gap-1.5">
                             <FileText className="h-3.5 w-3.5 text-[#1D4ED8]" aria-hidden="true" />
-                            <span>Documents Required</span>
+                            <span>{isHi ? "आवश्यक दस्तावेज" : "Documents Required"}</span>
                           </p>
                           <ul className="mt-1 list-disc pl-5 space-y-1 text-slate-600">
                             {svc.documentsRequired.map((doc) => (
@@ -572,7 +622,7 @@ export function ServiceDirectoryClient({
 
                         <div>
                           <p className="font-semibold text-[#0F2744]">
-                            Application Procedure
+                            {isHi ? "आवेदन प्रक्रिया" : "Application Procedure"}
                           </p>
                           <ol className="mt-1 list-decimal pl-5 space-y-1 text-slate-600">
                             {svc.applicationProcedure.map((step) => (
@@ -585,7 +635,7 @@ export function ServiceDirectoryClient({
                           <div>
                             <p className="font-semibold text-[#0F2744] flex items-center gap-1">
                               <Building2 className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                              <span>Office Location (If Applicable)</span>
+                              <span>{isHi ? "कार्यालय स्थल" : "Office Location (If Applicable)"}</span>
                             </p>
                             <p className="mt-0.5 text-slate-600 leading-relaxed">
                               {svc.officeLocation}
@@ -594,7 +644,7 @@ export function ServiceDirectoryClient({
                           <div>
                             <p className="font-semibold text-[#0F2744] flex items-center gap-1">
                               <Phone className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                              <span>Contact Information</span>
+                              <span>{isHi ? "संपर्क जानकारी" : "Contact Information"}</span>
                             </p>
                             <p className="mt-0.5 text-slate-600 leading-relaxed">
                               {svc.contactInfo}
@@ -603,7 +653,8 @@ export function ServiceDirectoryClient({
                         </div>
 
                         <p className="text-[11px] text-slate-500">
-                          Scope: {svc.stateApplicability} · Source: {svc.sourceAttribution}
+                          {isHi ? "दायरा:" : "Scope:"} {localizeStateName(svc.stateApplicability, language)} ·{" "}
+                          {isHi ? "स्रोत:" : "Source:"} {svc.sourceAttribution}
                         </p>
                       </div>
                     )}
@@ -621,12 +672,12 @@ export function ServiceDirectoryClient({
                         {isExpanded ? (
                           <>
                             <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Hide Procedure &amp; Docs</span>
+                            <span>{isHi ? "प्रक्रिया व दस्तावेज छिपाएं" : "Hide Procedure & Docs"}</span>
                           </>
                         ) : (
                           <>
                             <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Procedure, Docs &amp; Contact</span>
+                            <span>{isHi ? "प्रक्रिया, दस्तावेज व संपर्क" : "Procedure, Docs & Contact"}</span>
                           </>
                         )}
                       </button>
@@ -637,7 +688,7 @@ export function ServiceDirectoryClient({
                         className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <MapPin className="h-3.5 w-3.5 text-[#1D4ED8]" aria-hidden="true" />
-                        <span>Nearest Facility</span>
+                        <span>{isHi ? "नजदीकी केंद्र" : "Nearest Facility"}</span>
                       </button>
                     </div>
 
@@ -648,12 +699,12 @@ export function ServiceDirectoryClient({
                         rel="noopener noreferrer"
                         className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
                       >
-                        <span>Official Portal</span>
+                        <span>{isHi ? "आधिकारिक पोर्टल" : "Official Portal"}</span>
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                       </a>
                     ) : (
                       <span className="text-xs text-slate-500">
-                        In-person office application
+                        {isHi ? "व्यक्तिगत कार्यालय आवेदन" : "In-person office application"}
                       </span>
                     )}
                   </div>
@@ -677,10 +728,14 @@ export function ServiceDirectoryClient({
                 id="nearest-facility-heading"
                 className="font-display text-xl font-bold text-[#0F2744]"
               >
-                Find Nearest Verified Government Facility
+                {isHi
+                  ? "नजदीकी सत्यापित सरकारी सुविधा केंद्र खोजें"
+                  : "Find Nearest Verified Government Facility"}
               </h2>
               <p className="mt-0.5 text-xs text-slate-600">
-                Select your State, District, and Block or Municipality (where mapped) to locate verified Bangla Sahayata Kendras, Hospitals, Schools, Employment Exchanges, and Offices.
+                {isHi
+                  ? "सत्यापित बांग्ला सहायता केंद्र, अस्पताल, विद्यालय, रोजगार कार्यालय और प्रशासनिक डेस्क खोजने के लिए अपना राज्य और जिला चुनें।"
+                  : "Select your State, District, and Block or Municipality (where mapped) to locate verified Bangla Sahayata Kendras, Hospitals, Schools, Employment Exchanges, and Offices."}
               </p>
             </div>
 
@@ -690,7 +745,7 @@ export function ServiceDirectoryClient({
                 onClick={() => setFacilityTypeHighlight(null)}
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
-                Show All Facility Types
+                {isHi ? "सभी सुविधा प्रकार दिखाएं" : "Show All Facility Types"}
               </button>
             )}
           </div>
@@ -705,14 +760,18 @@ export function ServiceDirectoryClient({
                 type="search"
                 value={facilitySearch}
                 onChange={(e) => setFacilitySearch(e.target.value)}
-                aria-label="Search nearest verified facility"
-                placeholder="Search hospital, BSK, CSC, employment exchange..."
+                aria-label={isHi ? "नजदीकी केंद्र खोजें" : "Search nearest verified facility"}
+                placeholder={
+                  isHi
+                    ? "अस्पताल, बीएसके, सीएससी, रोजगार कार्यालय खोजें..."
+                    : "Search hospital, BSK, CSC, employment exchange..."
+                }
                 className="w-full min-h-[40px] rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-xs focus:border-[#1D4ED8] focus:outline-none"
               />
             </div>
 
             <select
-              aria-label="Facility state"
+              aria-label={isHi ? "सुविधा राज्य" : "Facility state"}
               value={facilityState}
               onChange={(e) => {
                 setFacilityState(e.target.value);
@@ -723,13 +782,13 @@ export function ServiceDirectoryClient({
             >
               {INDIAN_STATES_AND_UTS.map((s) => (
                 <option key={s.code} value={s.name}>
-                  {s.name}
+                  {localizeStateName(s.name, language)}
                 </option>
               ))}
             </select>
 
             <select
-              aria-label="Facility district"
+              aria-label={isHi ? "सुविधा जिला" : "Facility district"}
               value={facilityDistrict}
               onChange={(e) => {
                 setFacilityDistrict(e.target.value);
@@ -737,31 +796,35 @@ export function ServiceDirectoryClient({
               }}
               className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
             >
-              <option value="All">All Districts ({districts.length})</option>
+              <option value="All">
+                {isHi ? `सभी जिले (${districts.length})` : `All Districts (${districts.length})`}
+              </option>
               {districts.map((d) => (
                 <option key={d} value={d}>
-                  {d}
+                  {localizeDistrictName(d, language)}
                 </option>
               ))}
             </select>
 
             <select
-              aria-label="Facility block or municipality"
+              aria-label={isHi ? "सुविधा प्रखंड या निकाय" : "Facility block or municipality"}
               value={facilityBlock}
               disabled={localBodies.length === 0}
               onChange={(e) => setFacilityBlock(e.target.value)}
               className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
             >
               {facilityDistrict === "All" ? (
-                <option value="All">All Blocks / ULBs</option>
+                <option value="All">{isHi ? "सभी प्रखंड / निकाय" : "All Blocks / ULBs"}</option>
               ) : localBodies.length === 0 ? (
-                <option value="All">Not mapped yet</option>
+                <option value="All">{isHi ? "अभी मैप नहीं हुआ" : "Not mapped yet"}</option>
               ) : (
                 <>
-                  <option value="All">All Mapped Blocks / ULBs</option>
+                  <option value="All">
+                    {isHi ? "सभी मैप किए गए प्रखंड / निकाय" : "All Mapped Blocks / ULBs"}
+                  </option>
                   {localBodies.map((lb) => (
                     <option key={lb.name} value={lb.name}>
-                      {lb.name}
+                      {localizeDistrictName(lb.name, language)}
                     </option>
                   ))}
                 </>
@@ -776,7 +839,7 @@ export function ServiceDirectoryClient({
           selectedDistrict={facilityDistrict}
           selectedBlock={facilityBlock}
           areaType={facilityArea}
-          title="Verified Public Facilities & Service Centres"
+          title={isHi ? "सत्यापित सार्वजनिक सुविधाएं एवं नागरिक सेवा केंद्र" : "Verified Public Facilities & Service Centres"}
         />
       </section>
     </div>

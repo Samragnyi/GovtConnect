@@ -6,16 +6,19 @@ import {
   INDIA_INTERACTIVE_MAP_NODES,
   type IndiaRegion,
 } from "@/lib/constants/location-explorer";
+import { useApp } from "@/components/AppProvider";
+import { localizeStateName } from "@/lib/locales/helpers";
+import { REGION_NAMES_HI } from "@/lib/locales/places-hi";
 
-const REGION_TABS: Array<{ value: IndiaRegion; label: string }> = [
-  { value: "All", label: "All India (36)" },
-  { value: "North", label: "North" },
-  { value: "East", label: "East" },
-  { value: "Northeast", label: "Northeast" },
-  { value: "West", label: "West" },
-  { value: "Central", label: "Central" },
-  { value: "South", label: "South" },
-  { value: "Islands", label: "Islands" },
+const REGION_TABS: Array<{ value: IndiaRegion; labelEn: string; labelHi: string }> = [
+  { value: "All", labelEn: "All India (36)", labelHi: "संपूर्ण भारत (36)" },
+  { value: "North", labelEn: "North", labelHi: "उत्तर" },
+  { value: "East", labelEn: "East", labelHi: "पूर्व" },
+  { value: "Northeast", labelEn: "Northeast", labelHi: "पूर्वोत्तर" },
+  { value: "West", labelEn: "West", labelHi: "पश्चिम" },
+  { value: "Central", labelEn: "Central", labelHi: "मध्य" },
+  { value: "South", labelEn: "South", labelHi: "दक्षिण" },
+  { value: "Islands", labelEn: "Islands", labelHi: "द्वीप समूह" },
 ];
 
 export function IndiaInteractiveMap({
@@ -25,6 +28,8 @@ export function IndiaInteractiveMap({
   selectedState: string;
   onSelectState: (stateName: string) => void;
 }) {
+  const { language } = useApp();
+  const isHi = language === "hi";
   const [regionFilter, setRegionFilter] = useState<IndiaRegion>("All");
   const [hoveredState, setHoveredState] = useState<string | null>(null);
 
@@ -36,27 +41,44 @@ export function IndiaInteractiveMap({
     [hoveredState, selectedState]
   );
 
+  const dispSelectedState = localizeStateName(selectedState, language);
+  const dispActiveNodeState = localizeStateName(activeNode.state, language);
+
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
             <Compass className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-            <span>Interactive Map of India — 28 States &amp; 8 Union Territories</span>
+            <span>
+              {isHi
+                ? "भारत का इंटरैक्टिव मानचित्र — 28 राज्य और 8 केंद्र शासित प्रदेश"
+                : "Interactive Map of India — 28 States & 8 Union Territories"}
+            </span>
           </h2>
           <p className="mt-0.5 text-xs text-slate-600">
-            Click any state or union territory tile to inspect local schemes, departments, and public facilities.
+            {isHi
+              ? "स्थानीय योजनाओं, विभागों और नागरिक सुविधा केंद्रों की जांच के लिए किसी भी राज्य या केंद्र शासित प्रदेश पर क्लिक करें।"
+              : "Click any state or union territory tile to inspect local schemes, departments, and public facilities."}
           </p>
         </div>
 
         <div className="text-xs text-slate-600 tabular-nums">
           {hoveredState ? (
             <span>
-              Hovering: <strong className="text-[#0F2744]">{activeNode.state}</strong> ({activeNode.type})
+              {isHi ? "संकेतित:" : "Hovering:"}{" "}
+              <strong className="text-[#0F2744]">{dispActiveNodeState}</strong> (
+              {isHi
+                ? activeNode.type === "Union Territory"
+                  ? "केंद्र शासित प्रदेश"
+                  : "राज्य"
+                : activeNode.type}
+              )
             </span>
           ) : (
             <span>
-              Selected: <strong className="text-[#1D4ED8]">{selectedState}</strong>
+              {isHi ? "चयनित:" : "Selected:"}{" "}
+              <strong className="text-[#1D4ED8]">{dispSelectedState}</strong>
             </span>
           )}
         </div>
@@ -66,7 +88,7 @@ export function IndiaInteractiveMap({
       <div
         className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1"
         role="group"
-        aria-label="Highlight region on India map"
+        aria-label={isHi ? "मानचित्र पर क्षेत्र हाइलाइट करें" : "Highlight region on India map"}
       >
         {REGION_TABS.map((tab) => {
           const active = regionFilter === tab.value;
@@ -82,7 +104,7 @@ export function IndiaInteractiveMap({
                   : "text-slate-600 hover:text-[#0F2744]"
               }`}
             >
-              {tab.label}
+              {isHi ? tab.labelHi : tab.labelEn}
             </button>
           );
         })}
@@ -94,9 +116,13 @@ export function IndiaInteractiveMap({
           viewBox="0 0 400 392"
           className="w-full h-auto max-h-[420px] mx-auto select-none"
           role="group"
-          aria-label="Interactive India map with clickable states and union territories"
+          aria-label={
+            isHi
+              ? "क्लिक करने योग्य राज्यों वाला इंटरैक्टिव भारत मानचित्र"
+              : "Interactive India map with clickable states and union territories"
+          }
         >
-          {/* Subtle geographic framing lines for Arabian Sea / Bay of Bengal island boxes */}
+          {/* Geographic framing lines */}
           <rect
             x="16"
             y="326"
@@ -108,7 +134,7 @@ export function IndiaInteractiveMap({
             strokeDasharray="3 3"
           />
           <text x="43" y="365" textAnchor="middle" fontSize="6.5" fill="#64748B">
-            Arabian Sea
+            {isHi ? "अरब सागर" : "Arabian Sea"}
           </text>
 
           <rect
@@ -122,7 +148,7 @@ export function IndiaInteractiveMap({
             strokeDasharray="3 3"
           />
           <text x="340" y="373" textAnchor="middle" fontSize="6.5" fill="#64748B">
-            Bay of Bengal
+            {isHi ? "बंगाल की खाड़ी" : "Bay of Bengal"}
           </text>
 
           {INDIA_INTERACTIVE_MAP_NODES.map((node) => {
@@ -130,6 +156,7 @@ export function IndiaInteractiveMap({
             const matchesRegion =
               regionFilter === "All" || node.region === regionFilter;
             const isHovered = hoveredState === node.state;
+            const stateLocName = localizeStateName(node.state, language);
 
             let fill = "#FFFFFF";
             let stroke = "#CBD5E1";
@@ -167,11 +194,11 @@ export function IndiaInteractiveMap({
                 }}
                 role="button"
                 tabIndex={0}
-                aria-label={`Select ${node.state} (${node.type})`}
+                aria-label={`${stateLocName} (${node.type})`}
                 aria-pressed={isSelected}
                 className="cursor-pointer focus:outline-none"
               >
-                <title>{`${node.state} (${node.type})`}</title>
+                <title>{`${stateLocName} (${node.type})`}</title>
                 <rect
                   x={node.x}
                   y={node.y}
@@ -203,19 +230,23 @@ export function IndiaInteractiveMap({
         <div className="flex flex-wrap items-center gap-4">
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-3 w-3 rounded bg-[#1D4ED8]" aria-hidden="true" />
-            Selected Region
+            {isHi ? "चयनित क्षेत्र" : "Selected Region"}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-3 w-3 rounded bg-[#DBEAFE] border border-[#2563EB]" aria-hidden="true" />
-            West Bengal Pilot (Deep District &amp; Facility Coverage)
+            {isHi
+              ? "पश्चिम बंगाल पायलट (गहन जिला व सुविधा कवरेज)"
+              : "West Bengal Pilot (Deep District & Facility Coverage)"}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-3 w-3 rounded bg-white border border-slate-300" aria-hidden="true" />
-            All-India + Expanding State Coverage
+            {isHi
+              ? "अखिल भारतीय + विस्तारित राज्य कवरेज"
+              : "All-India + Expanding State Coverage"}
           </span>
         </div>
         <span className="tabular-nums text-slate-500">
-          36/36 States &amp; UTs Mapped
+          {isHi ? "36/36 राज्य व केंद्र शासित प्रदेश मैप किए गए" : "36/36 States & UTs Mapped"}
         </span>
       </div>
     </div>

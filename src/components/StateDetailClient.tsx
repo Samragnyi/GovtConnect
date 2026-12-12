@@ -32,6 +32,14 @@ import type { Scheme, ServiceCenter } from "@/lib/types";
 import { LocationFiltersBar } from "@/components/LocationFiltersBar";
 import { FacilityMapExplorer } from "@/components/FacilityMapExplorer";
 import { SchemeCard } from "@/components/SchemeCard";
+import { useApp } from "@/components/AppProvider";
+import {
+  localizeDistrictName,
+  localizeOption,
+  localizeScheme,
+  localizeStateName,
+  localizeStateProfile,
+} from "@/lib/locales/helpers";
 
 function CompactSchemeList({
   schemes,
@@ -40,6 +48,9 @@ function CompactSchemeList({
   schemes: Scheme[];
   emptyNote: string;
 }) {
+  const { language } = useApp();
+  const isHi = language === "hi";
+
   if (schemes.length === 0) {
     return (
       <p className="text-xs text-slate-600 leading-relaxed">{emptyNote}</p>
@@ -47,55 +58,66 @@ function CompactSchemeList({
   }
   return (
     <ul className="divide-y divide-slate-100 border-t border-slate-100">
-      {schemes.map((s) => (
-        <li
-          key={s.scheme_id}
-          className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-        >
-          <div className="min-w-0">
+      {schemes.map((rawS) => {
+        const s = localizeScheme(rawS, language);
+        return (
+          <li
+            key={s.scheme_id}
+            className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+          >
+            <div className="min-w-0">
+              <Link
+                href={`/schemes/${s.slug}`}
+                className="text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8] block"
+              >
+                {s.name}
+              </Link>
+              <p className="mt-0.5 text-xs text-slate-600">
+                {localizeOption("governmentLevel", s.government_level, language)} · {s.department} · {s.financial_assistance}
+              </p>
+            </div>
             <Link
               href={`/schemes/${s.slug}`}
-              className="text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8] block"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
             >
-              {s.name}
+              <span>{isHi ? "विवरण देखें" : "View Details"}</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
-            <p className="mt-0.5 text-xs text-slate-600">
-              {s.government_level} · {s.department} · {s.financial_assistance}
-            </p>
-          </div>
-          <Link
-            href={`/schemes/${s.slug}`}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
-          >
-            <span>View Details</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </li>
-      ))}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
 export function StateDetailClient({
-  stateProfile,
-  schemes,
+  stateProfile: rawProfile,
+  schemes: initialSchemes,
   serviceCenters,
 }: {
   stateProfile: StateProfileMeta;
   schemes: Scheme[];
   serviceCenters: ServiceCenter[];
 }) {
+  const { language } = useApp();
+  const isHi = language === "hi";
+
+  const stateProfile = useMemo(
+    () => localizeStateProfile(rawProfile, language),
+    [rawProfile, language]
+  );
+
   const [filters, setFilters] = useState<LocationExplorerFilterState>({
     ...DEFAULT_LOCATION_FILTERS,
-    state: stateProfile.name,
+    state: rawProfile.name,
     district: "All",
   });
 
   const stateObj = useMemo(
     () =>
-      INDIAN_STATES_AND_UTS.find((s) => s.name === stateProfile.name) ||
+      INDIAN_STATES_AND_UTS.find((s) => s.name === rawProfile.name) ||
       INDIAN_STATES_AND_UTS[0],
-    [stateProfile.name]
+    [rawProfile.name]
   );
 
   const allFacilities = useMemo(
@@ -103,82 +125,296 @@ export function StateDetailClient({
     [serviceCenters]
   );
 
-  const pillars = useMemo(
-    () => buildStateEightPillars(stateProfile, schemes, allFacilities),
-    [stateProfile, schemes, allFacilities]
-  );
-
   const availableDepartments = useMemo(() => {
     const set = new Set<string>();
-    for (const s of schemes) {
+    for (const s of initialSchemes) {
       if (
         s.state_coverage === "All India" ||
-        s.state_coverage.toLowerCase() === stateProfile.name.toLowerCase()
+        s.state_coverage.toLowerCase() === rawProfile.name.toLowerCase()
       ) {
         set.add(s.department);
       }
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [schemes, stateProfile.name]);
+  }, [initialSchemes, rawProfile.name]);
 
   const filteredSchemes = useMemo(
-    () => filterSchemesByLocationAndFacets(schemes, filters),
-    [schemes, filters]
+    () => filterSchemesByLocationAndFacets(initialSchemes, filters),
+    [initialSchemes, filters]
+  );
+
+  const pillars = useMemo(
+    () => buildStateEightPillars(initialSchemes, allFacilities, rawProfile.name),
+    [initialSchemes, allFacilities, rawProfile.name]
   );
 
   function handleResetFilters() {
     setFilters({
       ...DEFAULT_LOCATION_FILTERS,
-      state: stateProfile.name,
+      state: rawProfile.name,
       district: "All",
     });
   }
 
+  const dispStateName = localizeStateName(rawProfile.name, language);
+
   return (
-    <div className="space-y-8">
-      {/* Quick In-Page Jump Links for the 8 Required State Pillars */}
-      <nav
-        aria-label="State guide sections"
-        className="flex flex-wrap items-center gap-2 border-y border-slate-200 py-3 text-xs font-medium"
-      >
-        <a href="#state-schemes" className="text-[#1D4ED8] hover:underline whitespace-nowrap">
-          State-Specific Schemes
-        </a>
-        <span aria-hidden="true" className="text-slate-300">·</span>
-        <a href="#state-departments" className="text-[#1D4ED8] hover:underline whitespace-nowrap">
-          Departments
-        </a>
-        <span aria-hidden="true" className="text-slate-300">·</span>
-        <a href="#public-welfare" className="text-[#1D4ED8] hover:underline whitespace-nowrap">
-          Public Welfare
-        </a>
-        <span aria-hidden="true" className="text-slate-300">·</span>
-        <a href="#scholarships" className="text-[#1D4ED8] hover:underline whitespace-nowrap">
-          Scholarships
-        </a>
-        <span aria-hidden="true" className="text-slate-300">·</span>
-        <a href="#healthcare" className="text-[#1D4ED8] hover:underline whitespace-nowrap">
-          Healthcare Facilities
-        </a>
-        <span aria-hidden="true" className="text-slate-300">·</span>
-        <a href="#employment" className="text-[#1D4ED8] hover:underline whitespace-nowrap">
-          Employment Programs
-        </a>
-        <span aria-hidden="true" className="text-slate-300">·</span>
-        <a href="#housing" className="text-[#1D4ED8] hover:underline whitespace-nowrap">
-          Housing Support
-        </a>
-        <span aria-hidden="true" className="text-slate-300">·</span>
-        <a href="#agriculture" className="text-[#1D4ED8] hover:underline whitespace-nowrap">
-          Agriculture Assistance
-        </a>
-        <span aria-hidden="true" className="text-slate-300">·</span>
-        <a href="#districts" className="text-[#1D4ED8] hover:underline whitespace-nowrap">
-          Districts ({stateObj.districts.length})
-        </a>
+    <div className="space-y-6">
+      {/* Breadcrumb */}
+      <nav aria-label="Breadcrumb" className="text-xs text-slate-500 flex items-center gap-2">
+        <Link href="/states" className="hover:text-[#1D4ED8] hover:underline">
+          {isHi ? "राज्य एवं जिला एक्सप्लोरर" : "State & District Explorer"}
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span className="font-medium text-[#0F2744]">{dispStateName}</span>
       </nav>
 
-      {/* Multi-Facet Filter Controls */}
+      {/* State Header */}
+      <header className="rounded-xl border border-slate-200 bg-white p-6 space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="text-xs text-slate-600">
+              {stateProfile.type} · {stateProfile.region} {isHi ? "भारत" : "India"} · {isHi ? "राजधानी:" : "Capital:"} {stateProfile.capital} ·{" "}
+              <strong className="text-[#1D4ED8] font-medium">
+                {stateProfile.pilotStatus}
+              </strong>
+            </p>
+            <h1 className="font-display text-3xl font-bold text-[#0F2744] text-balance">
+              {dispStateName} — {isHi ? "सरकारी लाभ एवं नागरिक सेवाएं" : "Government Benefits & Public Services"}
+            </h1>
+            <p className="text-sm text-slate-600 max-w-3xl leading-relaxed">
+              {stateProfile.overview}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+            {rawProfile.officialPortal && (
+              <a
+                href={rawProfile.officialPortal}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors"
+              >
+                <span className="truncate">{stateProfile.officialPortalLabel}</span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              </a>
+            )}
+            <Link
+              href={`/eligibility?state=${encodeURIComponent(rawProfile.name)}`}
+              className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-[#0F2744] hover:bg-slate-50 whitespace-nowrap"
+            >
+              {isHi ? "पात्रता जांचें" : "Check Eligibility"}
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Eight Core Pillars Grid */}
+      <section
+        aria-labelledby="eight-pillars-heading"
+        className="rounded-xl border border-slate-200 bg-white p-6 space-y-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div>
+            <h2
+              id="eight-pillars-heading"
+              className="font-display text-xl font-bold text-[#0F2744]"
+            >
+              {dispStateName} — {isHi ? "8 मुख्य संस्थागत एवं कल्याण स्तंभ" : "8 Core Institutional & Welfare Pillars"}
+            </h2>
+            <p className="text-xs text-slate-600 mt-0.5">
+              {isHi
+                ? "राज्य विभागों, समाज कल्याण, छात्रवृत्ति, स्वास्थ्य सेवा, रोजगार, आवास और कृषि का आधिकारिक विवरण।"
+                : "Structured overview across state departments, public welfare, scholarships, health coverage, employment, housing, and agriculture."}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Pillar 1: State-Specific Schemes */}
+          <div id="state-schemes" className="space-y-3 rounded-lg border border-slate-100 p-4 bg-slate-50/40">
+            <h3 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
+              <Landmark className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+              <span>
+                {isHi ? "1. राज्य-विशिष्ट योजनाएं" : "1. State-Specific Schemes"} ({pillars.stateSpecificSchemes.length})
+              </span>
+            </h3>
+            <CompactSchemeList
+              schemes={pillars.stateSpecificSchemes}
+              emptyNote={
+                isHi
+                  ? `इस निर्देशिका में ${dispStateName} की कोई राज्य-विशिष्ट योजना अभी सूचीबद्ध नहीं है। नीचे अखिल भारतीय लाभ देखें।`
+                  : `No dedicated state schemes currently seeded for ${dispStateName}. Inspect All-India Central benefits below.`
+              }
+            />
+          </div>
+
+          {/* Pillar 2: State Departments */}
+          <div id="state-departments" className="space-y-3 rounded-lg border border-slate-100 p-4 bg-slate-50/40">
+            <h3 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+              <span>
+                {isHi ? "2. राज्य विभाग" : "2. State Government Departments"} ({pillars.departments.length})
+              </span>
+            </h3>
+            {pillars.departments.length === 0 ? (
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {isHi
+                  ? `केंद्रीय योजनाओं के अतिरिक्त ${dispStateName} के विभागीय रिकॉर्ड अभी सीडिंग प्रक्रिया में हैं।`
+                  : `Department catalog for ${dispStateName} is expanding beyond national central schemes.`}
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100 border-t border-slate-100 text-xs">
+                {pillars.departments.map((d) => (
+                  <li key={d.name} className="py-2.5 flex items-center justify-between gap-2">
+                    <span className="font-medium text-[#0F2744]">{d.name}</span>
+                    <span className="text-slate-500 tabular-nums">
+                      {d.schemeCount} {isHi ? "योजनाएं" : "schemes"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Pillar 3: Public Welfare Services */}
+          <div id="public-welfare" className="space-y-3 rounded-lg border border-slate-100 p-4 bg-slate-50/40">
+            <h3 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
+              <HeartHandshake className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+              <span>
+                {isHi ? "3. सार्वजनिक कल्याण सेवाएं" : "3. Public Welfare Services"} ({pillars.publicWelfareSchemes.length})
+              </span>
+            </h3>
+            <CompactSchemeList
+              schemes={pillars.publicWelfareSchemes}
+              emptyNote={
+                isHi
+                  ? "इस राज्य के लिए कोई समर्पित सामाजिक सुरक्षा योजना सूचीबद्ध नहीं है।"
+                  : "No state-specific social welfare programs documented yet."
+              }
+            />
+          </div>
+
+          {/* Pillar 4: Scholarships */}
+          <div id="scholarships" className="space-y-3 rounded-lg border border-slate-100 p-4 bg-slate-50/40">
+            <h3 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
+              <GraduationCap className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+              <span>
+                {isHi ? "4. छात्रवृत्ति एवं शिक्षा सहायता" : "4. Scholarships & Education Pathways"} ({pillars.scholarshipSchemes.length})
+              </span>
+            </h3>
+            <CompactSchemeList
+              schemes={pillars.scholarshipSchemes}
+              emptyNote={
+                isHi
+                  ? "वर्तमान में कोई समर्पित राज्य छात्रवृत्ति प्रविष्टि नहीं है।"
+                  : "No dedicated state scholarships recorded yet."
+              }
+            />
+          </div>
+
+          {/* Pillar 5: Healthcare */}
+          <div id="healthcare" className="space-y-3 rounded-lg border border-slate-100 p-4 bg-slate-50/40">
+            <h3 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
+              <Hospital className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+              <span>
+                {isHi ? "5. स्वास्थ्य सुविधाएं एवं सुरक्षा" : "5. Healthcare Facilities & Cover"}
+              </span>
+            </h3>
+            <div className="space-y-2">
+              <p className="text-xs text-slate-600">
+                {isHi
+                  ? `${pillars.healthcareFacilities.length} सत्यापित सरकारी अस्पताल केंद्र · ${pillars.healthcareSchemes.length} स्वास्थ्य योजनाएं`
+                  : `${pillars.healthcareFacilities.length} verified government hospital locations · ${pillars.healthcareSchemes.length} state/central health schemes`}
+              </p>
+              <CompactSchemeList
+                schemes={pillars.healthcareSchemes}
+                emptyNote={isHi ? "कोई विशिष्ट राज्य स्वास्थ्य योजना नहीं मिली।" : "No specific state healthcare schemes recorded."}
+              />
+            </div>
+          </div>
+
+          {/* Pillar 6: Employment */}
+          <div id="employment" className="space-y-3 rounded-lg border border-slate-100 p-4 bg-slate-50/40">
+            <h3 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
+              <Briefcase className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+              <span>
+                {isHi ? "6. रोजगार एवं आजीविका कार्यक्रम" : "6. Employment & Livelihood Programs"} ({pillars.employmentSchemes.length})
+              </span>
+            </h3>
+            <CompactSchemeList
+              schemes={pillars.employmentSchemes}
+              emptyNote={isHi ? "कोई समर्पित राज्य रोजगार कार्यक्रम नहीं मिला।" : "No dedicated state employment programs recorded."}
+            />
+          </div>
+
+          {/* Pillar 7: Housing */}
+          <div id="housing" className="space-y-3 rounded-lg border border-slate-100 p-4 bg-slate-50/40">
+            <h3 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
+              <Home className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+              <span>
+                {isHi ? "7. आवास एवं ग्रामीण आश्रय सहायता" : "7. Housing & Rural Shelter Support"} ({pillars.housingSchemes.length})
+              </span>
+            </h3>
+            <CompactSchemeList
+              schemes={pillars.housingSchemes}
+              emptyNote={isHi ? "कोई समर्पित राज्य आवास योजना नहीं मिली।" : "No dedicated state housing programs recorded."}
+            />
+          </div>
+
+          {/* Pillar 8: Agriculture */}
+          <div id="agriculture" className="space-y-3 rounded-lg border border-slate-100 p-4 bg-slate-50/40">
+            <h3 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
+              <Sprout className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
+              <span>
+                {isHi ? "8. कृषि एवं कृषक कल्याण सहायता" : "8. Agriculture & Farmer Welfare"} ({pillars.agricultureSchemes.length})
+              </span>
+            </h3>
+            <CompactSchemeList
+              schemes={pillars.agricultureSchemes}
+              emptyNote={isHi ? "कोई समर्पित राज्य कृषि योजना नहीं मिली।" : "No dedicated state agriculture schemes recorded."}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* District Navigator Strip */}
+      <section
+        aria-labelledby="districts-navigator-heading"
+        className="rounded-xl border border-slate-200 bg-white p-6 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2
+              id="districts-navigator-heading"
+              className="font-display text-lg font-bold text-[#0F2744]"
+            >
+              {isHi
+                ? `${dispStateName} के जिले (${stateObj.districts.length})`
+                : `Districts in ${rawProfile.name} (${stateObj.districts.length})`}
+            </h2>
+            <p className="text-xs text-slate-600 mt-0.5">
+              {isHi
+                ? "जिला-स्तरीय योजनाएं, सुविधा केंद्र और प्रखंड कवरेज देखने के लिए किसी जिले पर क्लिक करें।"
+                : "Select any district below to inspect district-level public facilities, block mapping, and local schemes."}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 text-xs">
+          {stateObj.districts.map((d) => (
+            <Link
+              key={d}
+              href={`/states/${rawProfile.slug}/${slugifyPlace(d)}`}
+              className="rounded-lg border border-slate-200 px-3 py-2 text-[#0F2744] font-medium hover:border-[#1D4ED8] hover:bg-[#F5F9FF] transition-colors truncate"
+            >
+              {localizeDistrictName(d, language)}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Filter and Facilities Map */}
       <LocationFiltersBar
         filters={filters}
         onChange={setFilters}
@@ -187,42 +423,46 @@ export function StateDetailClient({
         showStateSelector={false}
       />
 
-      {/* Interactive Filtered Results */}
-      <section aria-labelledby="state-filtered-results" className="space-y-4">
+      <FacilityMapExplorer
+        facilities={allFacilities}
+        selectedState={rawProfile.name}
+        selectedDistrict={filters.district}
+        selectedBlock={filters.blockOrMunicipality}
+        areaType={filters.areaType}
+        title={isHi ? `${dispStateName} में सार्वजनिक सुविधाएं` : `Public Facilities in ${rawProfile.name}`}
+      />
+
+      {/* Schemes Grid */}
+      <section aria-labelledby="all-schemes-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2
-            id="state-filtered-results"
-            className="font-display text-xl font-bold text-[#0F2744]"
-          >
-            Filtered Schemes in{" "}
-            {filters.district !== "All"
-              ? `${filters.district}, ${stateProfile.name}`
-              : stateProfile.name}{" "}
-            <span className="text-slate-500 font-normal tabular-nums">
-              ({filteredSchemes.length})
-            </span>
-          </h2>
-          {filters.district !== "All" && (
-            <Link
-              href={`/states/${stateProfile.slug}/${slugifyPlace(filters.district)}`}
-              className="text-xs font-semibold text-[#1D4ED8] hover:underline"
+          <div>
+            <h2
+              id="all-schemes-heading"
+              className="font-display text-xl font-bold text-[#0F2744]"
             >
-              Open {filters.district} District Page →
-            </Link>
-          )}
+              {isHi
+                ? `${dispStateName} में लागू सरकारी योजनाएं (${filteredSchemes.length})`
+                : `Government Schemes Applicable in ${rawProfile.name} (${filteredSchemes.length})`}
+            </h2>
+            <p className="text-xs text-slate-600">
+              {isHi
+                ? "आपके चयनित फ़िल्टर के अनुसार केंद्रीय और राज्य योजनाएं।"
+                : "Central (All-India) and verified State schemes matching your active filters."}
+            </p>
+          </div>
         </div>
 
         {filteredSchemes.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-6 text-center space-y-2.5">
+          <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-3">
             <p className="text-sm font-semibold text-[#0F2744]">
-              No schemes match your selected filters in {stateProfile.name}.
+              {isHi ? "कोई योजना मेल नहीं खाती।" : "No schemes match your selected filters."}
             </p>
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex min-h-[38px] items-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+              className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
             >
-              Clear all filters
+              {isHi ? "सभी फ़िल्टर हटाएं" : "Clear all filters"}
             </button>
           </div>
         ) : (
@@ -232,245 +472,6 @@ export function StateDetailClient({
             ))}
           </div>
         )}
-      </section>
-
-      {/* 8 Dedicated State Sections */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* 1. State-Specific Schemes */}
-        <section
-          id="state-schemes"
-          className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-3"
-        >
-          <h2 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-            <span>
-              01. State-Specific Schemes ({pillars.stateSpecificSchemes.length})
-            </span>
-          </h2>
-          <CompactSchemeList
-            schemes={pillars.stateSpecificSchemes}
-            emptyNote={`State-specific schemes for ${stateProfile.name} are progressively being verified and onboarded. Central Government schemes below remain applicable nationwide.`}
-          />
-        </section>
-
-        {/* 2. State Government Departments */}
-        <section
-          id="state-departments"
-          className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-3"
-        >
-          <h2 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
-            <Landmark className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-            <span>
-              02. State Government Departments ({pillars.departments.length})
-            </span>
-          </h2>
-          {pillars.departments.length === 0 ? (
-            <p className="text-xs text-slate-600">
-              Official department links for {stateProfile.name} are being cataloged. Use the primary state portal link above for verified directories.
-            </p>
-          ) : (
-            <ul className="divide-y divide-slate-100 border-t border-slate-100">
-              {pillars.departments.map((dept) => (
-                <li
-                  key={dept.name}
-                  className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-[#0F2744]">
-                      {dept.name}
-                    </p>
-                    <p className="text-xs text-slate-600">{dept.focus}</p>
-                  </div>
-                  {dept.officialUrl && (
-                    <a
-                      href={dept.officialUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
-                    >
-                      <span>Portal</span>
-                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        {/* 3. Public Welfare Services */}
-        <section
-          id="public-welfare"
-          className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-3"
-        >
-          <h2 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
-            <HeartHandshake className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-            <span>
-              03. Public Welfare Services ({pillars.publicWelfareSchemes.length})
-            </span>
-          </h2>
-          <CompactSchemeList
-            schemes={pillars.publicWelfareSchemes}
-            emptyNote="No public welfare entries matched."
-          />
-        </section>
-
-        {/* 4. Scholarships */}
-        <section
-          id="scholarships"
-          className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-3"
-        >
-          <h2 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
-            <GraduationCap className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-            <span>04. Scholarships ({pillars.scholarshipSchemes.length})</span>
-          </h2>
-          <CompactSchemeList
-            schemes={pillars.scholarshipSchemes}
-            emptyNote="Check National Scholarship Portal (NSP) for Central scholarships."
-          />
-        </section>
-
-        {/* 5. Healthcare Facilities & Health Schemes */}
-        <section
-          id="healthcare"
-          className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-3"
-        >
-          <h2 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
-            <Hospital className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-            <span>
-              05. Healthcare Facilities ({pillars.healthcareFacilities.length}) &amp; Cover ({pillars.healthcareSchemes.length})
-            </span>
-          </h2>
-
-          {pillars.healthcareFacilities.length > 0 ? (
-            <ul className="divide-y divide-slate-100 border-t border-slate-100 text-xs">
-              {pillars.healthcareFacilities.map((fac) => (
-                <li key={fac.id} className="py-2.5 space-y-0.5">
-                  <p className="font-semibold text-[#0F2744]">{fac.name}</p>
-                  <p className="text-slate-600">{fac.address}</p>
-                  <p className="text-slate-500">
-                    Hours: {fac.openingHours} · Source: {fac.sourceName}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-xs text-slate-600">
-              Verified state hospital street addresses are not yet mapped for {stateProfile.name}. GovtConnect does not invent facility locations—check your state health portal for verified empaneled hospitals.
-            </p>
-          )}
-
-          <CompactSchemeList
-            schemes={pillars.healthcareSchemes}
-            emptyNote="No healthcare assurance schemes listed."
-          />
-        </section>
-
-        {/* 6. Employment Programs */}
-        <section
-          id="employment"
-          className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-3"
-        >
-          <h2 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
-            <Briefcase className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-            <span>06. Employment Programs ({pillars.employmentSchemes.length})</span>
-          </h2>
-          <CompactSchemeList
-            schemes={pillars.employmentSchemes}
-            emptyNote="Check National Career Service & PMKVY."
-          />
-        </section>
-
-        {/* 7. Housing Support */}
-        <section
-          id="housing"
-          className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-3"
-        >
-          <h2 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
-            <Home className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-            <span>07. Housing Support ({pillars.housingSchemes.length})</span>
-          </h2>
-          <CompactSchemeList
-            schemes={pillars.housingSchemes}
-            emptyNote="Verify PMAY Urban/Gramin eligibility via local ULB or Gram Panchayat."
-          />
-        </section>
-
-        {/* 8. Agriculture Assistance */}
-        <section
-          id="agriculture"
-          className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-3"
-        >
-          <h2 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
-            <Sprout className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-            <span>08. Agriculture Assistance ({pillars.agricultureSchemes.length})</span>
-          </h2>
-          <CompactSchemeList
-            schemes={pillars.agricultureSchemes}
-            emptyNote="Check PM-KISAN and State Agriculture Department."
-          />
-        </section>
-      </div>
-
-      {/* State Facility Map & List Explorer */}
-      <FacilityMapExplorer
-        facilities={allFacilities}
-        selectedState={stateProfile.name}
-        selectedDistrict={filters.district}
-        selectedBlock={filters.blockOrMunicipality}
-        areaType={filters.areaType}
-        title={`Verified Public Facilities in ${
-          filters.district !== "All"
-            ? `${filters.district}, ${stateProfile.name}`
-            : stateProfile.name
-        }`}
-      />
-
-      {/* District Directory */}
-      <section
-        id="districts"
-        className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4"
-      >
-        <div>
-          <h2 className="font-display text-lg font-bold text-[#0F2744]">
-            Districts in {stateProfile.name} ({stateObj.districts.length})
-          </h2>
-          <p className="text-xs text-slate-600">
-            Open any district page to inspect district-level schemes, block or municipal bodies (where mapped), and verified public facilities.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
-          {stateObj.districts.map((dist) => {
-            const localCount = getSupportedLocalBodies(stateProfile.name, dist).length;
-            const facCount = allFacilities.filter(
-              (f) =>
-                !f.isNationalLocator &&
-                f.state.toLowerCase() === stateProfile.name.toLowerCase() &&
-                f.district.toLowerCase() === dist.toLowerCase()
-            ).length;
-
-            return (
-              <Link
-                key={dist}
-                href={`/states/${stateProfile.slug}/${slugifyPlace(dist)}`}
-                className="rounded-lg border border-slate-200 px-3.5 py-2.5 hover:border-[#1D4ED8] hover:bg-[#F5F9FF] transition-colors flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold text-[#0F2744] truncate flex items-center gap-1.5">
-                    <MapPin className="h-3 w-3 text-[#1D4ED8] shrink-0" aria-hidden="true" />
-                    <span className="truncate">{dist}</span>
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                    {facCount > 0 ? `${facCount} verified facilities` : "Central + State schemes"}
-                    {localCount > 0 ? ` · ${localCount} ULB/Blocks` : ""}
-                  </p>
-                </div>
-                <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-              </Link>
-            );
-          })}
-        </div>
       </section>
     </div>
   );

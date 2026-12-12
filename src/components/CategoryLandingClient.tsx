@@ -22,6 +22,12 @@ import { matchSchemesToCategory } from "@/lib/constants/discovery-categories";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { CategoryIllustration } from "@/components/CategoryIllustration";
 import { SchemeExplorerClient } from "@/components/SchemeExplorerClient";
+import { useApp } from "@/components/AppProvider";
+import {
+  localizeDiscoveryCategory,
+  localizeScheme,
+} from "@/lib/locales/helpers";
+import { DISCOVERY_CATEGORIES_HI } from "@/lib/locales/catalog-services-hi";
 
 export interface RelatedCategorySummary {
   slug: string;
@@ -33,9 +39,9 @@ export interface RelatedCategorySummary {
 }
 
 export function CategoryLandingClient({
-  category,
-  matchedSchemes,
-  relatedCategories,
+  category: initialCategory,
+  matchedSchemes: initialMatchedSchemes,
+  relatedCategories: initialRelatedCategories,
   initialSubSlug,
 }: {
   category: DiscoveryCategory;
@@ -44,6 +50,37 @@ export function CategoryLandingClient({
   initialSubSlug?: string;
 }) {
   const pathname = usePathname();
+  const { language, ui } = useApp();
+
+  const category = useMemo(
+    () => localizeDiscoveryCategory(initialCategory, language),
+    [initialCategory, language]
+  );
+
+  const matchedSchemes = useMemo(
+    () => initialMatchedSchemes.map((s) => localizeScheme(s, language)),
+    [initialMatchedSchemes, language]
+  );
+
+  const relatedCategories = useMemo(
+    () =>
+      initialRelatedCategories.map((rel) => {
+        if (language === "hi") {
+          const hiPatch = DISCOVERY_CATEGORIES_HI[rel.slug];
+          if (hiPatch) {
+            return {
+              ...rel,
+              title: hiPatch.title,
+              short_title: hiPatch.short_title,
+              description: hiPatch.description,
+            };
+          }
+        }
+        return rel;
+      }),
+    [initialRelatedCategories, language]
+  );
+
   const validInitialSub =
     initialSubSlug &&
     category.subcategories.some((sc) => sc.slug === initialSubSlug)
@@ -76,7 +113,6 @@ export function CategoryLandingClient({
       } else {
         sp.set("sub", nextSlug);
       }
-      // Reset page param when switching subcategory
       sp.delete("page");
       const qs = sp.toString();
       const nextUrl = qs ? `${pathname}?${qs}` : pathname;
@@ -128,14 +164,18 @@ export function CategoryLandingClient({
         seen.add(key);
         list.push({
           name: doc.name,
-          note: doc.issuingAuthority ? `Issued by ${doc.issuingAuthority}` : undefined,
+          note: doc.issuingAuthority
+            ? language === "hi"
+              ? `${doc.issuingAuthority} द्वारा जारी`
+              : `Issued by ${doc.issuingAuthority}`
+            : undefined,
           mandatory: doc.mandatory,
         });
       }
     }
 
     return list.slice(0, 12);
-  }, [category.essential_documents, matchedSchemes]);
+  }, [category.essential_documents, matchedSchemes, language]);
 
   // Deduplicate official sources & URLs from matched schemes
   const officialSources = useMemo(() => {
@@ -187,9 +227,14 @@ export function CategoryLandingClient({
       ? category.faqs
       : [
           {
-            question: `How do I verify eligibility for ${category.title} schemes?`,
+            question:
+              language === "hi"
+                ? `${category.title} योजनाओं के लिए पात्रता की पुष्टि कैसे करें?`
+                : `How do I verify eligibility for ${category.title} schemes?`,
             answer:
-              "Use the GovtConnect Eligibility Checker to evaluate your profile against each scheme's rules, then verify final circulars on the official government portal before submitting documents.",
+              language === "hi"
+                ? "GovtConnect पात्रता जांचकर्ता का उपयोग करके प्रत्येक योजना के नियमों के अनुसार अपने विवरण का आकलन करें, फिर दस्तावेज जमा करने से पहले आधिकारिक सरकारी पोर्टल पर अंतिम परिपत्रों की पुष्टि करें।"
+                : "Use the GovtConnect Eligibility Checker to evaluate your profile against each scheme's rules, then verify final circulars on the official government portal before submitting documents.",
           },
         ];
 
@@ -205,10 +250,10 @@ export function CategoryLandingClient({
               </span>
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#1D4ED8]">
-                  Citizen Discovery Category
+                  {language === "hi" ? "नागरिक खोज श्रेणी" : "Citizen Discovery Category"}
                 </p>
                 <p className="text-xs text-slate-500">
-                  Target beneficiaries: {category.audience}
+                  {language === "hi" ? "लक्षित लाभार्थी:" : "Target beneficiaries:"} {category.audience}
                 </p>
               </div>
             </div>
@@ -227,15 +272,18 @@ export function CategoryLandingClient({
                 className="min-h-[42px] inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#1E40AF]"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Check My Eligibility</span>
+                <span>{ui.categoryLanding.eligibilityCta}</span>
               </Link>
               <a
                 href="#category-schemes-directory"
                 className="min-h-[42px] inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#0F2744] hover:border-blue-300"
               >
                 <span className="tabular-nums">
-                  Browse {matchedSchemes.length} Relevant{" "}
-                  {matchedSchemes.length === 1 ? "Scheme" : "Schemes"}
+                  {language === "hi"
+                    ? `${matchedSchemes.length} संबंधित योजनाएं देखें`
+                    : `Browse ${matchedSchemes.length} Relevant ${
+                        matchedSchemes.length === 1 ? "Scheme" : "Schemes"
+                      }`}
                 </span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </a>
@@ -256,7 +304,7 @@ export function CategoryLandingClient({
         <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-6 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
             <Info className="h-4 w-4" aria-hidden="true" />
-            <h2>Category Overview</h2>
+            <h2>{language === "hi" ? "श्रेणी का विवरण" : "Category Overview"}</h2>
           </div>
           <p className="text-sm text-slate-700 leading-relaxed">
             {category.overview || category.description}
@@ -266,7 +314,7 @@ export function CategoryLandingClient({
         <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-6 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            <h2>Available Government Benefits</h2>
+            <h2>{ui.categoryLanding.benefitsHeading}</h2>
           </div>
           {category.available_benefits.length > 0 ? (
             <ul className="space-y-2 text-sm text-slate-700">
@@ -294,10 +342,16 @@ export function CategoryLandingClient({
               <div>
                 <h2 className="font-display text-lg font-bold text-[#0F2744] flex items-center gap-2">
                   <Layers className="h-5 w-5 text-[#1D4ED8]" aria-hidden="true" />
-                  <span>Explore Subcategories in {category.short_title}</span>
+                  <span>
+                    {language === "hi"
+                      ? `${category.short_title} की उप-श्रेणियां`
+                      : `Explore Subcategories in ${category.short_title}`}
+                  </span>
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Select a specific focus area below to narrow relevant schemes, or view all matched programs.
+                  {language === "hi"
+                    ? "संबंधित योजनाओं को सीमित करने के लिए नीचे किसी विशिष्ट क्षेत्र का चयन करें, या सभी कार्यक्रम देखें।"
+                    : "Select a specific focus area below to narrow relevant schemes, or view all matched programs."}
                 </p>
               </div>
               {selectedSubSlug !== "all" && (
@@ -306,7 +360,9 @@ export function CategoryLandingClient({
                   onClick={() => handleSelectSubcategory("all")}
                   className="text-xs font-semibold text-[#1D4ED8] hover:underline self-start sm:self-center cursor-pointer"
                 >
-                  Show all {category.short_title} schemes ({matchedSchemes.length})
+                  {language === "hi"
+                    ? `सभी ${category.short_title} योजनाएं दिखाएं (${matchedSchemes.length})`
+                    : `Show all ${category.short_title} schemes (${matchedSchemes.length})`}
                 </button>
               )}
             </div>
@@ -329,14 +385,18 @@ export function CategoryLandingClient({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#0F2744]">
-                    All {category.short_title}
+                    {language === "hi"
+                      ? `सभी ${category.short_title}`
+                      : `All ${category.short_title}`}
                   </span>
                   <span className="text-xs font-semibold text-[#1D4ED8] tabular-nums">
                     {matchedSchemes.length}
                   </span>
                 </div>
                 <p className="mt-1 text-[11px] text-slate-600 line-clamp-2">
-                  View every matched Central and State program under {category.title}.
+                  {language === "hi"
+                    ? `${category.title} के तहत प्रत्येक केंद्र व राज्य योजना देखें।`
+                    : `View every matched Central and State program under ${category.title}.`}
                 </p>
               </button>
 
@@ -376,7 +436,7 @@ export function CategoryLandingClient({
               <div className="rounded-lg border border-blue-100 bg-[#F5F9FF] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-bold text-[#0F2744]">
-                    Active Subcategory: {activeSubcategory.title}
+                    {language === "hi" ? "सक्रिय उप-श्रेणी:" : "Active Subcategory:"} {activeSubcategory.title}
                   </p>
                   <p className="text-xs text-slate-600">
                     {activeSubcategory.description}
@@ -384,7 +444,7 @@ export function CategoryLandingClient({
                 </div>
                 <span className="text-xs font-semibold text-[#1D4ED8] tabular-nums shrink-0">
                   {visibleSchemes.length}{" "}
-                  {visibleSchemes.length === 1 ? "scheme" : "schemes"} matched
+                  {language === "hi" ? "योजनाएं उपलब्ध" : `${visibleSchemes.length === 1 ? "scheme" : "schemes"} matched`}
                 </span>
               </div>
             )}
@@ -395,23 +455,30 @@ export function CategoryLandingClient({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-xl font-bold text-[#0F2744]">
               {activeSubcategory
-                ? `Relevant Schemes — ${activeSubcategory.title}`
+                ? language === "hi"
+                  ? `संबंधित योजनाएं — ${activeSubcategory.title}`
+                  : `Relevant Schemes — ${activeSubcategory.title}`
+                : language === "hi"
+                ? `${category.title} में संबंधित योजनाएं`
                 : `Relevant Schemes in ${category.title}`}
             </h2>
             <span className="text-xs font-medium text-slate-500 tabular-nums">
               {visibleSchemes.length}{" "}
-              {visibleSchemes.length === 1 ? "program" : "programs"} listed
+              {language === "hi" ? "योजनाएं सूचीबद्ध" : `${visibleSchemes.length === 1 ? "program" : "programs"} listed`}
             </span>
           </div>
 
           {visibleSchemes.length === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-3">
               <p className="font-display text-base font-bold text-[#0F2744]">
-                No verified programs are seeded under &ldquo;
-                {activeSubcategory?.title || category.title}&rdquo; yet
+                {language === "hi"
+                  ? `"${activeSubcategory?.title || category.title}" के तहत अभी कोई योजना नहीं मिली`
+                  : `No verified programs are seeded under "${activeSubcategory?.title || category.title}" yet`}
               </p>
               <p className="text-sm text-slate-600 max-w-xl mx-auto">
-                Our directory only lists verified or clearly labeled sample schemes rather than inventing unverified benefits. You can inspect all {category.short_title} programs or search the full Scheme Explorer.
+                {language === "hi"
+                  ? `हमारी निर्देशिका केवल सत्यापित अथवा स्पष्ट रूप से नमूना योजनाओं को सूचीबद्ध करती है। आप सभी ${category.short_title} योजनाएं देख सकते हैं या योजना एक्सप्लोरर में खोज सकते हैं।`
+                  : `Our directory only lists verified or clearly labeled sample schemes rather than inventing unverified benefits. You can inspect all ${category.short_title} programs or search the full Scheme Explorer.`}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                 {selectedSubSlug !== "all" && (
@@ -420,14 +487,16 @@ export function CategoryLandingClient({
                     onClick={() => handleSelectSubcategory("all")}
                     className="min-h-[40px] rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
                   >
-                    View all {matchedSchemes.length} {category.short_title} schemes
+                    {language === "hi"
+                      ? `सभी ${matchedSchemes.length} ${category.short_title} योजनाएं देखें`
+                      : `View all ${matchedSchemes.length} ${category.short_title} schemes`}
                   </button>
                 )}
                 <Link
                   href="/schemes"
                   className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0F2744] hover:border-blue-300"
                 >
-                  Open Full Scheme Explorer
+                  {ui.categoriesHub.allSchemesLink}
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
@@ -448,7 +517,7 @@ export function CategoryLandingClient({
         <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-6 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
             <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-            <h2>Eligibility Conditions</h2>
+            <h2>{ui.categoryLanding.eligibilityHeading}</h2>
           </div>
           {category.eligibility_conditions.length > 0 ? (
             <ul className="space-y-2.5 text-sm text-slate-700">
@@ -461,7 +530,9 @@ export function CategoryLandingClient({
             </ul>
           ) : (
             <p className="text-sm text-slate-600">
-              Review each scheme&apos;s individual age, income, residency, and occupation criteria before applying.
+              {language === "hi"
+                ? "आवेदन करने से पहले प्रत्येक योजना की व्यक्तिगत आयु, आय, निवास और व्यवसाय शर्तों की समीक्षा करें।"
+                : "Review each scheme's individual age, income, residency, and occupation criteria before applying."}
             </p>
           )}
           <div className="pt-2 border-t border-slate-100">
@@ -469,7 +540,7 @@ export function CategoryLandingClient({
               href="/eligibility"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] hover:underline"
             >
-              <span>Run guided eligibility assessment</span>
+              <span>{language === "hi" ? "मार्गदर्शित पात्रता जांच चलाएं" : "Run guided eligibility assessment"}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -478,7 +549,7 @@ export function CategoryLandingClient({
         <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-6 space-y-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
             <Banknote className="h-4 w-4" aria-hidden="true" />
-            <h2>Financial Assistance</h2>
+            <h2>{language === "hi" ? "वित्तीय सहायता" : "Financial Assistance"}</h2>
           </div>
           <p className="text-sm text-slate-700 leading-relaxed">
             {category.financial_assistance_summary}
@@ -486,7 +557,7 @@ export function CategoryLandingClient({
           {financialHighlights.length > 0 && (
             <div className="pt-2 border-t border-slate-100 space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Typical Assistance by Listed Scheme
+                {language === "hi" ? "प्रमुख योजनाओं द्वारा प्रदान सहायता" : "Typical Assistance by Listed Scheme"}
               </p>
               <ul className="space-y-2">
                 {financialHighlights.map((item) => (
@@ -517,17 +588,19 @@ export function CategoryLandingClient({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
               <FileCheck2 className="h-4 w-4" aria-hidden="true" />
-              <h2>Required Documents</h2>
+              <h2>{ui.categoryLanding.documentsHeading}</h2>
             </div>
             <Link
               href="/documents"
               className="text-xs font-semibold text-[#1D4ED8] hover:underline"
             >
-              Open Document Checklist →
+              {language === "hi" ? "दस्तावेज चेकलिस्ट खोलें →" : "Open Document Checklist →"}
             </Link>
           </div>
           <p className="text-xs text-slate-600">
-            Standard proofs typically requested when applying across schemes in this category. Verify exact document formats on the official scheme page.
+            {language === "hi"
+              ? "इस श्रेणी में योजनाओं के लिए सामान्यतः मांगे जाने वाले मानक प्रमाण पत्र। सटीक प्रारूप के लिए योजना विवरण देखें।"
+              : "Standard proofs typically requested when applying across schemes in this category. Verify exact document formats on the official scheme page."}
           </p>
           <ul className="space-y-2">
             {aggregatedDocuments.map((doc, idx) => (
@@ -553,10 +626,12 @@ export function CategoryLandingClient({
         <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-6 space-y-4">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            <h2>Official Application Sources</h2>
+            <h2>{language === "hi" ? "आधिकारिक आवेदन स्रोत" : "Official Application Sources"}</h2>
           </div>
           <p className="text-xs text-slate-600">
-            GovtConnect links directly to government departments and official portals. Never pay unofficial middlemen to submit public benefit applications.
+            {language === "hi"
+              ? "GovtConnect सीधे सरकारी विभागों और आधिकारिक पोर्टलों से जोड़ता है। सार्वजनिक योजनाओं के लिए कभी किसी अनधिकृत दलाल को भुगतान न करें।"
+              : "GovtConnect links directly to government departments and official portals. Never pay unofficial middlemen to submit public benefit applications."}
           </p>
 
           {officialSources.length > 0 ? (
@@ -577,7 +652,11 @@ export function CategoryLandingClient({
                     </div>
                     <span className="text-[11px] font-medium text-slate-600 shrink-0">
                       {src.verificationStatus === "verified_official"
-                        ? "Verified Official"
+                        ? language === "hi"
+                          ? "सत्यापित आधिकारिक"
+                          : "Verified Official"
+                        : language === "hi"
+                        ? "संदर्भ रिकॉर्ड"
                         : "Reference Record"}
                     </span>
                   </div>
@@ -586,7 +665,7 @@ export function CategoryLandingClient({
                       href={`/schemes/${src.schemeSlug}`}
                       className="text-[#0F2744] hover:text-[#1D4ED8] hover:underline font-medium"
                     >
-                      Used by: {src.schemeName}
+                      {language === "hi" ? "उपयोगकर्ता योजना:" : "Used by:"} {src.schemeName}
                     </Link>
                     {src.url && (
                       <a
@@ -595,7 +674,7 @@ export function CategoryLandingClient({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] hover:underline"
                       >
-                        <span>Official Portal</span>
+                        <span>{language === "hi" ? "आधिकारिक पोर्टल" : "Official Portal"}</span>
                         <ExternalLink className="h-3 w-3" aria-hidden="true" />
                       </a>
                     )}
@@ -605,11 +684,23 @@ export function CategoryLandingClient({
             </ul>
           ) : (
             <p className="text-sm text-slate-600">
-              Visit{" "}
-              <Link href="/services" className="text-[#1D4ED8] font-semibold hover:underline">
-                Government Services & Assistance Centres
-              </Link>{" "}
-              for district and block helpdesks.
+              {language === "hi" ? (
+                <>
+                  जिला व प्रखंड सहायता डेस्क के लिए{" "}
+                  <Link href="/services" className="text-[#1D4ED8] font-semibold hover:underline">
+                    सरकारी सेवाएं और सहायता केंद्र
+                  </Link>{" "}
+                  देखें।
+                </>
+              ) : (
+                <>
+                  Visit{" "}
+                  <Link href="/services" className="text-[#1D4ED8] font-semibold hover:underline">
+                    Government Services & Assistance Centres
+                  </Link>{" "}
+                  for district and block helpdesks.
+                </>
+              )}
             </p>
           )}
         </div>
@@ -619,7 +710,7 @@ export function CategoryLandingClient({
       <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1D4ED8]">
           <HelpCircle className="h-4 w-4" aria-hidden="true" />
-          <h2>Frequently Asked Questions</h2>
+          <h2>{ui.categoryLanding.faqHeading}</h2>
         </div>
 
         <div className="divide-y divide-slate-100 border-t border-slate-100">
@@ -659,13 +750,13 @@ export function CategoryLandingClient({
         <section className="space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display text-xl font-bold text-[#0F2744]">
-              Related Categories
+              {ui.categoryLanding.relatedHeading}
             </h2>
             <Link
               href="/categories"
               className="text-xs font-semibold text-[#1D4ED8] hover:underline"
             >
-              View all categories →
+              {language === "hi" ? "सभी श्रेणियां देखें →" : "View all categories →"}
             </Link>
           </div>
 
@@ -682,7 +773,7 @@ export function CategoryLandingClient({
                       <CategoryIcon name={rel.icon_name} className="h-4 w-4" />
                     </span>
                     <span className="text-xs font-semibold text-[#1D4ED8] tabular-nums">
-                      {rel.matchedCount} schemes
+                      {rel.matchedCount} {ui.categoriesHub.schemesIndexed}
                     </span>
                   </div>
                   <h3 className="font-display text-sm font-bold text-[#0F2744]">
@@ -693,7 +784,7 @@ export function CategoryLandingClient({
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8]">
-                  <span>Explore</span>
+                  <span>{language === "hi" ? "अन्वेषण करें" : "Explore"}</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
               </Link>

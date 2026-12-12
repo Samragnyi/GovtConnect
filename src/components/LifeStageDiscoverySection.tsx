@@ -157,7 +157,9 @@ export function LifeStageDiscoverySection({
         <div className="space-y-1.5 max-w-3xl">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8]">
             <Compass className="h-4 w-4" aria-hidden="true" />
-            <span>Life-Stage Discovery</span>
+            <span>
+              {language === "hi" ? "जीवन-चरण खोज" : "Life-Stage Discovery"}
+            </span>
           </div>
           <h2
             id="life-stage-discovery-heading"
@@ -270,7 +272,7 @@ export function LifeStageDiscoverySection({
                 href={rec.eligibilityHref}
                 className="text-xs font-medium text-slate-600 hover:text-[#0F2744]"
               >
-                Check Rules
+                {language === "hi" ? "पात्रता नियम" : "Check Rules"}
               </Link>
             </div>
           </article>

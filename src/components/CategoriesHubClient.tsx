@@ -5,6 +5,9 @@ import Link from "next/link";
 import { ArrowRight, Search, Sparkles, X } from "lucide-react";
 import type { DiscoveryCategory } from "@/lib/types";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { useApp } from "@/components/AppProvider";
+import { localizeDiscoveryCategory, localizeScheme } from "@/lib/locales/helpers";
+import { SCHEMES_HI } from "@/lib/locales/catalog-schemes-hi";
 
 export interface CategoryHubItem {
   category: DiscoveryCategory;
@@ -13,10 +16,11 @@ export interface CategoryHubItem {
 }
 
 const HUB_GROUPS = [
-  { id: "all", label: "All Categories" },
+  { id: "all", labelEn: "All Categories", labelHi: "सभी श्रेणियां" },
   {
     id: "citizens",
-    label: "Citizens & Families",
+    labelEn: "Citizens & Families",
+    labelHi: "नागरिक एवं परिवार",
     slugs: [
       "students-education",
       "women-girls",
@@ -28,7 +32,8 @@ const HUB_GROUPS = [
   },
   {
     id: "livelihood",
-    label: "Livelihood & Rural",
+    labelEn: "Livelihood & Rural",
+    labelHi: "आजीविका एवं ग्रामीण कल्याण",
     slugs: [
       "farmers-agriculture",
       "youth-employment",
@@ -39,7 +44,8 @@ const HUB_GROUPS = [
   },
   {
     id: "welfare",
-    label: "Welfare, Health & Housing",
+    labelEn: "Welfare, Health & Housing",
+    labelHi: "स्वास्थ्य, आवास एवं सामाजिक कल्याण",
     slugs: [
       "healthcare-medical",
       "housing-infrastructure",
@@ -54,14 +60,28 @@ export function CategoriesHubClient({
 }: {
   items: CategoryHubItem[];
 }) {
+  const { language, ui } = useApp();
   const [query, setQuery] = useState("");
   const [activeGroup, setActiveGroup] = useState<string>("all");
+
+  const localizedItems = useMemo(() => {
+    return items.map(({ category, matchedCount, previewSchemes }) => ({
+      category: localizeDiscoveryCategory(category, language),
+      matchedCount,
+      previewSchemes: previewSchemes.map((s) => ({
+        ...s,
+        name: language === "hi" && SCHEMES_HI[s.scheme_id]?.name
+          ? SCHEMES_HI[s.scheme_id].name
+          : s.name,
+      })),
+    }));
+  }, [items, language]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const groupDef = HUB_GROUPS.find((g) => g.id === activeGroup);
 
-    return items.filter(({ category }) => {
+    return localizedItems.filter(({ category }) => {
       if (groupDef && "slugs" in groupDef) {
         const knownSlugs: readonly string[] = groupDef.slugs;
         if (!knownSlugs.includes(category.slug)) {
@@ -81,7 +101,7 @@ export function CategoriesHubClient({
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [items, query, activeGroup]);
+  }, [localizedItems, query, activeGroup]);
 
   return (
     <div className="space-y-6">
@@ -97,15 +117,15 @@ export function CategoriesHubClient({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              aria-label="Filter benefit categories or subcategories"
-              placeholder="Filter categories or sub-topics (e.g., scholarships, maternity, irrigation, MSME)..."
+              aria-label={language === "hi" ? "श्रेणी या विषय खोजें" : "Filter benefit categories or subcategories"}
+              placeholder={ui.categoriesHub.searchPlaceholder}
               className="w-full min-h-[44px] rounded-lg border border-slate-200 bg-white pl-10 pr-9 py-2 text-sm text-[#0F2744] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label="Clear category search"
+                aria-label={language === "hi" ? "खोज साफ़ करें" : "Clear category search"}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -114,14 +134,24 @@ export function CategoriesHubClient({
           </div>
 
           <p className="text-xs font-medium text-slate-600 tabular-nums shrink-0">
-            Showing <strong className="text-[#0F2744]">{filtered.length}</strong> of{" "}
-            <strong className="text-[#0F2744]">{items.length}</strong> discovery categories
+            {language === "hi" ? (
+              <>
+                <strong className="text-[#0F2744]">{filtered.length}</strong> /{" "}
+                <strong className="text-[#0F2744]">{items.length}</strong> श्रेणियां दिखाई जा रही हैं
+              </>
+            ) : (
+              <>
+                Showing <strong className="text-[#0F2744]">{filtered.length}</strong> of{" "}
+                <strong className="text-[#0F2744]">{items.length}</strong> discovery categories
+              </>
+            )}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100">
           {HUB_GROUPS.map((grp) => {
             const isActive = activeGroup === grp.id;
+            const label = language === "hi" ? grp.labelHi : grp.labelEn;
             return (
               <button
                 key={grp.id}
@@ -133,7 +163,7 @@ export function CategoriesHubClient({
                     : "border-slate-200 bg-slate-50 text-[#0F2744] hover:border-blue-300 hover:bg-[#F5F9FF]"
                 }`}
               >
-                {grp.label}
+                {label}
               </button>
             );
           })}
@@ -144,10 +174,12 @@ export function CategoriesHubClient({
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center space-y-3">
           <p className="font-display text-lg font-bold text-[#0F2744]">
-            No matching categories found
+            {ui.categoriesHub.noCategoriesMatch}
           </p>
           <p className="text-sm text-slate-600 max-w-md mx-auto">
-            Try clearing your filter or search directly across all government benefits in the Scheme Explorer.
+            {language === "hi"
+              ? "फ़िल्टर साफ़ करें या योजना एक्सप्लोरर में सीधे खोजें।"
+              : "Try clearing your filter or search directly across all government benefits in the Scheme Explorer."}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <button
@@ -158,13 +190,13 @@ export function CategoriesHubClient({
               }}
               className="min-h-[40px] rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
             >
-              Show all categories
+              {language === "hi" ? "सभी श्रेणियां दिखाएं" : "Show all categories"}
             </button>
             <Link
               href="/schemes"
               className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0F2744] hover:border-blue-300"
             >
-              Explore All Schemes
+              {ui.categoriesHub.allSchemesLink}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -197,7 +229,7 @@ export function CategoriesHubClient({
                     </div>
                   </div>
                   <span className="text-xs font-bold text-[#1D4ED8] tabular-nums shrink-0 pt-0.5">
-                    {matchedCount} {matchedCount === 1 ? "scheme" : "schemes"}
+                    {matchedCount} {ui.categoriesHub.schemesIndexed}
                   </span>
                 </div>
 
@@ -209,7 +241,7 @@ export function CategoriesHubClient({
                 {cat.subcategories.length > 0 && (
                   <div className="pt-2 border-t border-slate-100 space-y-1.5">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                      Explore Subcategories ({cat.subcategories.length})
+                      {ui.categoriesHub.subcategoriesLabel} ({cat.subcategories.length})
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {cat.subcategories.slice(0, 4).map((sub) => (
@@ -226,7 +258,7 @@ export function CategoriesHubClient({
                           href={`/categories/${cat.slug}`}
                           className="rounded-md px-2 py-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline"
                         >
-                          +{cat.subcategories.length - 4} more
+                          +{cat.subcategories.length - 4} {language === "hi" ? "और" : "more"}
                         </Link>
                       )}
                     </div>
@@ -237,7 +269,7 @@ export function CategoriesHubClient({
                 {previewSchemes.length > 0 && (
                   <div className="space-y-1">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                      Key Programs
+                      {language === "hi" ? "प्रमुख योजनाएं" : "Key Programs"}
                     </p>
                     <ul className="space-y-1">
                       {previewSchemes.slice(0, 2).map((s) => (
@@ -261,13 +293,13 @@ export function CategoriesHubClient({
                   className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-[#1D4ED8]"
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  Check Eligibility
+                  {language === "hi" ? "पात्रता जांचें" : "Check Eligibility"}
                 </Link>
                 <Link
                   href={`/categories/${cat.slug}`}
                   className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] whitespace-nowrap"
                 >
-                  <span>Explore Category</span>
+                  <span>{ui.categoriesHub.exploreCategory}</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>

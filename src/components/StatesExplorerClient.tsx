@@ -30,6 +30,12 @@ import { LocationFiltersBar } from "@/components/LocationFiltersBar";
 import { FacilityMapExplorer } from "@/components/FacilityMapExplorer";
 import { SchemeCard } from "@/components/SchemeCard";
 import { useApp } from "@/components/AppProvider";
+import {
+  localizeDistrictName,
+  localizeOption,
+  localizeStateName,
+  localizeStateProfile,
+} from "@/lib/locales/helpers";
 
 interface StatesExplorerSnapshot {
   filters: LocationExplorerFilterState;
@@ -47,8 +53,10 @@ export function StatesExplorerClient({
   initialState?: string;
   initialDistrict?: string;
 }) {
-  const { isClientHydrated, currentNavId, getEntryPageState, setEntryPageState } =
+  const { isClientHydrated, currentNavId, getEntryPageState, setEntryPageState, language } =
     useApp();
+  const isHi = language === "hi";
+
   const initialSaved = isClientHydrated
     ? getEntryPageState<StatesExplorerSnapshot>("states_v2")
     : null;
@@ -94,24 +102,28 @@ export function StatesExplorerClient({
     [filters.state]
   );
 
-  const stateProfile = useMemo(
+  const rawStateProfile = useMemo(
     () => getStateProfileByName(stateObj.name)!,
     [stateObj.name]
   );
+
+  const stateProfile = useMemo(
+    () => localizeStateProfile(rawStateProfile, language),
+    [rawStateProfile, language]
+  );
+
+  const stateLocName = localizeStateName(stateObj.name, language);
+  const districtLocName =
+    filters.district === "All"
+      ? isHi
+        ? "सभी जिले"
+        : "All Districts"
+      : localizeDistrictName(filters.district, language);
 
   const localBodies = useMemo(
     () => getSupportedLocalBodies(stateObj.name, filters.district),
     [stateObj.name, filters.district]
   );
-
-  const filteredStatesList = useMemo(() => {
-    const q = stateSearch.trim().toLowerCase();
-    if (!q) return INDIAN_STATES_AND_UTS;
-    return INDIAN_STATES_AND_UTS.filter(
-      (s) =>
-        s.name.toLowerCase().includes(q) || s.code.toLowerCase().includes(q)
-    );
-  }, [stateSearch]);
 
   const availableDepartments = useMemo(() => {
     const set = new Set<string>();
@@ -131,11 +143,6 @@ export function StatesExplorerClient({
     [schemes, filters]
   );
 
-  const pillars = useMemo(
-    () => buildStateEightPillars(stateProfile, schemes, allFacilities),
-    [stateProfile, schemes, allFacilities]
-  );
-
   const facilitySummary = useMemo(
     () =>
       filterFacilitiesByLocation(allFacilities, {
@@ -143,38 +150,50 @@ export function StatesExplorerClient({
         district: filters.district,
         blockOrMunicipality: filters.blockOrMunicipality,
         areaType: filters.areaType,
+        facilityType: "All",
+        includeNationalLocators: false,
       }),
-    [
-      allFacilities,
-      stateObj.name,
-      filters.district,
-      filters.blockOrMunicipality,
-      filters.areaType,
-    ]
+    [allFacilities, stateObj.name, filters]
   );
 
-  function handleSelectState(stateName: string) {
+  const pillars = useMemo(
+    () => buildStateEightPillars(schemes, allFacilities, stateObj.name),
+    [schemes, allFacilities, stateObj.name]
+  );
+
+  const filteredStatesList = useMemo(() => {
+    const q = stateSearch.trim().toLowerCase();
+    if (!q) return INDIAN_STATES_AND_UTS;
+    return INDIAN_STATES_AND_UTS.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        localizeStateName(s.name, language).toLowerCase().includes(q) ||
+        s.code.toLowerCase().includes(q) ||
+        s.districts.some((d) => d.toLowerCase().includes(q))
+    );
+  }, [stateSearch, language]);
+
+  function handleSelectState(name: string) {
     setFilters((prev) => ({
       ...prev,
-      state: stateName,
+      state: name,
       district: "All",
       blockOrMunicipality: "All",
-      department: "All",
     }));
   }
 
   function handleResetFilters() {
-    setFilters((prev) => ({
+    setFilters({
       ...DEFAULT_LOCATION_FILTERS,
-      state: prev.state,
-      district: prev.district,
-    }));
+      state: stateObj.name,
+      district: "All",
+    });
   }
 
   return (
-    <div className="space-y-8">
-      {/* Main Interactive Interface: Map + Location Selector Panel */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+    <div className="space-y-6">
+      {/* Interactive Map of India + Selected State Command Card */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7">
           <IndiaInteractiveMap
             selectedState={stateObj.name}
@@ -182,27 +201,39 @@ export function StatesExplorerClient({
           />
         </div>
 
-        {/* Location Selection & State Summary Panel */}
-        <aside className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between gap-5">
-          <div className="space-y-4">
-            <div>
-              <p className="text-xs text-slate-500">
-                {stateProfile.type} · {stateProfile.region} Region · Capital:{" "}
-                {stateProfile.capital}
-              </p>
-              <h2 className="mt-1 font-display text-2xl font-bold text-[#0F2744]">
-                {stateProfile.name}
-              </h2>
-              <p className="mt-1 text-xs font-medium text-[#1D4ED8] flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <aside
+          aria-labelledby="selected-state-card-heading"
+          className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4"
+        >
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold uppercase tracking-wider text-[#1D4ED8]">
+                {stateProfile.region} · {stateProfile.type}
+              </span>
+              <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{stateProfile.pilotStatus}</span>
+              </span>
+            </div>
+
+            <h2
+              id="selected-state-card-heading"
+              className="font-display text-2xl font-bold text-[#0F2744] leading-tight"
+            >
+              {stateProfile.name}
+            </h2>
+
+            <div className="space-y-1">
+              <p className="text-xs text-slate-500">
+                {isHi ? "राजधानी:" : "Capital:"} <strong className="text-[#0F2744]">{stateProfile.capital}</strong> ·{" "}
+                {isHi ? "कुल जिले:" : "Districts:"} <strong className="text-[#0F2744]">{stateObj.districts.length}</strong>
               </p>
               <p className="mt-2 text-xs text-slate-600 leading-relaxed">
                 {stateProfile.overview}
               </p>
             </div>
 
-            {/* Quick State Search + State/District/Block/Rural-Urban Controls */}
+            {/* Quick State Search + Controls */}
             <div className="space-y-3 pt-3 border-t border-slate-100">
               <div className="relative">
                 <Search
@@ -212,12 +243,13 @@ export function StatesExplorerClient({
                 <input
                   type="search"
                   value={stateSearch}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setStateSearch(val);
-                  }}
-                  placeholder="Quick filter 28 States & 8 UTs..."
-                  aria-label="Quick filter states and union territories"
+                  onChange={(e) => setStateSearch(e.target.value)}
+                  placeholder={
+                    isHi
+                      ? "28 राज्यों और 8 केंद्र शासित प्रदेशों में खोजें..."
+                      : "Quick filter 28 States & 8 UTs..."
+                  }
+                  aria-label={isHi ? "राज्य खोजें" : "Quick filter states and union territories"}
                   className="w-full min-h-[38px] rounded-lg border border-slate-200 pl-8 pr-3 py-1.5 text-xs focus:border-[#1D4ED8] focus:outline-none"
                 />
               </div>
@@ -226,7 +258,7 @@ export function StatesExplorerClient({
                 <div className="max-h-36 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
                   {filteredStatesList.length === 0 ? (
                     <p className="px-3 py-2 text-xs text-slate-500">
-                      No matching state or union territory found.
+                      {isHi ? "कोई राज्य या यूटी नहीं मिला।" : "No matching state or union territory found."}
                     </p>
                   ) : (
                     filteredStatesList.map((st) => (
@@ -239,7 +271,9 @@ export function StatesExplorerClient({
                         }}
                         className="w-full px-3 py-2 text-left text-xs hover:bg-[#F5F9FF] flex items-center justify-between cursor-pointer"
                       >
-                        <span className="font-medium text-[#0F2744]">{st.name}</span>
+                        <span className="font-medium text-[#0F2744]">
+                          {localizeStateName(st.name, language)}
+                        </span>
                         <span className="text-slate-500">{st.code}</span>
                       </button>
                     ))
@@ -253,7 +287,7 @@ export function StatesExplorerClient({
                     htmlFor="explorer-state-select"
                     className="block text-xs font-medium text-slate-600 mb-1"
                   >
-                    State / UT
+                    {isHi ? "राज्य / केंद्र शासित" : "State / UT"}
                   </label>
                   <select
                     id="explorer-state-select"
@@ -263,7 +297,7 @@ export function StatesExplorerClient({
                   >
                     {INDIAN_STATES_AND_UTS.map((s) => (
                       <option key={s.code} value={s.name}>
-                        {s.name}
+                        {localizeStateName(s.name, language)}
                       </option>
                     ))}
                   </select>
@@ -274,7 +308,7 @@ export function StatesExplorerClient({
                     htmlFor="explorer-district-select"
                     className="block text-xs font-medium text-slate-600 mb-1"
                   >
-                    District ({stateObj.districts.length})
+                    {isHi ? `जिला (${stateObj.districts.length})` : `District (${stateObj.districts.length})`}
                   </label>
                   <select
                     id="explorer-district-select"
@@ -288,10 +322,10 @@ export function StatesExplorerClient({
                     }
                     className="w-full min-h-[40px] rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
                   >
-                    <option value="All">All Districts</option>
+                    <option value="All">{isHi ? "सभी जिले" : "All Districts"}</option>
                     {stateObj.districts.map((d) => (
                       <option key={d} value={d}>
-                        {d}
+                        {localizeDistrictName(d, language)}
                       </option>
                     ))}
                   </select>
@@ -305,7 +339,7 @@ export function StatesExplorerClient({
                     htmlFor="explorer-local-body-select"
                     className="block text-xs font-medium text-slate-600 mb-1"
                   >
-                    Block / Municipality
+                    {isHi ? "प्रखंड / नगर पालिका" : "Block / Municipality"}
                   </label>
                   <select
                     id="explorer-local-body-select"
@@ -324,15 +358,23 @@ export function StatesExplorerClient({
                     className="w-full min-h-[40px] rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
                   >
                     {filters.district === "All" ? (
-                      <option value="All">Select a district first</option>
+                      <option value="All">
+                        {isHi ? "पहले एक जिला चुनें" : "Select a district first"}
+                      </option>
                     ) : localBodies.length === 0 ? (
-                      <option value="All">Not mapped yet</option>
+                      <option value="All">
+                        {isHi ? "अभी मैप नहीं हुआ" : "Not mapped yet"}
+                      </option>
                     ) : (
                       <>
-                        <option value="All">All Blocks / ULBs ({localBodies.length})</option>
+                        <option value="All">
+                          {isHi
+                            ? `सभी प्रखंड / शहरी निकाय (${localBodies.length})`
+                            : `All Blocks / ULBs (${localBodies.length})`}
+                        </option>
                         {localBodies.map((lb) => (
                           <option key={lb.name} value={lb.name}>
-                            {lb.name}
+                            {localizeDistrictName(lb.name, language)}
                           </option>
                         ))}
                       </>
@@ -342,30 +384,37 @@ export function StatesExplorerClient({
 
                 <div>
                   <span className="block text-xs font-medium text-slate-600 mb-1">
-                    Area Type
+                    {isHi ? "क्षेत्र प्रकार" : "Area Type"}
                   </span>
                   <div
                     className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1 min-h-[40px]"
                     role="group"
-                    aria-label="Rural or urban area selector"
+                    aria-label={isHi ? "क्षेत्र प्रकार चुनें" : "Rural or urban area selector"}
                   >
-                    {(["all", "rural", "urban"] as const).map((area) => {
-                      const active = filters.areaType === area;
+                    {[
+                      { val: "all", en: "Both", hi: "दोनों" },
+                      { val: "rural", en: "Rural", hi: "ग्रामीण" },
+                      { val: "urban", en: "Urban", hi: "शहरी" },
+                    ].map((area) => {
+                      const active = filters.areaType === area.val;
                       return (
                         <button
-                          key={area}
+                          key={area.val}
                           type="button"
                           onClick={() =>
-                            setFilters((prev) => ({ ...prev, areaType: area }))
+                            setFilters((prev) => ({
+                              ...prev,
+                              areaType: area.val as any,
+                            }))
                           }
                           aria-pressed={active}
-                          className={`rounded-md px-2 py-1 text-xs font-medium capitalize transition-colors cursor-pointer ${
+                          className={`rounded-md px-2 py-1 text-xs font-medium transition-colors cursor-pointer ${
                             active
                               ? "bg-white text-[#0F2744] shadow-sm font-semibold"
                               : "text-slate-600 hover:text-[#0F2744]"
                           }`}
                         >
-                          {area === "all" ? "Both" : area}
+                          {isHi ? area.hi : area.en}
                         </button>
                       );
                     })}
@@ -377,19 +426,19 @@ export function StatesExplorerClient({
             {/* Key Counts Strip */}
             <dl className="grid grid-cols-3 gap-3 pt-3 border-t border-slate-100 text-xs">
               <div>
-                <dt className="text-slate-500">State Schemes</dt>
+                <dt className="text-slate-500">{isHi ? "राज्य योजनाएं" : "State Schemes"}</dt>
                 <dd className="mt-0.5 text-base font-bold text-[#0F2744] tabular-nums">
                   {pillars.stateSpecificSchemes.length}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">Total Matching</dt>
+                <dt className="text-slate-500">{isHi ? "कुल योजनाएं" : "Total Matching"}</dt>
                 <dd className="mt-0.5 text-base font-bold text-[#0F2744] tabular-nums">
                   {filteredSchemes.length}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500">Mapped Facilities</dt>
+                <dt className="text-slate-500">{isHi ? "मानचित्रित केंद्र" : "Mapped Facilities"}</dt>
                 <dd className="mt-0.5 text-base font-bold text-[#0F2744] tabular-nums">
                   {facilitySummary.localFacilities.length}
                 </dd>
@@ -402,7 +451,7 @@ export function StatesExplorerClient({
               href={`/states/${stateProfile.slug}`}
               className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
             >
-              <span>Open {stateProfile.name} State Page</span>
+              <span>{isHi ? `${stateLocName} राज्य पृष्ठ खोलें` : `Open ${stateProfile.name} State Page`}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
 
@@ -412,11 +461,15 @@ export function StatesExplorerClient({
                   href={`/states/${stateProfile.slug}/${slugifyPlace(filters.district)}`}
                   className="font-semibold text-[#1D4ED8] hover:underline"
                 >
-                  Open {filters.district} District Page →
+                  {isHi
+                    ? `${districtLocName} जिला पृष्ठ खोलें →`
+                    : `Open ${filters.district} District Page →`}
                 </Link>
               ) : (
                 <span className="text-slate-500">
-                  Select a district to open its dedicated page
+                  {isHi
+                    ? "समर्पित पृष्ठ खोलने के लिए एक जिला चुनें"
+                    : "Select a district to open its dedicated page"}
                 </span>
               )}
 
@@ -427,7 +480,7 @@ export function StatesExplorerClient({
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-[#1D4ED8]"
                 >
-                  <span>Official Portal</span>
+                  <span>{isHi ? "आधिकारिक पोर्टल" : "Official Portal"}</span>
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
               )}
@@ -447,17 +500,25 @@ export function StatesExplorerClient({
               id="state-pillars-preview"
               className="font-display text-lg font-bold text-[#0F2744]"
             >
-              {stateProfile.name} — Benefits &amp; Institutional Snapshot
+              {isHi
+                ? `${stateLocName} — लाभ एवं संस्थागत अवलोकन`
+                : `${stateProfile.name} — Benefits & Institutional Snapshot`}
             </h2>
             <p className="text-xs text-slate-600">
-              Dedicated state overview across departments, welfare, scholarships, healthcare, employment, housing, and agriculture.
+              {isHi
+                ? "विभिन्न विभागों, समाज कल्याण, छात्रवृत्ति, स्वास्थ्य सेवा, रोजगार, आवास और कृषि का समर्पित राज्य सारांश।"
+                : "Dedicated state overview across departments, welfare, scholarships, healthcare, employment, housing, and agriculture."}
             </p>
           </div>
           <Link
             href={`/states/${stateProfile.slug}`}
             className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
           >
-            <span>Explore Full {stateProfile.name} State Page</span>
+            <span>
+              {isHi
+                ? `संपूर्ण ${stateLocName} राज्य पृष्ठ देखें`
+                : `Explore Full ${stateProfile.name} State Page`}
+            </span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>
@@ -467,7 +528,7 @@ export function StatesExplorerClient({
             href={`/states/${stateProfile.slug}#state-schemes`}
             className="rounded-lg border border-slate-200 p-3 hover:border-blue-300 transition-colors"
           >
-            <p className="text-slate-500">State-Specific Schemes</p>
+            <p className="text-slate-500">{isHi ? "राज्य-विशिष्ट योजनाएं" : "State-Specific Schemes"}</p>
             <p className="mt-1 font-display text-lg font-bold text-[#0F2744] tabular-nums">
               {pillars.stateSpecificSchemes.length}
             </p>
@@ -476,7 +537,7 @@ export function StatesExplorerClient({
             href={`/states/${stateProfile.slug}#state-departments`}
             className="rounded-lg border border-slate-200 p-3 hover:border-blue-300 transition-colors"
           >
-            <p className="text-slate-500">State Departments</p>
+            <p className="text-slate-500">{isHi ? "राज्य विभाग" : "State Departments"}</p>
             <p className="mt-1 font-display text-lg font-bold text-[#0F2744] tabular-nums">
               {pillars.departments.length}
             </p>
@@ -485,7 +546,7 @@ export function StatesExplorerClient({
             href={`/states/${stateProfile.slug}#public-welfare`}
             className="rounded-lg border border-slate-200 p-3 hover:border-blue-300 transition-colors"
           >
-            <p className="text-slate-500">Public Welfare Services</p>
+            <p className="text-slate-500">{isHi ? "सार्वजनिक कल्याण सेवाएं" : "Public Welfare Services"}</p>
             <p className="mt-1 font-display text-lg font-bold text-[#0F2744] tabular-nums">
               {pillars.publicWelfareSchemes.length}
             </p>
@@ -494,7 +555,7 @@ export function StatesExplorerClient({
             href={`/states/${stateProfile.slug}#scholarships`}
             className="rounded-lg border border-slate-200 p-3 hover:border-blue-300 transition-colors"
           >
-            <p className="text-slate-500">Scholarships</p>
+            <p className="text-slate-500">{isHi ? "छात्रवृत्तियां" : "Scholarships"}</p>
             <p className="mt-1 font-display text-lg font-bold text-[#0F2744] tabular-nums">
               {pillars.scholarshipSchemes.length}
             </p>
@@ -503,16 +564,16 @@ export function StatesExplorerClient({
             href={`/states/${stateProfile.slug}#healthcare`}
             className="rounded-lg border border-slate-200 p-3 hover:border-blue-300 transition-colors"
           >
-            <p className="text-slate-500">Healthcare Facilities &amp; Cover</p>
+            <p className="text-slate-500">{isHi ? "स्वास्थ्य सुविधाएं व सुरक्षा" : "Healthcare Facilities & Cover"}</p>
             <p className="mt-1 font-display text-lg font-bold text-[#0F2744] tabular-nums">
-              {pillars.healthcareFacilities.length} facilities · {pillars.healthcareSchemes.length} schemes
+              {pillars.healthcareFacilities.length} {isHi ? "केंद्र" : "facilities"} · {pillars.healthcareSchemes.length} {isHi ? "योजनाएं" : "schemes"}
             </p>
           </Link>
           <Link
             href={`/states/${stateProfile.slug}#employment`}
             className="rounded-lg border border-slate-200 p-3 hover:border-blue-300 transition-colors"
           >
-            <p className="text-slate-500">Employment Programs</p>
+            <p className="text-slate-500">{isHi ? "रोजगार कार्यक्रम" : "Employment Programs"}</p>
             <p className="mt-1 font-display text-lg font-bold text-[#0F2744] tabular-nums">
               {pillars.employmentSchemes.length}
             </p>
@@ -521,7 +582,7 @@ export function StatesExplorerClient({
             href={`/states/${stateProfile.slug}#housing`}
             className="rounded-lg border border-slate-200 p-3 hover:border-blue-300 transition-colors"
           >
-            <p className="text-slate-500">Housing Support</p>
+            <p className="text-slate-500">{isHi ? "आवास सहायता" : "Housing Support"}</p>
             <p className="mt-1 font-display text-lg font-bold text-[#0F2744] tabular-nums">
               {pillars.housingSchemes.length}
             </p>
@@ -530,7 +591,7 @@ export function StatesExplorerClient({
             href={`/states/${stateProfile.slug}#agriculture`}
             className="rounded-lg border border-slate-200 p-3 hover:border-blue-300 transition-colors"
           >
-            <p className="text-slate-500">Agriculture Assistance</p>
+            <p className="text-slate-500">{isHi ? "कृषि सहायता" : "Agriculture Assistance"}</p>
             <p className="mt-1 font-display text-lg font-bold text-[#0F2744] tabular-nums">
               {pillars.agricultureSchemes.length}
             </p>
@@ -563,40 +624,45 @@ export function StatesExplorerClient({
               id="filtered-schemes-heading"
               className="font-display text-xl font-bold text-[#0F2744]"
             >
-              Applicable Schemes in{" "}
-              {filters.district !== "All"
-                ? `${filters.district}, ${stateObj.name}`
-                : stateObj.name}{" "}
+              {isHi
+                ? `${filters.district !== "All" ? `${districtLocName}, ${stateLocName}` : stateLocName} में लागू योजनाएं`
+                : `Applicable Schemes in ${filters.district !== "All" ? `${filters.district}, ${stateObj.name}` : stateObj.name}`}{" "}
               <span className="tabular-nums text-slate-500 font-normal">
                 ({filteredSchemes.length})
               </span>
             </h2>
             <p className="text-xs text-slate-600">
-              Showing Central (All-India) programs alongside verified State and District schemes matching your filters.
+              {isHi
+                ? "आपके फ़िल्टर के अनुसार केंद्रीय (अखिल भारतीय) योजनाओं के साथ-साथ सत्यापित राज्य व जिला योजनाएं दिखाई जा रही हैं।"
+                : "Showing Central (All-India) programs alongside verified State and District schemes matching your filters."}
             </p>
           </div>
           <Link
             href={`/eligibility?state=${encodeURIComponent(stateObj.name)}`}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0F2744] hover:bg-slate-50"
           >
-            Check Personal Eligibility →
+            {isHi ? "व्यक्तिगत पात्रता जांचें →" : "Check Personal Eligibility →"}
           </Link>
         </div>
 
         {filteredSchemes.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-3">
             <p className="text-sm font-semibold text-[#0F2744]">
-              No schemes match your current combination of location and eligibility filters.
+              {isHi
+                ? "वर्तमान स्थान व पात्रता फ़िल्टर से कोई योजना मेल नहीं खाती।"
+                : "No schemes match your current combination of location and eligibility filters."}
             </p>
             <p className="text-xs text-slate-600 max-w-md mx-auto">
-              Try resetting your category, department, target beneficiary, or rural/urban filter to view all Central and State benefits available in {stateObj.name}.
+              {isHi
+                ? `${stateLocName} में उपलब्ध सभी लाभ देखने के लिए श्रेणी, विभाग या क्षेत्र फ़िल्टर साफ़ करें।`
+                : `Try resetting your category, department, target beneficiary, or rural/urban filter to view all Central and State benefits available in ${stateObj.name}.`}
             </p>
             <button
               type="button"
               onClick={handleResetFilters}
               className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
             >
-              Clear all filters
+              {isHi ? "सभी फ़िल्टर हटाएं" : "Clear all filters"}
             </button>
           </div>
         ) : (
@@ -621,11 +687,15 @@ export function StatesExplorerClient({
             >
               <Building2 className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
               <span>
-                District Pages in {stateObj.name} ({stateObj.districts.length})
+                {isHi
+                  ? `${stateLocName} के जिला पृष्ठ (${stateObj.districts.length})`
+                  : `District Pages in ${stateObj.name} (${stateObj.districts.length})`}
               </span>
             </h2>
             <p className="text-xs text-slate-600">
-              Select any district to inspect district-level schemes, block/municipality coverage, and verified public-service locations.
+              {isHi
+                ? "जिला-स्तरीय योजनाएं, प्रखंड/नगर पालिका कवरेज और सत्यापित नागरिक सेवा स्थल देखने के लिए किसी जिले का चयन करें।"
+                : "Select any district to inspect district-level schemes, block/municipality coverage, and verified public-service locations."}
             </p>
           </div>
         </div>
@@ -649,11 +719,21 @@ export function StatesExplorerClient({
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-[#0F2744] truncate flex items-center gap-1.5">
                     <MapPin className="h-3 w-3 text-[#1D4ED8] shrink-0" aria-hidden="true" />
-                    <span className="truncate">{dist}</span>
+                    <span className="truncate">{localizeDistrictName(dist, language)}</span>
                   </p>
                   <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                    {facCount > 0 ? `${facCount} facilities` : "Central + State"}
-                    {localCount > 0 ? ` · ${localCount} ULB/Blocks` : ""}
+                    {facCount > 0
+                      ? isHi
+                        ? `${facCount} केंद्र`
+                        : `${facCount} facilities`
+                      : isHi
+                      ? "केंद्रीय + राज्य"
+                      : "Central + State"}
+                    {localCount > 0
+                      ? isHi
+                        ? ` · ${localCount} निकाय/प्रखंड`
+                        : ` · ${localCount} ULB/Blocks`
+                      : ""}
                   </p>
                 </div>
                 <ArrowRight className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />

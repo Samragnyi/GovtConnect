@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { listSchemes, listServiceCenters } from "@/lib/db";
 import { StatesExplorerClient } from "@/components/StatesExplorerClient";
+import { StatesExplorerHeader } from "@/components/StatesExplorerHeader";
 import { INDIAN_STATES_AND_UTS } from "@/lib/constants/geography";
 
 export const dynamic = "force-dynamic";
@@ -28,17 +29,7 @@ export default async function StatesPage({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-      <header className="space-y-2">
-        <p className="text-xs text-slate-600">
-          Location-Based Benefits Discovery · 28 States &amp; 8 Union Territories · Map &amp; List Views
-        </p>
-        <h1 className="font-display text-3xl font-bold text-[#0F2744] text-balance">
-          State &amp; District Explorer
-        </h1>
-        <p className="text-sm text-slate-600 max-w-3xl leading-relaxed">
-          Select any Indian State or Union Territory on the interactive map, drill down to your District and Block or Municipality (where mapped), choose Rural or Urban applicability, and inspect verified public hospitals, schools, facilitation centres, and government offices.
-        </p>
-      </header>
+      <StatesExplorerHeader />
 
       <StatesExplorerClient
         schemes={schemes}

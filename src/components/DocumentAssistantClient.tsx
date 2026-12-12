@@ -24,6 +24,12 @@ import {
 import type { Scheme } from "@/lib/types";
 import { getSchemeAssistantData } from "@/lib/document-assistant";
 import { useApp } from "@/components/AppProvider";
+import {
+  localizeDocumentAssistantData,
+  localizeOption,
+  localizeScheme,
+  localizeStateName,
+} from "@/lib/locales/helpers";
 
 interface SavedAppRef {
   referenceNumber: string;
@@ -38,7 +44,8 @@ export function DocumentAssistantClient({
   initialSchemes: Scheme[];
   initialSelectedId?: string;
 }) {
-  const { user, notify } = useApp();
+  const { user, notify, language, ui } = useApp();
+  const isHi = language === "hi";
 
   const [selectedSchemeId, setSelectedSchemeId] = useState<string>(() => {
     if (typeof window !== "undefined") {
@@ -98,7 +105,7 @@ export function DocumentAssistantClient({
       }
 
       try {
-        const rawRefs = localStorage.getItem("gc_saved_app_refs");
+        const rawRefs = localStorage.getItem("gc_application_references");
         if (rawRefs) {
           setAppRefs(JSON.parse(rawRefs) as Record<string, SavedAppRef>);
         }
@@ -110,17 +117,23 @@ export function DocumentAssistantClient({
     loadProgress();
   }, [user]);
 
-  const currentScheme = useMemo(
+  const rawCurrentScheme = useMemo(
     () =>
       initialSchemes.find((s) => s.scheme_id === selectedSchemeId) ||
       initialSchemes[0],
     [initialSchemes, selectedSchemeId]
   );
 
+  const currentScheme = useMemo(
+    () => localizeScheme(rawCurrentScheme, language),
+    [rawCurrentScheme, language]
+  );
+
   const assistantData = useMemo(() => {
-    if (!currentScheme) return null;
-    return getSchemeAssistantData(currentScheme);
-  }, [currentScheme]);
+    if (!rawCurrentScheme) return null;
+    const base = getSchemeAssistantData(rawCurrentScheme);
+    return localizeDocumentAssistantData(rawCurrentScheme, base, language);
+  }, [rawCurrentScheme, language]);
 
   const activeSavedRef = currentScheme ? appRefs[currentScheme.scheme_id] : undefined;
   const activeDraftRef = currentScheme ? editedRefInputs[currentScheme.scheme_id] : undefined;
@@ -166,7 +179,6 @@ export function DocumentAssistantClient({
     });
 
     if (user) {
-      // Key format: scheme_id::document_name or scheme_id::step::1
       const parts = key.split("::");
       const docName = parts.slice(1).join("::");
       try {
@@ -180,7 +192,10 @@ export function DocumentAssistantClient({
           }),
         });
       } catch {
-        notify("Failed to sync status with your account.", "error");
+        notify(
+          isHi ? "आपके खाते के साथ स्थिति सिंक करने में समस्या हुई।" : "Failed to sync status with your account.",
+          "error"
+        );
       }
     }
   }
@@ -201,7 +216,11 @@ export function DocumentAssistantClient({
     }
     notify(
       ready
-        ? `All ${totalDocs} documents marked as prepared.`
+        ? isHi
+          ? `सभी ${totalDocs} दस्तावेज तैयार चिह्नित किए गए।`
+          : `All ${totalDocs} documents marked as prepared.`
+        : isHi
+        ? `${currentScheme.name} के लिए चेकलिस्ट रीसेट की गई।`
         : `Checklist reset for ${currentScheme.name}.`,
       "success"
     );
@@ -212,61 +231,62 @@ export function DocumentAssistantClient({
     if (!currentScheme) return;
     const trimmed = currentRefNumber.trim();
     if (!trimmed) {
-      notify("Please enter an Application ID or Reference Number.", "error");
+      notify(
+        isHi
+          ? "कृपया आवेदन आईडी अथवा संदर्भ संख्या दर्ज करें।"
+          : "Please enter an Application ID or Reference Number.",
+        "error"
+      );
       return;
     }
 
     const newRecord: SavedAppRef = {
       referenceNumber: trimmed,
       notes: currentRefNotes.trim(),
-      savedAt: new Date().toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      }),
+      savedAt: new Date().toISOString().slice(0, 10),
     };
 
-    const nextAppRefs = {
-      ...appRefs,
-      [currentScheme.scheme_id]: newRecord,
-    };
-    setAppRefs(nextAppRefs);
-
+    const updated = { ...appRefs, [currentScheme.scheme_id]: newRecord };
+    setAppRefs(updated);
     try {
-      localStorage.setItem("gc_saved_app_refs", JSON.stringify(nextAppRefs));
+      localStorage.setItem("gc_application_references", JSON.stringify(updated));
+      setRefSaveSuccess(true);
+      setTimeout(() => setRefSaveSuccess(false), 4000);
+      notify(
+        isHi
+          ? `${currentScheme.name} के लिए आवेदन संदर्भ सुरक्षित सहेज लिया गया।`
+          : `Saved application reference for ${currentScheme.name}.`,
+        "success"
+      );
     } catch {
-      // Ignore
+      notify(isHi ? "सहेजने में असमर्थ।" : "Failed to save reference.", "error");
     }
-
-    // Auto-mark Step 6 as completed
-    const step6Key = `${currentScheme.scheme_id}::step::6`;
-    if (!progress[step6Key]) {
-      void toggleItem(step6Key);
-    }
-
-    setRefSaveSuccess(true);
-    notify(`Saved application reference: ${trimmed}`, "success");
-    setTimeout(() => setRefSaveSuccess(false), 3000);
   }
 
   return (
     <div className="space-y-8">
       {/* Privacy and Anti-Misrepresentation Banner */}
       <section
-        aria-label="Security and Platform Notice"
+        aria-label={isHi ? "सुरक्षा एवं मंच सूचना" : "Security and Platform Notice"}
         className="rounded-xl border border-blue-200 bg-[#F5F9FF] p-5 space-y-3"
       >
         <div className="flex items-start gap-3">
           <ShieldAlert className="h-5 w-5 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
           <div className="space-y-1.5 text-xs text-slate-700 leading-relaxed">
             <p className="font-semibold text-[#0F2744]">
-              Independent Preparation Assistant &amp; Anti-Fraud Notice
+              {isHi
+                ? "स्वतंत्र तैयारी सहायक एवं धोखाधड़ी-रोधी सूचना"
+                : "Independent Preparation Assistant & Anti-Fraud Notice"}
             </p>
             <p>
-              GovtConnect is an independent citizen information and preparation guide. We do <strong>NOT</strong> claim to submit applications on your behalf unless a genuine authorized government API integration exists. Official applications must be submitted directly through the verified government portal (.gov.in / .nic.in) or an authorized public counter (e.g., Bangla Sahayata Kendra).
+              {isHi
+                ? "GovtConnect एक स्वतंत्र नागरिक सूचना एवं तैयारी मार्गदर्शिका है। जब तक कोई वास्तविक अधिकृत सरकारी API एकीकरण न हो, हम आपकी ओर से आवेदन जमा करने का दावा नहीं करते। आधिकारिक आवेदन सीधे सत्यापित सरकारी पोर्टल (.gov.in / .nic.in) या अधिकृत नागरिक काउंटर (जैसे बांग्ला सहायता केंद्र) पर जमा किए जाने चाहिए।"
+                : "GovtConnect is an independent citizen information and preparation guide. We do NOT claim to submit applications on your behalf unless a genuine authorized government API integration exists. Official applications must be submitted directly through the verified government portal (.gov.in / .nic.in) or an authorized public counter (e.g., Bangla Sahayata Kendra)."}
             </p>
             <p className="font-medium text-[#1D4ED8]">
-              We never collect bank passwords, OTPs, UPI PINs, or unnecessary sensitive identity documents. This assistant only tracks your personal preparation readiness.
+              {isHi
+                ? "हम कभी बैंक पासवर्ड, ओटीपी, यूपीआई पिन या अनावश्यक संवेदनशील पहचान दस्तावेज एकत्र नहीं करते। यह सहायक केवल आपकी व्यक्तिगत तैयारी का रिकॉर्ड रखता है।"
+                : "We never collect bank passwords, OTPs, UPI PINs, or unnecessary sensitive identity documents. This assistant only tracks your personal preparation readiness."}
             </p>
           </div>
         </div>
@@ -280,7 +300,9 @@ export function DocumentAssistantClient({
               htmlFor="scheme-doc-select"
               className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
             >
-              Select Government Scheme ({initialSchemes.length} available)
+              {isHi
+                ? `सरकारी योजना चुनें (${initialSchemes.length} उपलब्ध)`
+                : `Select Government Scheme (${initialSchemes.length} available)`}
             </label>
             <select
               id="scheme-doc-select"
@@ -288,11 +310,14 @@ export function DocumentAssistantClient({
               onChange={(e) => setSelectedSchemeId(e.target.value)}
               className="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
             >
-              {initialSchemes.map((s) => (
-                <option key={s.scheme_id} value={s.scheme_id}>
-                  {s.name} ({s.government_level} · {s.state_coverage})
-                </option>
-              ))}
+              {initialSchemes.map((s) => {
+                const locS = localizeScheme(s, language);
+                return (
+                  <option key={s.scheme_id} value={s.scheme_id}>
+                    {locS.name} ({localizeOption("governmentLevel", s.government_level, language)} · {localizeStateName(s.state_coverage, language)})
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -304,7 +329,7 @@ export function DocumentAssistantClient({
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
               >
-                <span>Visit Official Application Portal</span>
+                <span>{isHi ? "आधिकारिक आवेदन पोर्टल खोलें" : "Visit Official Application Portal"}</span>
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
               </a>
             </div>
@@ -316,12 +341,15 @@ export function DocumentAssistantClient({
           <div className="space-y-3 pt-4 border-t border-slate-100">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
               <span className="font-semibold text-[#0F2744]">
-                {currentScheme.government_level} Scheme
+                {localizeOption("governmentLevel", currentScheme.government_level, language)}{" "}
+                {isHi ? "योजना" : "Scheme"}
               </span>
               <span aria-hidden="true" className="text-slate-300">·</span>
               <span>{currentScheme.department}</span>
               <span aria-hidden="true" className="text-slate-300">·</span>
-              <span>Coverage: {currentScheme.state_coverage}</span>
+              <span>
+                {isHi ? "कवरेज:" : "Coverage:"} {localizeStateName(currentScheme.state_coverage, language)}
+              </span>
               <span aria-hidden="true" className="text-slate-300">·</span>
               <span className="font-semibold text-[#1D4ED8]">
                 {currentScheme.financial_assistance}
@@ -338,7 +366,7 @@ export function DocumentAssistantClient({
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-[#0F2744] flex items-center gap-1.5">
                     <FileCheck2 className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-                    <span>Documents Prepared</span>
+                    <span>{isHi ? "तैयार दस्तावेज" : "Documents Prepared"}</span>
                   </span>
                   <span className="font-mono font-bold text-[#1D4ED8] tabular-nums">
                     {readyDocs} / {totalDocs} ({docPercentage}%)
@@ -360,7 +388,7 @@ export function DocumentAssistantClient({
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-[#0F2744] flex items-center gap-1.5">
                     <ListOrdered className="h-4 w-4 text-emerald-700" aria-hidden="true" />
-                    <span>Application Steps Completed</span>
+                    <span>{isHi ? "पूर्ण किए गए आवेदन चरण" : "Application Steps Completed"}</span>
                   </span>
                   <span className="font-mono font-bold text-emerald-700 tabular-nums">
                     {completedSteps} / {totalSteps} ({stepPercentage}%)
@@ -382,12 +410,12 @@ export function DocumentAssistantClient({
         )}
       </div>
 
-      {/* Segmented Control: Document Checklist vs Application Guide */}
+      {/* Segmented Control */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-3">
         <div
           className="flex flex-wrap sm:inline-flex w-full sm:w-auto max-w-full items-center gap-1 rounded-lg bg-slate-100 p-1"
           role="tablist"
-          aria-label="Assistant Sections"
+          aria-label={isHi ? "सहायक अनुभाग" : "Assistant Sections"}
         >
           <button
             type="button"
@@ -401,7 +429,11 @@ export function DocumentAssistantClient({
             }`}
           >
             <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Document Checklist &amp; Explanations ({totalDocs})</span>
+            <span>
+              {isHi
+                ? `दस्तावेज चेकलिस्ट एवं विवरण (${totalDocs})`
+                : `Document Checklist & Explanations (${totalDocs})`}
+            </span>
           </button>
           <button
             type="button"
@@ -415,7 +447,11 @@ export function DocumentAssistantClient({
             }`}
           >
             <ListOrdered className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>7-Step Application Walkthrough ({completedSteps}/{totalSteps})</span>
+            <span>
+              {isHi
+                ? `7-चरणीय आवेदन प्रक्रिया (${completedSteps}/${totalSteps})`
+                : `7-Step Application Walkthrough (${completedSteps}/${totalSteps})`}
+            </span>
           </button>
         </div>
 
@@ -426,7 +462,7 @@ export function DocumentAssistantClient({
               onClick={() => handleMarkAllDocs(true)}
               className="font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
             >
-              Mark all as prepared
+              {isHi ? "सभी तैयार चिह्नित करें" : "Mark all as prepared"}
             </button>
             <span aria-hidden="true" className="text-slate-300">·</span>
             <button
@@ -434,13 +470,13 @@ export function DocumentAssistantClient({
               onClick={() => handleMarkAllDocs(false)}
               className="text-slate-600 hover:underline cursor-pointer"
             >
-              Reset checklist
+              {isHi ? "चेकलिस्ट रीसेट करें" : "Reset checklist"}
             </button>
           </div>
         )}
       </div>
 
-      {/* TAB 1: Document Checklist with Full Explanation for Each Document */}
+      {/* TAB 1: Document Checklist */}
       {activeTab === "checklist" && assistantData && (
         <section aria-labelledby="doc-checklist-heading" className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -449,14 +485,18 @@ export function DocumentAssistantClient({
                 id="doc-checklist-heading"
                 className="font-display text-lg font-bold text-[#0F2744]"
               >
-                Required Document Explanations for {currentScheme?.name}
+                {isHi
+                  ? `${currentScheme?.name} के लिए आवश्यक दस्तावेज विवरण`
+                  : `Required Document Explanations for ${currentScheme?.name}`}
               </h2>
               <p className="text-xs text-slate-600">
-                Inspect why each document is required, who issues it, where to obtain it, whether it needs renewal, and officially accepted alternatives.
+                {isHi
+                  ? "जांचें कि प्रत्येक दस्तावेज क्यों आवश्यक है, कौन जारी करता है, कहां से प्राप्त करें, क्या नवीनीकरण चाहिए, और आधिकारिक विकल्प क्या हैं।"
+                  : "Inspect why each document is required, who issues it, where to obtain it, whether it needs renewal, and officially accepted alternatives."}
               </p>
             </div>
             <span className="text-xs font-mono tabular-nums text-slate-500">
-              {readyDocs} of {totalDocs} prepared
+              {isHi ? `${totalDocs} में से ${readyDocs} तैयार` : `${readyDocs} of ${totalDocs} prepared`}
             </span>
           </div>
 
@@ -474,7 +514,6 @@ export function DocumentAssistantClient({
                       : "border-slate-200 bg-white"
                   }`}
                 >
-                  {/* Top Bar: Checkbox + Document Title + Unboxed Category */}
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-start gap-3 min-w-0">
                       <button
@@ -482,8 +521,8 @@ export function DocumentAssistantClient({
                         onClick={() => void toggleItem(itemKey)}
                         aria-label={
                           isChecked
-                            ? `Mark ${doc.name} as pending`
-                            : `Mark ${doc.name} as prepared`
+                            ? isHi ? `${doc.name} को लंबित चिह्नित करें` : `Mark ${doc.name} as pending`
+                            : isHi ? `${doc.name} को तैयार चिह्नित करें` : `Mark ${doc.name} as prepared`
                         }
                         className="mt-0.5 text-slate-400 hover:text-[#1D4ED8] cursor-pointer shrink-0"
                       >
@@ -497,7 +536,7 @@ export function DocumentAssistantClient({
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                           <span className="font-mono text-slate-500 tabular-nums">
-                            Doc {idx + 1}
+                            {isHi ? `दस्तावेज ${idx + 1}` : `Doc ${idx + 1}`}
                           </span>
                           <span aria-hidden="true" className="text-slate-300">·</span>
                           <span className="font-semibold text-[#1D4ED8]">
@@ -509,14 +548,16 @@ export function DocumentAssistantClient({
                               doc.mandatory ? "text-slate-900" : "text-slate-500"
                             }`}
                           >
-                            {doc.mandatory ? "Mandatory Document" : "Conditional / If Applicable"}
+                            {doc.mandatory
+                              ? isHi ? "अनिवार्य दस्तावेज" : "Mandatory Document"
+                              : isHi ? "शर्त लागू / लागू होने पर" : "Conditional / If Applicable"}
                           </span>
                           {isChecked && (
                             <>
                               <span aria-hidden="true" className="text-slate-300">·</span>
                               <span className="font-semibold text-emerald-800 inline-flex items-center gap-1">
                                 <Check className="h-3 w-3" aria-hidden="true" />
-                                <span>Prepared &amp; Ready</span>
+                                <span>{isHi ? "तैयार एवं सत्यापित" : "Prepared & Ready"}</span>
                               </span>
                             </>
                           )}
@@ -544,10 +585,10 @@ export function DocumentAssistantClient({
                       {isChecked ? (
                         <>
                           <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Prepared</span>
+                          <span>{isHi ? "तैयार है" : "Prepared"}</span>
                         </>
                       ) : (
-                        <span>Mark Prepared</span>
+                        <span>{isHi ? "तैयार चिह्नित करें" : "Mark Prepared"}</span>
                       )}
                     </button>
                   </div>
@@ -557,7 +598,7 @@ export function DocumentAssistantClient({
                     <div>
                       <dt className="font-semibold text-slate-700 flex items-center gap-1.5">
                         <Info className="h-3.5 w-3.5 text-[#1D4ED8]" aria-hidden="true" />
-                        <span>Why It Is Required</span>
+                        <span>{isHi ? "यह क्यों आवश्यक है" : "Why It Is Required"}</span>
                       </dt>
                       <dd className="mt-1 text-slate-600 leading-relaxed">
                         {doc.whyRequired}
@@ -567,7 +608,7 @@ export function DocumentAssistantClient({
                     <div>
                       <dt className="font-semibold text-slate-700 flex items-center gap-1.5">
                         <Landmark className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                        <span>Who Issues It</span>
+                        <span>{isHi ? "इसे कौन जारी करता है" : "Who Issues It"}</span>
                       </dt>
                       <dd className="mt-1 text-slate-600 leading-relaxed">
                         {doc.issuingAuthority}
@@ -577,7 +618,7 @@ export function DocumentAssistantClient({
                     <div>
                       <dt className="font-semibold text-slate-700 flex items-center gap-1.5">
                         <MapPin className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                        <span>Where to Obtain It</span>
+                        <span>{isHi ? "इसे कहां से प्राप्त करें" : "Where to Obtain It"}</span>
                       </dt>
                       <dd className="mt-1 text-slate-600 leading-relaxed">
                         {doc.whereToObtain}
@@ -587,7 +628,7 @@ export function DocumentAssistantClient({
                     <div>
                       <dt className="font-semibold text-slate-700 flex items-center gap-1.5">
                         <Clock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                        <span>Whether It Needs Renewal</span>
+                        <span>{isHi ? "क्या नवीनीकरण चाहिए" : "Whether It Needs Renewal"}</span>
                       </dt>
                       <dd className="mt-1 text-slate-600 leading-relaxed">
                         {doc.needsRenewal}
@@ -597,7 +638,7 @@ export function DocumentAssistantClient({
                     <div className="md:col-span-2">
                       <dt className="font-semibold text-slate-700 flex items-center gap-1.5">
                         <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-                        <span>Officially Accepted Alternatives</span>
+                        <span>{isHi ? "आधिकारिक रूप से स्वीकृत विकल्प" : "Officially Accepted Alternatives"}</span>
                       </dt>
                       <dd className="mt-1 text-slate-600 leading-relaxed">
                         {doc.alternatives}
@@ -620,14 +661,20 @@ export function DocumentAssistantClient({
                 id="walkthrough-heading"
                 className="font-display text-lg font-bold text-[#0F2744]"
               >
-                Official Application Walkthrough for {currentScheme?.name}
+                {isHi
+                  ? `${currentScheme?.name} के लिए आधिकारिक 7-चरणीय आवेदन गाइड`
+                  : `Official Application Walkthrough for ${currentScheme?.name}`}
               </h2>
               <p className="text-xs text-slate-600">
-                Follow these 7 sequential stages from eligibility verification to document readiness, official submission, reference storage, and tracking.
+                {isHi
+                  ? "पात्रता सत्यापन से लेकर दस्तावेज तैयारी, आधिकारिक पोर्टल पर जमा करने और स्थिति ट्रैक करने तक इन 7 चरणों का पालन करें।"
+                  : "Follow these 7 sequential stages from eligibility verification to document readiness, official submission, reference storage, and tracking."}
               </p>
             </div>
             <span className="text-xs font-mono tabular-nums text-slate-500">
-              {completedSteps} of {totalSteps} steps completed
+              {isHi
+                ? `${totalSteps} में से ${completedSteps} चरण पूर्ण`
+                : `${completedSteps} of ${totalSteps} steps completed`}
             </span>
           </div>
 
@@ -652,8 +699,8 @@ export function DocumentAssistantClient({
                         onClick={() => void toggleItem(stepKey)}
                         aria-label={
                           isDone
-                            ? `Mark Step ${step.stepNumber} as incomplete`
-                            : `Mark Step ${step.stepNumber} as completed`
+                            ? isHi ? `चरण ${step.stepNumber} को अपूर्ण चिह्नित करें` : `Mark Step ${step.stepNumber} as incomplete`
+                            : isHi ? `चरण ${step.stepNumber} को पूर्ण चिह्नित करें` : `Mark Step ${step.stepNumber} as completed`
                         }
                         className="mt-0.5 text-slate-400 hover:text-[#1D4ED8] cursor-pointer shrink-0"
                       >
@@ -667,7 +714,7 @@ export function DocumentAssistantClient({
                       <div>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
                           <span className="font-mono font-bold text-[#1D4ED8]">
-                            Stage 0{step.stepNumber}
+                            {isHi ? `चरण 0${step.stepNumber}` : `Stage 0${step.stepNumber}`}
                           </span>
                           <span aria-hidden="true" className="text-slate-300">·</span>
                           <span>{step.shortTitle}</span>
@@ -675,7 +722,7 @@ export function DocumentAssistantClient({
                             <>
                               <span aria-hidden="true" className="text-slate-300">·</span>
                               <span className="font-semibold text-emerald-800">
-                                Completed
+                                {isHi ? "पूर्ण हुआ" : "Completed"}
                               </span>
                             </>
                           )}
@@ -695,7 +742,9 @@ export function DocumentAssistantClient({
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                       }`}
                     >
-                      {isDone ? "Step Completed" : "Mark as Done"}
+                      {isDone
+                        ? isHi ? "चरण पूर्ण" : "Step Completed"
+                        : isHi ? "पूर्ण चिह्नित करें" : "Mark as Done"}
                     </button>
                   </div>
 
@@ -703,7 +752,7 @@ export function DocumentAssistantClient({
                     {step.description}
                   </p>
 
-                  {/* Step Action Button (if applicable) */}
+                  {/* Step Action Button */}
                   {step.actionLabel && step.actionHref && (
                     <div className="pt-1">
                       {step.actionIsExternal ? (
@@ -728,16 +777,18 @@ export function DocumentAssistantClient({
                     </div>
                   )}
 
-                  {/* Special Interactive Sub-Section for Step 6: Save Application Reference */}
+                  {/* Special Interactive Sub-Section for Step 6 */}
                   {step.stepNumber === 6 && (
                     <div className="mt-3 rounded-lg border border-slate-200 bg-[#F7FAFC] p-4 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-semibold text-[#0F2744]">
-                          Store Your Official Application Reference for {currentScheme?.name}
+                          {isHi
+                            ? `${currentScheme?.name} के लिए अपनी आधिकारिक आवेदन संदर्भ संख्या सुरक्षित रखें`
+                            : `Store Your Official Application Reference for ${currentScheme?.name}`}
                         </p>
                         {appRefs[currentScheme?.scheme_id || ""] && (
                           <span className="text-[11px] text-slate-500 font-mono tabular-nums">
-                            Saved on {appRefs[currentScheme?.scheme_id || ""].savedAt}
+                            {isHi ? "सहेजा गया:" : "Saved on"} {appRefs[currentScheme?.scheme_id || ""].savedAt}
                           </span>
                         )}
                       </div>
@@ -775,7 +826,9 @@ export function DocumentAssistantClient({
                               htmlFor="app-ref-notes"
                               className="block text-[11px] font-medium text-slate-600 mb-1"
                             >
-                              Personal Notes / Counter Submission Date
+                              {isHi
+                                ? "व्यक्तिगत टिप्पणी / काउंटर जमा तारीख"
+                                : "Personal Notes / Counter Submission Date"}
                             </label>
                             <input
                               id="app-ref-notes"
@@ -791,7 +844,7 @@ export function DocumentAssistantClient({
                                   },
                                 }));
                               }}
-                              placeholder="e.g. Submitted at Barasat BDO desk"
+                              placeholder={isHi ? "उदा. बारासात बीडीओ डेस्क पर जमा" : "e.g. Submitted at Barasat BDO desk"}
                               className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
                             />
                           </div>
@@ -802,12 +855,12 @@ export function DocumentAssistantClient({
                             type="submit"
                             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#0F2744] px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition-colors cursor-pointer"
                           >
-                            <span>Save Reference ID</span>
+                            <span>{isHi ? "संदर्भ आईडी सहेजें" : "Save Reference ID"}</span>
                           </button>
                           {refSaveSuccess && (
                             <span className="text-xs text-emerald-700 font-medium flex items-center gap-1">
                               <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Reference stored safely</span>
+                              <span>{isHi ? "संदर्भ सुरक्षित सहेज लिया गया" : "Reference stored safely"}</span>
                             </span>
                           )}
                         </div>
@@ -815,12 +868,12 @@ export function DocumentAssistantClient({
                     </div>
                   )}
 
-                  {/* Special Interactive Sub-Section for Step 7: Track Status Where Officially Supported */}
+                  {/* Special Interactive Sub-Section for Step 7 */}
                   {step.stepNumber === 7 && (
                     <div className="mt-3 rounded-lg border border-slate-200 bg-[#F7FAFC] p-4 space-y-2 text-xs">
                       <p className="font-semibold text-[#0F2744] flex items-center gap-1.5">
                         <ShieldCheck className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-                        <span>Official Tracking Mechanism</span>
+                        <span>{isHi ? "आधिकारिक ट्रैकिंग व्यवस्था" : "Official Tracking Mechanism"}</span>
                       </p>
                       <p className="text-slate-600 leading-relaxed">
                         {assistantData.trackingMechanism.instructions}
@@ -833,7 +886,11 @@ export function DocumentAssistantClient({
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] hover:underline"
                           >
-                            <span>Open {assistantData.trackingMechanism.portalName}</span>
+                            <span>
+                              {isHi
+                                ? `${assistantData.trackingMechanism.portalName} खोलें`
+                                : `Open ${assistantData.trackingMechanism.portalName}`}
+                            </span>
                             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                           </a>
                         </div>
@@ -845,14 +902,14 @@ export function DocumentAssistantClient({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100 text-xs">
                     <div>
                       <span className="font-semibold text-slate-700">
-                        Preparation Checkpoint:
+                        {isHi ? "तैयारी जांच बिंदु:" : "Preparation Checkpoint:"}
                       </span>{" "}
                       <span className="text-slate-600">{step.checkpointGuidance}</span>
                     </div>
                     <div>
                       <span className="font-semibold text-amber-800 flex items-center gap-1">
                         <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>Common Pitfall to Avoid:</span>
+                        <span>{isHi ? "बचने योग्य सामान्य त्रुटि:" : "Common Pitfall to Avoid:"}</span>
                       </span>{" "}
                       <span className="text-slate-600">{step.commonPitfall}</span>
                     </div>
