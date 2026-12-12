@@ -14,6 +14,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { User, UserProfile } from "@/lib/types";
 import {
   TRANSLATIONS,
+  getUi,
+  type FullUiDictionary,
   type HomeTranslations,
   type SupportedLanguage,
 } from "@/lib/i18n";
@@ -50,6 +52,7 @@ interface AppContextValue {
   language: SupportedLanguage;
   simplifiedMode: boolean;
   t: HomeTranslations;
+  ui: FullUiDictionary;
   canGoBackInternal: boolean;
   previousInternalUrl: string | null;
   currentNavId: string | null;
@@ -130,6 +133,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const authSeqRef = useRef(0);
+  const languageRef = useRef<SupportedLanguage>("en");
   const sessionRef = useRef<NavSessionState | null>(null);
   const entryUiStateRef = useRef<Record<string, Record<string, unknown>>>({});
   const isTransitioningRef = useRef(false);
@@ -165,7 +169,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       if (!res.ok) {
         if (seq === authSeqRef.current) {
-          setAuthError("Unable to verify your session right now. Please retry.");
+          const lang = languageRef.current;
+          setAuthError(
+            lang === "hi"
+              ? "अभी आपका सत्र सत्यापित नहीं हो सका। कृपया पुनः प्रयास करें।"
+              : lang === "bn"
+              ? "এই মুহূর্তে আপনার সেশন যাচাই করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+              : "Unable to verify your session right now. Please retry."
+          );
         }
         return { user: null, profile: null, ok: false };
       }
@@ -184,11 +195,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setProfile(data.profile);
 
       if (data.user) {
+        let hasStoredLang = false;
+        try {
+          const existing = localStorage.getItem(LOCAL_LANG_KEY);
+          hasStoredLang = existing === "en" || existing === "hi" || existing === "bn";
+        } catch {
+          hasStoredLang = false;
+        }
         if (
-          data.user.preferred_language === "en" ||
-          data.user.preferred_language === "hi" ||
-          data.user.preferred_language === "bn"
+          !hasStoredLang &&
+          (data.user.preferred_language === "en" ||
+            data.user.preferred_language === "hi" ||
+            data.user.preferred_language === "bn")
         ) {
+          languageRef.current = data.user.preferred_language;
           setLanguageState(data.user.preferred_language);
           if (typeof document !== "undefined") {
             document.documentElement.lang = data.user.preferred_language;
@@ -221,7 +241,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return { user: data.user, profile: data.profile, ok: true };
     } catch {
       if (seq === authSeqRef.current) {
-        setAuthError("Unable to connect to authentication service. Please retry.");
+        setAuthError(getUi(languageRef.current).common.networkError);
       }
       return { user: null, profile: null, ok: false };
     } finally {
@@ -249,6 +269,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           rawLang &&
           (rawLang === "en" || rawLang === "hi" || rawLang === "bn")
         ) {
+          languageRef.current = rawLang;
           setLanguageState(rawLang);
           document.documentElement.lang = rawLang;
         }
@@ -1038,6 +1059,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setLanguage = useCallback(
     (lang: SupportedLanguage) => {
+      languageRef.current = lang;
       setLanguageState(lang);
       if (typeof document !== "undefined") {
         document.documentElement.lang = lang;
@@ -1087,25 +1109,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toggleSave = useCallback(
     async (schemeId: string) => {
+      const lang = languageRef.current;
+      const curUi = getUi(lang);
       if (user) {
-        const res = await fetch("/api/saved", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ scheme_id: schemeId }),
-        });
-        if (res.ok) {
-          const data = (await res.json()) as { saved: boolean };
-          setSavedIds((prev) =>
-            data.saved
-              ? Array.from(new Set([...prev, schemeId]))
-              : prev.filter((id) => id !== schemeId)
-          );
-          notify(
-            data.saved
-              ? "Scheme saved to your account."
-              : "Removed from saved schemes.",
-            "success"
-          );
+        try {
+          const res = await fetch("/api/saved", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ scheme_id: schemeId }),
+          });
+          if (res.ok) {
+            const data = (await res.json()) as { saved: boolean };
+            setSavedIds((prev) =>
+              data.saved
+                ? Array.from(new Set([...prev, schemeId]))
+                : prev.filter((id) => id !== schemeId)
+            );
+            notify(
+              data.saved ? curUi.common.savedToAccount : curUi.common.removedFromSaved,
+              "success"
+            );
+          } else {
+            notify(curUi.common.failedSaveUpdate, "error");
+          }
+        } catch {
+          notify(curUi.common.failedSaveNetwork, "error");
         }
       } else {
         setSavedIds((prev) => {
@@ -1120,7 +1148,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }
           notify(
             exists
-              ? "Removed from saved schemes."
+              ? curUi.common.removedFromSaved
+              : lang === "hi"
+              ? "ब्राउज़र में सहेजा गया। सभी डिवाइस पर सिंक करने के लिए साइन इन करें।"
+              : lang === "bn"
+              ? "ব্রাউজারে সংরক্ষিত হয়েছে। সিঙ্ক করতে সাইন ইন করুন।"
               : "Saved in browser. Sign in to sync across devices.",
             "success"
           );
@@ -1133,10 +1165,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const toggleCompare = useCallback(
     (schemeId: string) => {
+      const lang = languageRef.current;
+      const curUi = getUi(lang);
       setCompareIds((prev) => {
         const exists = prev.includes(schemeId);
         if (!exists && prev.length >= 4) {
-          notify("You can compare up to 4 schemes side by side.", "error");
+          notify(
+            lang === "hi"
+              ? "आप एक साथ अधिकतम 4 योजनाओं की तुलना कर सकते हैं।"
+              : lang === "bn"
+              ? "একসাথে সর্বোচ্চ ৪টি প্রকল্প তুলনা করা যাবে।"
+              : "You can compare up to 4 schemes side by side.",
+            "error"
+          );
           return prev;
         }
         const next = exists
@@ -1148,7 +1189,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           // Ignore
         }
         notify(
-          exists ? "Removed from comparison." : "Added to Scheme Comparison.",
+          exists ? curUi.common.removedFromCompare : curUi.common.addedToCompare,
           "info"
         );
         return next;
@@ -1183,7 +1224,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch {
         setSavedIds([]);
       }
-      notify("Signed out safely.", "info");
+      const lang = languageRef.current;
+      notify(
+        lang === "hi"
+          ? "सफलतापूर्वक साइन आउट हो गए।"
+          : lang === "bn"
+          ? "নিরাপদে সাইন আউট সম্পন্ন হয়েছে।"
+          : "Signed out safely.",
+        "info"
+      );
       router.refresh();
     }
   }, [notify, router]);
@@ -1200,6 +1249,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         language,
         simplifiedMode,
         t: TRANSLATIONS[language],
+        ui: getUi(language),
         canGoBackInternal,
         previousInternalUrl,
         currentNavId,

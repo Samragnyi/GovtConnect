@@ -25,6 +25,7 @@ export function Navbar() {
     language,
     simplifiedMode,
     t,
+    ui,
     setLanguage,
     toggleSimplifiedMode,
     logout,
@@ -51,8 +52,10 @@ export function Navbar() {
     { href: "/#about-us", label: t.nav.aboutUs },
   ];
 
-  const displayName = user?.full_name?.trim() || "Citizen";
+  const displayName = user?.full_name?.trim() || ui.nav.citizenFallback;
   const firstName = displayName.split(" ")[0] || displayName;
+  const welcomePrefix =
+    language === "hi" ? "स्वागत है, " : language === "bn" ? "স্বাগতম, " : "Welcome, ";
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -74,7 +77,7 @@ export function Navbar() {
           {/* Zone 2: Clean Single-Line Navigation Links */}
           <nav
             className="hidden xl:flex items-center gap-6"
-            aria-label="Primary Navigation"
+            aria-label={language === "hi" ? "मुख्य नेविगेशन" : "Primary Navigation"}
           >
             {navLinks.map((item) => {
               const active = !item.href.includes("#") && isActive(item.href);
@@ -98,9 +101,9 @@ export function Navbar() {
           <div className="hidden xl:flex items-center gap-3 shrink-0">
             <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-300">
               <Globe className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-              <span className="sr-only">Language selector</span>
+              <span className="sr-only">{ui.nav.languageSelectorLabel}</span>
               <select
-                aria-label="Select language"
+                aria-label={ui.nav.selectLanguageLabel}
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
                 className="bg-transparent text-xs font-medium text-[#0F2744] focus:outline-none cursor-pointer"
@@ -115,10 +118,10 @@ export function Navbar() {
 
             {authLoading ? (
               <div
-                aria-label="Checking authentication status"
+                aria-label={ui.nav.loadingAccount}
                 className="inline-flex h-9 w-40 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-500 animate-pulse"
               >
-                Loading account...
+                {ui.nav.loadingAccount}
               </div>
             ) : user ? (
               <div className="flex items-center gap-2.5">
@@ -126,7 +129,8 @@ export function Navbar() {
                   data-testid="header-welcome"
                   className="inline-block text-xs font-semibold text-[#0F2744] bg-[#F5F9FF] border border-blue-100 rounded-lg px-3 py-1.5 whitespace-nowrap max-w-[240px] truncate"
                 >
-                  Welcome, <strong className="text-[#1D4ED8]">{displayName}</strong>!
+                  {welcomePrefix}
+                  <strong className="text-[#1D4ED8]">{displayName}</strong>!
                 </span>
                 <Link
                   href="/dashboard"
@@ -137,7 +141,7 @@ export function Navbar() {
                 </Link>
                 <Link
                   href="/profile"
-                  title="Profile & Settings"
+                  title={ui.nav.profile}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
                 >
                   <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -146,8 +150,8 @@ export function Navbar() {
                 <button
                   type="button"
                   onClick={logout}
-                  aria-label="Sign out"
-                  title="Sign out"
+                  aria-label={ui.nav.signOut}
+                  title={ui.nav.signOut}
                   className="inline-flex items-center justify-center rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-red-700 cursor-pointer"
                 >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -179,15 +183,16 @@ export function Navbar() {
                 data-testid="mobile-header-welcome"
                 className="inline-block rounded-lg border border-blue-100 bg-[#F5F9FF] px-2.5 py-1.5 text-xs font-semibold text-[#0F2744] max-w-[145px] sm:max-w-[210px] truncate whitespace-nowrap"
               >
-                Welcome, <strong className="text-[#1D4ED8]">{firstName}</strong>!
+                {welcomePrefix}
+                <strong className="text-[#1D4ED8]">{firstName}</strong>!
               </Link>
             )}
 
             <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-2 min-h-[44px] text-xs font-medium text-slate-700 shrink-0">
               <Globe className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-              <span className="sr-only">Language selector</span>
+              <span className="sr-only">{ui.nav.languageSelectorLabel}</span>
               <select
-                aria-label="Select language"
+                aria-label={ui.nav.selectLanguageLabel}
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
                 className="bg-transparent text-xs font-medium text-[#0F2744] focus:outline-none cursor-pointer"
@@ -203,7 +208,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-label={ui.nav.toggleMenu}
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav-drawer"
               className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0"
@@ -222,7 +227,7 @@ export function Navbar() {
       {mobileOpen && (
         <nav
           id="mobile-nav-drawer"
-          aria-label="Mobile Navigation"
+          aria-label={language === "hi" ? "मोबाइल नेविगेशन" : "Mobile Navigation"}
           className="xl:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3"
         >
           {!authLoading && user && (
@@ -231,10 +236,11 @@ export function Navbar() {
               className="flex items-center justify-between gap-2 rounded-lg border border-blue-100 bg-[#F5F9FF] px-3.5 py-2.5 text-xs font-semibold text-[#0F2744]"
             >
               <span className="truncate">
-                Welcome, <strong className="text-[#1D4ED8]">{displayName}</strong>!
+                {welcomePrefix}
+                <strong className="text-[#1D4ED8]">{displayName}</strong>!
               </span>
               <span className="text-[11px] font-medium text-slate-500 shrink-0">
-                Signed in
+                {ui.nav.signedIn}
               </span>
             </div>
           )}
@@ -255,14 +261,14 @@ export function Navbar() {
               onClick={() => setMobileOpen(false)}
               className="flex min-h-[44px] items-center rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2 font-medium text-[#0F2744] hover:border-blue-300"
             >
-              Eligibility Checker
+              {ui.nav.eligibilityChecker}
             </Link>
             <Link
               href="/states"
               onClick={() => setMobileOpen(false)}
               className="flex min-h-[44px] items-center rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2 font-medium text-[#0F2744] hover:border-blue-300"
             >
-              State Explorer
+              {ui.nav.stateExplorer}
             </Link>
             <Link
               href="/assistant"
@@ -297,7 +303,7 @@ export function Navbar() {
           <div className="pt-3 border-t border-slate-200 flex flex-wrap gap-2">
             {authLoading ? (
               <div className="w-full min-h-[44px] flex items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-500">
-                Loading account...
+                {ui.nav.loadingAccount}
               </div>
             ) : user ? (
               <>
@@ -313,7 +319,7 @@ export function Navbar() {
                   onClick={() => setMobileOpen(false)}
                   className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-[#0F2744]"
                 >
-                  Profile
+                  {ui.nav.profile}
                 </Link>
                 <button
                   type="button"
@@ -323,7 +329,7 @@ export function Navbar() {
                   }}
                   className="min-h-[44px] rounded-lg border border-red-200 px-4 py-2 text-sm font-medium text-red-700 cursor-pointer"
                 >
-                  Sign Out
+                  {ui.nav.signOut}
                 </button>
               </>
             ) : (

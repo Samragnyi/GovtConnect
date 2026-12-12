@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -26,6 +26,11 @@ import {
   getApplicationAvailability,
   getVerificationDisplay,
 } from "@/lib/scheme-search";
+import {
+  localizeOption,
+  localizeScheme,
+  localizeStateName,
+} from "@/lib/locales/helpers";
 
 function VerificationIcon({
   tone,
@@ -73,15 +78,33 @@ export function SchemeCard({
   };
   view?: "grid" | "list";
 }) {
-  const { savedIds, compareIds, toggleSave, toggleCompare, notify } = useApp();
+  const { savedIds, compareIds, toggleSave, toggleCompare, notify, language, ui } =
+    useApp();
   const [copied, setCopied] = useState(false);
+  const hi = language === "hi";
+
+  const locScheme = useMemo(
+    () => localizeScheme(scheme, language),
+    [scheme, language]
+  );
 
   const isSaved = savedIds.includes(scheme.scheme_id);
   const isCompared = compareIds.includes(scheme.scheme_id);
   const cat = CATEGORY_MAP[scheme.category];
-  const benefitInfo = deriveBenefitTypes(scheme);
-  const verification = getVerificationDisplay(scheme);
-  const availability = getApplicationAvailability(scheme);
+  const catLabel = localizeOption(
+    "categoryShort",
+    cat?.shortTitle || scheme.category,
+    language
+  );
+  const levelLabel = localizeOption(
+    "governmentLevel",
+    scheme.government_level,
+    language
+  );
+  const stateLabel = localizeStateName(scheme.state_coverage, language);
+  const benefitInfo = deriveBenefitTypes(scheme, language);
+  const verification = getVerificationDisplay(scheme, language);
+  const availability = getApplicationAvailability(scheme, language);
 
   async function handleShare() {
     const shareUrl =
@@ -101,8 +124,8 @@ export function SchemeCard({
     ) {
       try {
         await navigator.share({
-          title: scheme.name,
-          text: `${scheme.name} — ${scheme.financial_assistance}`,
+          title: locScheme.name,
+          text: `${locScheme.name} — ${locScheme.financial_assistance}`,
           url: shareUrl,
         });
         return;
@@ -141,7 +164,11 @@ export function SchemeCard({
     setTimeout(() => setCopied(false), 2000);
     notify(
       copiedOk
-        ? `Share link copied for ${scheme.name}.`
+        ? hi
+          ? `${locScheme.name} का लिंक कॉपी हो गया।`
+          : `Share link copied for ${locScheme.name}.`
+        : hi
+        ? `साझा करने के लिए तैयार: ${shareUrl}`
         : `Ready to share: ${shareUrl}`,
       "success"
     );
@@ -156,6 +183,19 @@ export function SchemeCard({
       ? "text-[#1D4ED8]"
       : "text-amber-800";
 
+  const labels = {
+    mainBenefit: hi
+      ? `मुख्य लाभ (${benefitInfo.primaryLabel})`
+      : `Main Benefit (${benefitInfo.primaryLabel})`,
+    targetBeneficiaries: ui.schemeDetail.targetBeneficiaries,
+    locationCoverage: hi ? "क्षेत्रीय कवरेज" : "Location Coverage",
+    coveragePrefix: hi ? "क्षेत्र:" : "Coverage:",
+    appAvailability: hi ? "आवेदन उपलब्धता" : "Application Availability",
+    added: hi ? "शामिल" : "Added",
+    share: hi ? "साझा करें" : "Share",
+    copied: hi ? "कॉपी हुआ" : "Copied",
+  };
+
   if (view === "list") {
     return (
       <article className="rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-blue-300">
@@ -164,13 +204,11 @@ export function SchemeCard({
           <div className="flex-1 min-w-0 space-y-2.5">
             {/* Unboxed Metadata Line */}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
-              <span className="font-semibold text-[#0F2744]">
-                {scheme.government_level}
-              </span>
+              <span className="font-semibold text-[#0F2744]">{levelLabel}</span>
               <span aria-hidden="true" className="text-slate-300">
                 ·
               </span>
-              <span>{cat?.shortTitle || scheme.category}</span>
+              <span>{catLabel}</span>
               <span aria-hidden="true" className="text-slate-300">
                 ·
               </span>
@@ -184,7 +222,7 @@ export function SchemeCard({
                     ·
                   </span>
                   <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                    Reviewed {scheme.last_verified_date}
+                    {ui.common.reviewed} {scheme.last_verified_date}
                   </span>
                 </>
               )}
@@ -215,40 +253,38 @@ export function SchemeCard({
                 href={`/schemes/${scheme.slug}`}
                 className="font-display text-lg font-bold text-[#0F2744] hover:text-[#1D4ED8] leading-snug block"
               >
-                {scheme.name}
+                {locScheme.name}
               </Link>
               <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-slate-600">
                 <Building2 className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                <span>{scheme.department}</span>
+                <span>{locScheme.department}</span>
               </p>
             </div>
 
             <p className="text-sm text-slate-600 leading-relaxed line-clamp-2">
-              {scheme.description}
+              {locScheme.description}
             </p>
 
-            {/* Structured Fact Row without nested bordered cards */}
+            {/* Structured Fact Row */}
             <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 text-xs">
               <div>
-                <dt className="text-slate-500 font-medium">
-                  Main Benefit ({benefitInfo.primaryLabel})
-                </dt>
+                <dt className="text-slate-500 font-medium">{labels.mainBenefit}</dt>
                 <dd className="mt-0.5 font-semibold text-[#0F2744]">
-                  {scheme.financial_assistance}
+                  {locScheme.financial_assistance}
                 </dd>
               </div>
               <div>
                 <dt className="text-slate-500 font-medium">
-                  Target Beneficiaries
+                  {labels.targetBeneficiaries}
                 </dt>
                 <dd className="mt-0.5 text-slate-700">
-                  {scheme.target_beneficiaries.join(", ")}
+                  {locScheme.target_beneficiaries.join(", ")}
                 </dd>
               </div>
               <div>
-                <dt className="text-slate-500 font-medium">Location Coverage</dt>
+                <dt className="text-slate-500 font-medium">{labels.locationCoverage}</dt>
                 <dd className="mt-0.5 text-slate-700">
-                  {scheme.state_coverage} · {scheme.district_coverage}
+                  {stateLabel} · {locScheme.district_coverage}
                 </dd>
               </div>
             </dl>
@@ -259,7 +295,7 @@ export function SchemeCard({
             <div className="space-y-1 text-xs">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">
                 <CalendarClock className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                Application Availability
+                {labels.appAvailability}
               </p>
               <p className={`font-semibold ${availabilityToneClass}`}>
                 {availability.label}
@@ -274,7 +310,7 @@ export function SchemeCard({
                 href={`/schemes/${scheme.slug}`}
                 className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
               >
-                <span>View Details</span>
+                <span>{ui.common.viewDetails}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
 
@@ -294,7 +330,7 @@ export function SchemeCard({
                   ) : (
                     <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   )}
-                  <span>{isSaved ? "Saved" : "Save"}</span>
+                  <span>{isSaved ? ui.common.saved : ui.common.save}</span>
                 </button>
 
                 <button
@@ -308,13 +344,13 @@ export function SchemeCard({
                   }`}
                 >
                   <GitCompareArrows className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{isCompared ? "Added" : "Compare"}</span>
+                  <span>{isCompared ? labels.added : ui.common.compare}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleShare}
-                  aria-label={`Share ${scheme.name}`}
+                  aria-label={`${labels.share} ${locScheme.name}`}
                   className="min-h-[36px] inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   {copied ? (
@@ -322,7 +358,7 @@ export function SchemeCard({
                   ) : (
                     <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   )}
-                  <span>{copied ? "Copied" : "Share"}</span>
+                  <span>{copied ? labels.copied : labels.share}</span>
                 </button>
               </div>
             </div>
@@ -338,13 +374,11 @@ export function SchemeCard({
         {/* Quiet 1-line Unboxed Metadata Header (Zero-Pill Discipline) */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
-            <span className="font-semibold text-[#0F2744]">
-              {scheme.government_level}
-            </span>
+            <span className="font-semibold text-[#0F2744]">{levelLabel}</span>
             <span aria-hidden="true" className="text-slate-300">
               ·
             </span>
-            <span className="truncate">{cat?.shortTitle || scheme.category}</span>
+            <span className="truncate">{catLabel}</span>
           </div>
 
           <span className="inline-flex items-center gap-1 font-medium shrink-0">
@@ -375,36 +409,34 @@ export function SchemeCard({
             href={`/schemes/${scheme.slug}`}
             className="font-display text-base sm:text-lg font-bold text-[#0F2744] hover:text-[#1D4ED8] leading-snug block"
           >
-            {scheme.name}
+            {locScheme.name}
           </Link>
           <p className="mt-1 flex items-start gap-1.5 text-xs text-slate-600">
             <Building2
               className="h-3.5 w-3.5 text-slate-400 shrink-0 mt-0.5"
               aria-hidden="true"
             />
-            <span className="line-clamp-2">{scheme.department}</span>
+            <span className="line-clamp-2">{locScheme.department}</span>
           </p>
         </div>
 
         {/* Short Description */}
         <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed">
-          {scheme.description}
+          {locScheme.description}
         </p>
 
         {/* Key Structured Facts separated by subtle hairline */}
         <dl className="pt-3 border-t border-slate-100 space-y-2 text-xs">
           <div>
-            <dt className="text-slate-500 font-medium">
-              Main Benefit ({benefitInfo.primaryLabel})
-            </dt>
+            <dt className="text-slate-500 font-medium">{labels.mainBenefit}</dt>
             <dd className="mt-0.5 font-semibold text-[#0F2744] line-clamp-2">
-              {scheme.financial_assistance}
+              {locScheme.financial_assistance}
             </dd>
           </div>
           <div>
-            <dt className="text-slate-500 font-medium">Target Beneficiaries</dt>
+            <dt className="text-slate-500 font-medium">{labels.targetBeneficiaries}</dt>
             <dd className="mt-0.5 text-slate-700 line-clamp-2">
-              {scheme.target_beneficiaries.join(", ")}
+              {locScheme.target_beneficiaries.join(", ")}
             </dd>
           </div>
           <div className="flex items-start gap-1.5 text-slate-700">
@@ -413,8 +445,8 @@ export function SchemeCard({
               aria-hidden="true"
             />
             <span>
-              <strong className="text-[#0F2744]">Coverage:</strong>{" "}
-              {scheme.state_coverage} ({scheme.district_coverage})
+              <strong className="text-[#0F2744]">{labels.coveragePrefix}</strong>{" "}
+              {stateLabel} ({locScheme.district_coverage})
             </span>
           </div>
         </dl>
@@ -423,11 +455,11 @@ export function SchemeCard({
         <div className="pt-3 border-t border-slate-100 space-y-1 text-xs">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Application Availability
+              {labels.appAvailability}
             </span>
             {scheme.last_verified_date && (
               <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                Reviewed {scheme.last_verified_date}
+                {ui.common.reviewed} {scheme.last_verified_date}
               </span>
             )}
           </div>
@@ -447,7 +479,7 @@ export function SchemeCard({
             type="button"
             onClick={() => toggleSave(scheme.scheme_id)}
             aria-pressed={isSaved}
-            aria-label={isSaved ? `Unsave ${scheme.name}` : `Save ${scheme.name}`}
+            aria-label={isSaved ? `${ui.common.saved} ${locScheme.name}` : `${ui.common.save} ${locScheme.name}`}
             className={`min-h-[36px] inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               isSaved
                 ? "border-blue-200 bg-[#F5F9FF] text-[#1D4ED8]"
@@ -459,18 +491,14 @@ export function SchemeCard({
             ) : (
               <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
-            <span>{isSaved ? "Saved" : "Save"}</span>
+            <span>{isSaved ? ui.common.saved : ui.common.save}</span>
           </button>
 
           <button
             type="button"
             onClick={() => toggleCompare(scheme.scheme_id)}
             aria-pressed={isCompared}
-            aria-label={
-              isCompared
-                ? `Remove ${scheme.name} from comparison`
-                : `Compare ${scheme.name}`
-            }
+            aria-label={`${ui.common.compare} ${locScheme.name}`}
             className={`min-h-[36px] inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               isCompared
                 ? "border-blue-200 bg-[#F5F9FF] text-[#1D4ED8]"
@@ -478,13 +506,13 @@ export function SchemeCard({
             }`}
           >
             <GitCompareArrows className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{isCompared ? "In Compare" : "Compare"}</span>
+            <span>{isCompared ? ui.common.inCompare : ui.common.compare}</span>
           </button>
 
           <button
             type="button"
             onClick={handleShare}
-            aria-label={`Share ${scheme.name}`}
+            aria-label={`${labels.share} ${locScheme.name}`}
             className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
           >
             {copied ? (
@@ -492,7 +520,7 @@ export function SchemeCard({
             ) : (
               <Share2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
-            <span>{copied ? "Copied" : "Share"}</span>
+            <span>{copied ? labels.copied : labels.share}</span>
           </button>
         </div>
 
@@ -502,10 +530,10 @@ export function SchemeCard({
               href={scheme.official_url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`Official site for ${scheme.name}`}
+              aria-label={`${ui.common.sourceLabel}: ${locScheme.name}`}
               className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-[#1D4ED8] whitespace-nowrap"
             >
-              <span>Source</span>
+              <span>{ui.common.sourceLabel}</span>
               <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
             </a>
           )}
@@ -513,7 +541,7 @@ export function SchemeCard({
             href={`/schemes/${scheme.slug}`}
             className="min-h-[36px] inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
           >
-            <span>View Details</span>
+            <span>{ui.common.viewDetails}</span>
             <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </Link>
         </div>

@@ -1,5 +1,12 @@
 import { CATEGORY_MAP } from "@/lib/constants/categories";
 import { INDIAN_STATES_AND_UTS } from "@/lib/constants/geography";
+import type { SupportedLanguage } from "@/lib/i18n";
+import {
+  localizeDistrictName,
+  localizeOption,
+  localizeScheme,
+  localizeStateName,
+} from "@/lib/locales/helpers";
 import type { Scheme } from "@/lib/types";
 
 export type BenefitTypeFilter =
@@ -102,7 +109,10 @@ export const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
   { value: "newly_added", label: "Newly Added" },
 ];
 
-export function deriveBenefitTypes(scheme: Scheme): {
+export function deriveBenefitTypes(
+  scheme: Scheme,
+  lang: SupportedLanguage = "en"
+): {
   keys: BenefitTypeFilter[];
   primaryLabel: string;
 } {
@@ -180,19 +190,19 @@ export function deriveBenefitTypes(scheme: Scheme): {
 
   const ordered = Array.from(keys);
   const labelMap: Record<BenefitTypeFilter, string> = {
-    All: "General Benefit",
-    cash_transfer: "Direct Cash / Pension",
-    scholarship: "Scholarship / Academic Aid",
-    loan_credit: "Subsidized Credit / Loan",
-    health_cover: "Cashless Health Cover",
-    housing_subsidy: "Housing Grant / Subsidy",
-    skill_training: "Skill Training & Livelihood",
-    assistive_aid: "Assistive Devices & PwD Aid",
+    All: lang === "hi" ? "सामान्य लाभ" : "General Benefit",
+    cash_transfer: lang === "hi" ? "सीधी नकद / पेंशन" : "Direct Cash / Pension",
+    scholarship: lang === "hi" ? "छात्रवृत्ति / शैक्षिक सहायता" : "Scholarship / Academic Aid",
+    loan_credit: lang === "hi" ? "रियायती ऋण / क्रेडिट" : "Subsidized Credit / Loan",
+    health_cover: lang === "hi" ? "कैशलेस स्वास्थ्य बीमा" : "Cashless Health Cover",
+    housing_subsidy: lang === "hi" ? "आवास अनुदान / सब्सिडी" : "Housing Grant / Subsidy",
+    skill_training: lang === "hi" ? "कौशल प्रशिक्षण एवं आजीविका" : "Skill Training & Livelihood",
+    assistive_aid: lang === "hi" ? "सहायक उपकरण एवं दिव्यांग सहायता" : "Assistive Devices & PwD Aid",
   };
 
   return {
     keys: ordered,
-    primaryLabel: labelMap[ordered[0]] || "Citizen Benefit",
+    primaryLabel: labelMap[ordered[0]] || (lang === "hi" ? "नागरिक लाभ" : "Citizen Benefit"),
   };
 }
 
@@ -204,8 +214,10 @@ export interface ApplicationAvailabilityInfo {
 }
 
 export function getApplicationAvailability(
-  scheme: Scheme
+  scheme: Scheme,
+  lang: SupportedLanguage = "en"
 ): ApplicationAvailabilityInfo {
+  const locScheme = localizeScheme(scheme, lang);
   const openingLower = (scheme.opening_date || "").toLowerCase();
   const deadlineLower = (scheme.deadline || "").toLowerCase();
   const datesMissing =
@@ -215,8 +227,10 @@ export function getApplicationAvailability(
   if (scheme.status === "closed") {
     return {
       verifiedOpen: false,
-      label: "Applications Closed",
-      detail: scheme.deadline || "No longer accepting applications",
+      label: lang === "hi" ? "आवेदन बंद" : "Applications Closed",
+      detail:
+        locScheme.deadline ||
+        (lang === "hi" ? "अब आवेदन स्वीकार नहीं किए जा रहे" : "No longer accepting applications"),
       tone: "closed",
     };
   }
@@ -224,8 +238,12 @@ export function getApplicationAvailability(
   if (scheme.status === "upcoming") {
     return {
       verifiedOpen: false,
-      label: "Upcoming Window",
-      detail: scheme.opening_date || "Check official portal for opening date",
+      label: lang === "hi" ? "आगामी आवेदन अवधि" : "Upcoming Window",
+      detail:
+        locScheme.opening_date ||
+        (lang === "hi"
+          ? "खुलने की तिथि हेतु आधिकारिक पोर्टल देखें"
+          : "Check official portal for opening date"),
       tone: "upcoming",
     };
   }
@@ -238,10 +256,17 @@ export function getApplicationAvailability(
   ) {
     return {
       verifiedOpen: false,
-      label: "Availability unverified — confirm with official office",
+      label:
+        lang === "hi"
+          ? "उपलब्धता असत्यापित — कार्यालय से पुष्टि करें"
+          : "Availability unverified — confirm with official office",
       detail:
-        scheme.deadline && !deadlineLower.includes("unavailable")
-          ? `Recorded note: ${scheme.deadline}`
+        locScheme.deadline && !deadlineLower.includes("unavailable")
+          ? lang === "hi"
+            ? `दर्ज टिप्पणी: ${locScheme.deadline}`
+            : `Recorded note: ${locScheme.deadline}`
+          : lang === "hi"
+          ? "खुलने और अंतिम तिथियों का सत्यापन लंबित"
           : "Opening and closing dates pending verification",
       tone: "unverified",
     };
@@ -254,41 +279,66 @@ export function getApplicationAvailability(
   ) {
     return {
       verifiedOpen: true,
-      label: "Verified Application Window",
+      label: lang === "hi" ? "सत्यापित आवेदन अवधि" : "Verified Application Window",
       detail:
-        scheme.deadline && !deadlineLower.includes("unavailable")
-          ? `Deadline: ${scheme.deadline}`
-          : `Opened: ${scheme.opening_date}`,
+        locScheme.deadline && !deadlineLower.includes("unavailable")
+          ? lang === "hi"
+            ? `अंतिम तिथि: ${locScheme.deadline}`
+            : `Deadline: ${locScheme.deadline}`
+          : lang === "hi"
+          ? `प्रारंभ: ${locScheme.opening_date}`
+          : `Opened: ${locScheme.opening_date}`,
       tone: "verified_open",
     };
   }
 
-  // Demonstration sample or unconfirmed live status: never assert "Currently Open"
   return {
     verifiedOpen: false,
-    label: "Confirm live window on official portal",
+    label:
+      lang === "hi"
+        ? "आधिकारिक पोर्टल पर लाइव स्थिति जांचें"
+        : "Confirm live window on official portal",
     detail:
-      scheme.deadline && !deadlineLower.includes("unavailable")
-        ? `Reference cycle: ${scheme.deadline}`
-        : `Reference cycle: ${scheme.opening_date}`,
+      locScheme.deadline && !deadlineLower.includes("unavailable")
+        ? lang === "hi"
+          ? `संदर्भ चक्र: ${locScheme.deadline}`
+          : `Reference cycle: ${locScheme.deadline}`
+        : lang === "hi"
+        ? `संदर्भ चक्र: ${locScheme.opening_date}`
+        : `Reference cycle: ${locScheme.opening_date}`,
     tone: "reference_only",
   };
 }
 
-export function getVerificationDisplay(scheme: Scheme): {
+export function getVerificationDisplay(
+  scheme: Scheme,
+  lang: SupportedLanguage = "en"
+): {
   label: string;
   tone: "verified" | "demo" | "review" | "unverified";
 } {
   if (scheme.verification_status === "verified_official" && !scheme.is_demonstration_data) {
-    return { label: "Verified Official", tone: "verified" };
+    return {
+      label: lang === "hi" ? "सत्यापित आधिकारिक" : "Verified Official",
+      tone: "verified",
+    };
   }
   if (scheme.verification_status === "unverified") {
-    return { label: "Unverified — Confirm Locally", tone: "unverified" };
+    return {
+      label: lang === "hi" ? "असत्यापित — स्थानीय जांच आवश्यक" : "Unverified — Confirm Locally",
+      tone: "unverified",
+    };
   }
   if (scheme.verification_status === "needs_review") {
-    return { label: "Needs Review", tone: "review" };
+    return {
+      label: lang === "hi" ? "समीक्षा आवश्यक" : "Needs Review",
+      tone: "review",
+    };
   }
-  return { label: "Demonstration Sample", tone: "demo" };
+  return {
+    label: lang === "hi" ? "प्रदर्शन नमूना" : "Demonstration Sample",
+    tone: "demo",
+  };
 }
 
 // ---------- TYPO-TOLERANT SEARCH & SCORING ----------
@@ -371,23 +421,34 @@ export function evaluateSchemeSearch(
 
   const cat = CATEGORY_MAP[scheme.category];
   const benefitInfo = deriveBenefitTypes(scheme);
+  const hiScheme = localizeScheme(scheme, "hi");
+  const hiBenefitInfo = deriveBenefitTypes(scheme, "hi");
+  const hiCatTitle = cat ? localizeOption("categoryTitle", cat.title, "hi") : "";
+  const hiCatShort = cat ? localizeOption("categoryShort", cat.shortTitle, "hi") : "";
+  const hiState = localizeStateName(scheme.state_coverage, "hi");
 
-  const nameLower = normalizeSearchText(scheme.name);
-  const deptLower = normalizeSearchText(scheme.department);
-  const audienceLower = normalizeSearchText(scheme.target_beneficiaries.join(" "));
+  const nameLower = normalizeSearchText(`${scheme.name} ${hiScheme.name}`);
+  const deptLower = normalizeSearchText(`${scheme.department} ${hiScheme.department}`);
+  const audienceLower = normalizeSearchText(
+    `${scheme.target_beneficiaries.join(" ")} ${hiScheme.target_beneficiaries.join(" ")}`
+  );
   const benefitLower = normalizeSearchText(
-    `${scheme.financial_assistance} ${benefitInfo.primaryLabel} ${scheme.benefits.join(" ")}`
+    `${scheme.financial_assistance} ${hiScheme.financial_assistance} ${benefitInfo.primaryLabel} ${hiBenefitInfo.primaryLabel} ${scheme.benefits.join(" ")} ${hiScheme.benefits.join(" ")}`
   );
   const locationLower = normalizeSearchText(
-    `${scheme.state_coverage} ${scheme.district_coverage}`
+    `${scheme.state_coverage} ${hiState} ${scheme.district_coverage} ${hiScheme.district_coverage}`
   );
   const keywordLower = normalizeSearchText(
-    `${scheme.description} ${scheme.scheme_id} ${cat?.title || ""} ${cat?.shortTitle || ""} ${scheme.other_eligibility.join(" ")}`
+    `${scheme.description} ${hiScheme.description} ${scheme.scheme_id} ${cat?.title || ""} ${cat?.shortTitle || ""} ${hiCatTitle} ${hiCatShort} ${scheme.other_eligibility.join(" ")} ${hiScheme.other_eligibility.join(" ")}`
   );
 
   let exactScore = 0;
 
-  if (nameLower.includes(qNorm) || scheme.name.toLowerCase().includes(rawLower)) {
+  if (
+    nameLower.includes(qNorm) ||
+    scheme.name.toLowerCase().includes(rawLower) ||
+    hiScheme.name.toLowerCase().includes(rawLower)
+  ) {
     exactScore += 140;
   }
   if (deptLower.includes(qNorm)) exactScore += 95;
@@ -513,14 +574,56 @@ const DEFAULT_POPULAR_SUGGESTIONS: SearchSuggestionItem[] = [
   },
 ];
 
+const DEFAULT_POPULAR_SUGGESTIONS_HI: SearchSuggestionItem[] = [
+  {
+    id: "pop-scholarship",
+    kind: "Benefit",
+    label: "छात्रवृत्ति एवं छात्र सहायता",
+    sublabel: "शैक्षिक अनुदान और छात्र क्रेडिट योजनाएं देखें",
+    queryValue: "छात्रवृत्ति",
+  },
+  {
+    id: "pop-farmers",
+    kind: "Audience",
+    label: "किसान एवं कृषि सहायता",
+    sublabel: "कृषक बंधु, पीएम-किसान और फसल सहायता",
+    queryValue: "किसान",
+  },
+  {
+    id: "pop-health",
+    kind: "Benefit",
+    label: "कैशलेस स्वास्थ्य बीमा",
+    sublabel: "स्वास्थ्य साथी और आयुष्मान भारत",
+    queryValue: "स्वास्थ्य",
+  },
+  {
+    id: "pop-wb",
+    kind: "Location",
+    label: "पश्चिम बंगाल योजनाएं",
+    sublabel: "राज्य एवं कोलकाता / हावड़ा योजनाएं",
+    queryValue: "West Bengal",
+  },
+  {
+    id: "pop-women",
+    kind: "Audience",
+    label: "महिला एवं बालिका कल्याण",
+    sublabel: "कन्याश्री, लक्ष्मी भंडार और रूपश्री",
+    queryValue: "महिला",
+  },
+];
+
 export function buildSearchSuggestions(
   schemes: Scheme[],
   rawQuery: string,
-  limit = 7
+  limit = 7,
+  lang: SupportedLanguage = "en"
 ): SearchSuggestionItem[] {
   const q = rawQuery.trim();
   if (!q) {
-    return DEFAULT_POPULAR_SUGGESTIONS.slice(0, limit);
+    return (lang === "hi" ? DEFAULT_POPULAR_SUGGESTIONS_HI : DEFAULT_POPULAR_SUGGESTIONS).slice(
+      0,
+      limit
+    );
   }
 
   const results: Array<{ item: SearchSuggestionItem; score: number }> = [];
@@ -533,14 +636,15 @@ export function buildSearchSuggestions(
       const key = `scheme:${s.scheme_id}`;
       if (!seenLabels.has(key)) {
         seenLabels.add(key);
+        const loc = localizeScheme(s, lang);
         results.push({
           score: m.score + 20,
           item: {
             id: key,
             kind: "Scheme",
-            label: s.name,
-            sublabel: `${s.department} · ${s.state_coverage}`,
-            queryValue: s.name,
+            label: loc.name,
+            sublabel: `${loc.department} · ${localizeStateName(s.state_coverage, lang)}`,
+            queryValue: loc.name,
             slug: s.slug,
           },
         });
@@ -549,11 +653,14 @@ export function buildSearchSuggestions(
   }
 
   // 2. Departments
-  const depts = Array.from(new Set(schemes.map((s) => s.department)));
   const qNorm = normalizeSearchText(q);
-  for (const dept of depts) {
-    if (normalizeSearchText(dept).includes(qNorm)) {
-      const key = `dept:${dept}`;
+  for (const s of schemes) {
+    const loc = localizeScheme(s, lang);
+    if (
+      normalizeSearchText(s.department).includes(qNorm) ||
+      normalizeSearchText(loc.department).includes(qNorm)
+    ) {
+      const key = `dept:${s.department}`;
       if (!seenLabels.has(key)) {
         seenLabels.add(key);
         results.push({
@@ -561,9 +668,9 @@ export function buildSearchSuggestions(
           item: {
             id: key,
             kind: "Department",
-            label: dept,
-            sublabel: "Search by government department",
-            queryValue: dept,
+            label: loc.department,
+            sublabel: lang === "hi" ? "सरकारी विभाग से खोजें" : "Search by government department",
+            queryValue: loc.department,
           },
         });
       }
@@ -572,34 +679,45 @@ export function buildSearchSuggestions(
 
   // 3. Locations (States & Districts)
   for (const st of INDIAN_STATES_AND_UTS) {
-    if (normalizeSearchText(st.name).includes(qNorm)) {
+    const hiStName = localizeStateName(st.name, "hi");
+    if (
+      normalizeSearchText(st.name).includes(qNorm) ||
+      normalizeSearchText(hiStName).includes(qNorm)
+    ) {
       const key = `loc:${st.name}`;
       if (!seenLabels.has(key)) {
         seenLabels.add(key);
+        const dispSt = localizeStateName(st.name, lang);
         results.push({
           score: 70,
           item: {
             id: key,
             kind: "Location",
-            label: st.name,
-            sublabel: "State / UT scheme coverage",
+            label: dispSt,
+            sublabel: lang === "hi" ? "राज्य / केंद्र शासित प्रदेश योजनाएं" : "State / UT scheme coverage",
             queryValue: st.name,
           },
         });
       }
     }
     for (const dist of st.districts) {
-      if (normalizeSearchText(dist).includes(qNorm)) {
+      const hiDist = localizeDistrictName(dist, "hi");
+      if (
+        normalizeSearchText(dist).includes(qNorm) ||
+        normalizeSearchText(hiDist).includes(qNorm)
+      ) {
         const key = `dist:${dist}`;
         if (!seenLabels.has(key)) {
           seenLabels.add(key);
+          const dispDist = localizeDistrictName(dist, lang);
+          const dispSt = localizeStateName(st.name, lang);
           results.push({
             score: 68,
             item: {
               id: key,
               kind: "Location",
-              label: `${dist} (${st.name})`,
-              sublabel: "Search district coverage",
+              label: `${dispDist} (${dispSt})`,
+              sublabel: lang === "hi" ? "जिला कवरेज खोजें" : "Search district coverage",
               queryValue: dist,
             },
           });
@@ -609,26 +727,30 @@ export function buildSearchSuggestions(
   }
 
   // 4. Target audiences
-  const audiences = Array.from(
-    new Set(schemes.flatMap((s) => s.target_beneficiaries))
-  );
-  for (const aud of audiences) {
-    if (normalizeSearchText(aud).includes(qNorm)) {
-      const key = `aud:${aud}`;
-      if (!seenLabels.has(key)) {
-        seenLabels.add(key);
-        results.push({
-          score: 65,
-          item: {
-            id: key,
-            kind: "Audience",
-            label: aud,
-            sublabel: "Target beneficiary group",
-            queryValue: aud,
-          },
-        });
+  for (const s of schemes) {
+    const loc = localizeScheme(s, lang);
+    s.target_beneficiaries.forEach((aud, idx) => {
+      const locAud = loc.target_beneficiaries[idx] || aud;
+      if (
+        normalizeSearchText(aud).includes(qNorm) ||
+        normalizeSearchText(locAud).includes(qNorm)
+      ) {
+        const key = `aud:${aud}`;
+        if (!seenLabels.has(key)) {
+          seenLabels.add(key);
+          results.push({
+            score: 65,
+            item: {
+              id: key,
+              kind: "Audience",
+              label: locAud,
+              sublabel: lang === "hi" ? "लक्षित लाभार्थी समूह" : "Target beneficiary group",
+              queryValue: locAud,
+            },
+          });
+        }
       }
-    }
+    });
   }
 
   return results

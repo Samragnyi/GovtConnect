@@ -27,11 +27,19 @@ import { useApp } from "@/components/AppProvider";
 import { HeroIllustration } from "@/components/HeroIllustration";
 import { LifeStageDiscoverySection } from "@/components/LifeStageDiscoverySection";
 import { StateDiscoverySection } from "@/components/StateDiscoverySection";
+import {
+  localizeOption,
+  localizeScheme,
+  localizeStateName,
+} from "@/lib/locales/helpers";
+import { evaluateSchemeSearch } from "@/lib/scheme-search";
 
 interface QuickCategoryCard {
   id: string;
   label: string;
+  labelHi: string;
   description: string;
+  descriptionHi: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   matchCount: (schemes: Scheme[]) => number;
@@ -41,7 +49,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   {
     id: "students",
     label: "Students",
+    labelHi: "छात्र एवं छात्राएं",
     description: "Scholarships, student credit cards, and academic stipends",
+    descriptionHi: "छात्रवृत्ति, छात्र क्रेडिट कार्ड और शैक्षिक सहायता",
     href: "/categories/scholarships",
     icon: GraduationCap,
     matchCount: (s) => s.filter((x) => x.category === "scholarships").length,
@@ -49,7 +59,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   {
     id: "women",
     label: "Women",
+    labelHi: "महिला कल्याण",
     description: "Direct transfers, girl-child education, and marriage grants",
+    descriptionHi: "प्रत्यक्ष वित्तीय सहायता, बालिका शिक्षा और विवाह अनुदान",
     href: "/schemes?gender=Female",
     icon: HeartHandshake,
     matchCount: (s) =>
@@ -61,7 +73,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   {
     id: "senior-citizens",
     label: "Senior Citizens",
+    labelHi: "वरिष्ठ नागरिक",
     description: "Old-age pensions and senior healthcare protection",
+    descriptionHi: "वृद्धावस्था पेंशन और वरिष्ठ स्वास्थ्य सुरक्षा",
     href: "/categories/senior-citizens",
     icon: UserCheck,
     matchCount: (s) =>
@@ -74,7 +88,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   {
     id: "farmers",
     label: "Farmers",
+    labelHi: "किसान एवं कृषि",
     description: "Crop-cycle financial support and agricultural assurance",
+    descriptionHi: "फसल-चक्र वित्तीय सहायता और कृषि सुरक्षा योजनाएं",
     href: "/categories/farmers",
     icon: Sprout,
     matchCount: (s) => s.filter((x) => x.category === "farmers").length,
@@ -82,7 +98,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   {
     id: "employment",
     label: "Employment",
+    labelHi: "रोजगार एवं कौशल",
     description: "Vocational skilling, job training, and placement links",
+    descriptionHi: "व्यावसायिक प्रशिक्षण, कौशल विकास और रोजगार सहायता",
     href: "/categories/employment-skills",
     icon: Briefcase,
     matchCount: (s) =>
@@ -91,7 +109,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   {
     id: "healthcare",
     label: "Healthcare",
+    labelHi: "स्वास्थ्य सेवाएं",
     description: "Cashless hospitalization cover and family health cards",
+    descriptionHi: "कैशलेस अस्पताल उपचार और पारिवारिक स्वास्थ्य कार्ड",
     href: "/categories/healthcare",
     icon: Stethoscope,
     matchCount: (s) => s.filter((x) => x.category === "healthcare").length,
@@ -99,7 +119,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   {
     id: "disability",
     label: "Persons with Disabilities",
+    labelHi: "दिव्यांगजन सहायता",
     description: "UDID cards, assistive devices, and monthly pensions",
+    descriptionHi: "UDID कार्ड, सहायक उपकरण और मासिक दिव्यांग पेंशन",
     href: "/categories/disability",
     icon: Accessibility,
     matchCount: (s) => s.filter((x) => x.category === "disability").length,
@@ -107,7 +129,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   {
     id: "housing",
     label: "Housing",
+    labelHi: "आवास सहायता",
     description: "Urban and rural housing subsidies for families",
+    descriptionHi: "परिवारों के लिए शहरी और ग्रामीण पक्का आवास अनुदान",
     href: "/categories/housing-finance",
     icon: Home,
     matchCount: (s) => s.filter((x) => x.category === "housing-finance").length,
@@ -115,7 +139,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   {
     id: "entrepreneurs",
     label: "Entrepreneurs",
+    labelHi: "उद्यमी एवं स्वरोजगार",
     description: "Collateral-free micro-enterprise loans and SHG support",
+    descriptionHi: "बिना गारंटी सूक्ष्म व्यवसाय ऋण और स्वयं सहायता समूह सहायता",
     href: "/schemes?occupation=Self-Employed",
     icon: Building2,
     matchCount: (s) =>
@@ -129,7 +155,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   {
     id: "children-families",
     label: "Children and Families",
+    labelHi: "बच्चे एवं परिवार",
     description: "Schoolgirl incentives, family welfare, and maternal aid",
+    descriptionHi: "छात्रा प्रोत्साहन, परिवार कल्याण और मातृ सहायता",
     href: "/categories/women-child",
     icon: Baby,
     matchCount: (s) => s.filter((x) => x.category === "women-child").length,
@@ -144,24 +172,21 @@ export function HomePageClient({
   serviceCenters: ServiceCenter[];
 }) {
   const router = useRouter();
-  const { t } = useApp();
+  const { t, ui, language } = useApp();
+  const hi = language === "hi";
   const [query, setQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
 
   const searchSuggestions = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (q.length < 2) return [];
     return schemes
-      .filter(
-        (s) =>
-          s.name.toLowerCase().includes(q) ||
-          s.department.toLowerCase().includes(q) ||
-          s.financial_assistance.toLowerCase().includes(q) ||
-          s.state_coverage.toLowerCase().includes(q) ||
-          s.target_beneficiaries.some((b) => b.toLowerCase().includes(q))
-      )
-      .slice(0, 5);
-  }, [query, schemes]);
+      .map((s) => ({ scheme: s, match: evaluateSchemeSearch(s, q) }))
+      .filter((x) => x.match.matched)
+      .sort((a, b) => b.match.score - a.match.score)
+      .slice(0, 5)
+      .map((x) => localizeScheme(x.scheme, language));
+  }, [query, schemes, language]);
 
   const featuredSchemes = useMemo(() => {
     return [...schemes]
@@ -232,7 +257,7 @@ export function HomePageClient({
               </p>
 
               <h1
-                className="font-display font-bold tracking-tight text-[#0F2744] text-balance leading-[1.12]"
+                className="font-display font-bold tracking-tight text-[#0F2744] text-balance leading-[1.16]"
                 style={{ fontSize: "clamp(2.15rem, 3.8vw, 3.25rem)" }}
               >
                 {t.hero.heading}
@@ -247,7 +272,9 @@ export function HomePageClient({
                 <form
                   onSubmit={handleSearchSubmit}
                   role="search"
-                  aria-label="Search government schemes"
+                  aria-label={
+                    hi ? "सरकारी योजनाएं खोजें" : "Search government schemes"
+                  }
                   className="flex flex-col sm:flex-row gap-2.5"
                 >
                   <div className="relative flex-1">
@@ -263,7 +290,7 @@ export function HomePageClient({
                       onBlur={() =>
                         setTimeout(() => setSearchFocused(false), 180)
                       }
-                      aria-label="Search by scheme name, benefit, or keyword"
+                      aria-label={t.hero.searchPlaceholder}
                       placeholder={t.hero.searchPlaceholder}
                       className="w-full min-h-[48px] rounded-lg border border-slate-300 bg-white pl-10 pr-4 py-3 text-sm text-[#0F2744] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none"
                     />
@@ -289,11 +316,12 @@ export function HomePageClient({
                             {item.name}
                           </p>
                           <p className="text-xs text-slate-500 truncate">
-                            {item.state_coverage} · {item.department}
+                            {localizeStateName(item.state_coverage, language)} ·{" "}
+                            {item.department}
                           </p>
                         </div>
                         <span className="text-xs font-medium text-[#1D4ED8] shrink-0">
-                          View →
+                          {hi ? "देखें →" : "View →"}
                         </span>
                       </Link>
                     ))}
@@ -301,30 +329,30 @@ export function HomePageClient({
                 )}
 
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                  <span>Popular searches:</span>
+                  <span>{hi ? "लोकप्रिय खोजें:" : "Popular searches:"}</span>
                   <Link
                     href="/schemes?q=scholarship"
                     className="text-slate-700 hover:text-[#1D4ED8] hover:underline"
                   >
-                    Scholarships
+                    {hi ? "छात्रवृत्ति" : "Scholarships"}
                   </Link>
                   <Link
                     href="/schemes?q=Swasthya%20Sathi"
                     className="text-slate-700 hover:text-[#1D4ED8] hover:underline"
                   >
-                    Swasthya Sathi
+                    {hi ? "स्वास्थ्य साथी" : "Swasthya Sathi"}
                   </Link>
                   <Link
                     href="/schemes?q=PM-KISAN"
                     className="text-slate-700 hover:text-[#1D4ED8] hover:underline"
                   >
-                    PM-KISAN
+                    {hi ? "पीएम-किसान (PM-KISAN)" : "PM-KISAN"}
                   </Link>
                   <Link
                     href="/schemes?q=pension"
                     className="text-slate-700 hover:text-[#1D4ED8] hover:underline"
                   >
-                    Senior Pension
+                    {hi ? "वरिष्ठ पेंशन" : "Senior Pension"}
                   </Link>
                 </div>
               </div>
@@ -357,7 +385,7 @@ export function HomePageClient({
           <dl className="mt-10 grid grid-cols-2 lg:grid-cols-4 border-t border-slate-200 pt-6 gap-6">
             <div>
               <dt className="text-xs font-medium text-slate-500">
-                Indexed Government Schemes
+                {hi ? "सूचीबद्ध सरकारी योजनाएं" : "Indexed Government Schemes"}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
                 {schemes.length}
@@ -365,7 +393,9 @@ export function HomePageClient({
             </div>
             <div>
               <dt className="text-xs font-medium text-slate-500">
-                States &amp; Union Territories
+                {hi
+                  ? "राज्य और केंद्र शासित प्रदेश"
+                  : "States & Union Territories"}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
                 28 + 8
@@ -373,7 +403,9 @@ export function HomePageClient({
             </div>
             <div>
               <dt className="text-xs font-medium text-slate-500">
-                West Bengal Pilot Districts
+                {hi
+                  ? "पश्चिम बंगाल पायलट जिले"
+                  : "West Bengal Pilot Districts"}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
                 23
@@ -381,7 +413,7 @@ export function HomePageClient({
             </div>
             <div>
               <dt className="text-xs font-medium text-slate-500">
-                Public Facilitation Centres
+                {hi ? "जन सुविधा केंद्र" : "Public Facilitation Centres"}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
                 {serviceCenters.length}
@@ -412,8 +444,7 @@ export function HomePageClient({
             href="/categories"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
           >
-            View all category guides
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            {ui.home.browseCategoriesBtn}
           </Link>
         </div>
 
@@ -433,14 +464,21 @@ export function HomePageClient({
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <span className="text-xs font-medium text-slate-500 tabular-nums">
-                      {count} {count === 1 ? "scheme" : "schemes"}
+                      {count}{" "}
+                      {hi
+                        ? count === 1
+                          ? "योजना"
+                          : "योजनाएं"
+                        : count === 1
+                        ? "scheme"
+                        : "schemes"}
                     </span>
                   </div>
                   <h3 className="text-base font-bold text-[#0F2744] group-hover:text-[#1D4ED8] transition-colors">
-                    {cat.label}
+                    {hi ? cat.labelHi : cat.label}
                   </h3>
                   <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                    {cat.description}
+                    {hi ? cat.descriptionHi : cat.description}
                   </p>
                 </div>
               </Link>
@@ -480,17 +518,17 @@ export function HomePageClient({
                   01.
                 </span>
                 <h3 className="mt-2 text-lg font-bold text-[#0F2744]">
-                  Tell us about yourself.
+                  {ui.home.stepOneTitle}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  Enter basic details such as your age, state, district, occupation, and annual household income—without sharing Aadhaar numbers or sensitive credentials.
+                  {ui.home.stepOneBody}
                 </p>
               </div>
               <Link
                 href="/eligibility"
                 className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline"
               >
-                Start Eligibility Check
+                {ui.home.startEligibilityBtn}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
@@ -501,17 +539,17 @@ export function HomePageClient({
                   02.
                 </span>
                 <h3 className="mt-2 text-lg font-bold text-[#0F2744]">
-                  Discover relevant government benefits.
+                  {ui.home.stepTwoTitle}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  Review matched Central and State schemes with clear rule-by-rule criteria, financial assistance summaries, and side-by-side comparisons.
+                  {ui.home.stepTwoBody}
                 </p>
               </div>
               <Link
                 href="/schemes"
                 className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline"
               >
-                Browse Scheme Directory
+                {t.hero.secondaryCta}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
@@ -522,17 +560,17 @@ export function HomePageClient({
                   03.
                 </span>
                 <h3 className="mt-2 text-lg font-bold text-[#0F2744]">
-                  Learn how to apply through official channels.
+                  {ui.home.stepThreeTitle}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  Prepare required certificates using our document checklist and apply directly via verified official portals or nearby Bangla Sahayata Kendras &amp; CSCs.
+                  {ui.home.stepThreeBody}
                 </p>
               </div>
               <Link
                 href="/services"
                 className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline"
               >
-                Find Service Centres
+                {ui.home.browseServicesBtn}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
@@ -561,17 +599,27 @@ export function HomePageClient({
             href="/schemes"
             className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#0F2744] hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
-            Explore All Schemes
+            {t.hero.secondaryCta}
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {featuredSchemes.map((scheme) => {
+          {featuredSchemes.map((rawScheme) => {
+            const scheme = localizeScheme(rawScheme, language);
             const statusLabel =
-              scheme.verification_status === "verified_official"
-                ? "Verified Official Source"
-                : "Official Reference Record";
+              rawScheme.verification_status === "verified_official"
+                ? ui.common.verifiedReference
+                : ui.common.demoSample;
+            const levelLabel = localizeOption(
+              "governmentLevel",
+              rawScheme.government_level,
+              language
+            );
+            const stateLabel = localizeStateName(
+              rawScheme.state_coverage,
+              language
+            );
 
             return (
               <article
@@ -585,9 +633,9 @@ export function HomePageClient({
                       {statusLabel}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span>{scheme.government_level}</span>
+                    <span>{levelLabel}</span>
                     <span aria-hidden="true">·</span>
-                    <span>{scheme.state_coverage}</span>
+                    <span>{stateLabel}</span>
                   </div>
 
                   {/* Scheme Name */}
@@ -609,7 +657,7 @@ export function HomePageClient({
                   <dl className="space-y-2 border-t border-slate-100 pt-3 text-xs sm:text-sm">
                     <div>
                       <dt className="text-xs font-semibold text-slate-500">
-                        Benefit summary
+                        {hi ? "लाभ सारांश" : "Benefit summary"}
                       </dt>
                       <dd className="text-slate-800 mt-0.5 leading-snug">
                         {scheme.financial_assistance}
@@ -617,7 +665,7 @@ export function HomePageClient({
                     </div>
                     <div>
                       <dt className="text-xs font-semibold text-slate-500">
-                        Eligible audience
+                        {hi ? "पात्र लाभार्थी" : "Eligible audience"}
                       </dt>
                       <dd className="text-slate-700 mt-0.5">
                         {scheme.target_beneficiaries.join(", ")}
@@ -626,15 +674,13 @@ export function HomePageClient({
                     <div className="grid grid-cols-2 gap-3 pt-1">
                       <div>
                         <dt className="text-xs font-semibold text-slate-500">
-                          State coverage
+                          {hi ? "राज्य कवरेज" : "State coverage"}
                         </dt>
-                        <dd className="text-slate-700 mt-0.5">
-                          {scheme.state_coverage}
-                        </dd>
+                        <dd className="text-slate-700 mt-0.5">{stateLabel}</dd>
                       </div>
                       <div>
                         <dt className="text-xs font-semibold text-slate-500">
-                          Official source
+                          {hi ? "आधिकारिक स्रोत" : "Official source"}
                         </dt>
                         <dd className="text-slate-700 mt-0.5 truncate">
                           {scheme.official_url ? (
@@ -670,7 +716,7 @@ export function HomePageClient({
                     href={`/schemes/${scheme.slug}`}
                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
                   >
-                    View Details
+                    {ui.common.viewDetails}
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 </div>
@@ -711,7 +757,9 @@ export function HomePageClient({
               href="/sources"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
             >
-              View verification log &amp; sources
+              {hi
+                ? "सत्यापन लॉग और आधिकारिक स्रोत देखें"
+                : "View verification log & sources"}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -724,22 +772,26 @@ export function HomePageClient({
                   className="h-4 w-4 text-emerald-700"
                   aria-hidden="true"
                 />
-                Recently Verified &amp; Reviewed
+                {ui.home.updatesBadgeRecent}
               </div>
               <ul className="divide-y divide-slate-200">
-                {recentlyVerified.map((s) => (
-                  <li key={s.scheme_id} className="py-3 first:pt-0 last:pb-0">
-                    <Link
-                      href={`/schemes/${s.slug}`}
-                      className="text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8] block"
-                    >
-                      {s.name}
-                    </Link>
-                    <p className="mt-1 text-xs text-slate-500 tabular-nums">
-                      Reviewed {s.last_verified_date} · {s.state_coverage}
-                    </p>
-                  </li>
-                ))}
+                {recentlyVerified.map((raw) => {
+                  const s = localizeScheme(raw, language);
+                  return (
+                    <li key={s.scheme_id} className="py-3 first:pt-0 last:pb-0">
+                      <Link
+                        href={`/schemes/${s.slug}`}
+                        className="text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8] block"
+                      >
+                        {s.name}
+                      </Link>
+                      <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                        {ui.common.reviewed} {s.last_verified_date} ·{" "}
+                        {localizeStateName(raw.state_coverage, language)}
+                      </p>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
 
@@ -750,22 +802,25 @@ export function HomePageClient({
                   className="h-4 w-4 text-[#1D4ED8]"
                   aria-hidden="true"
                 />
-                Ongoing &amp; Rolling Enrollments
+                {ui.home.updatesBadgeSchedule}
               </div>
               <ul className="divide-y divide-slate-200">
-                {ongoingAnnouncements.map((s) => (
-                  <li key={s.scheme_id} className="py-3 first:pt-0 last:pb-0">
-                    <Link
-                      href={`/schemes/${s.slug}`}
-                      className="text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8] block"
-                    >
-                      {s.name}
-                    </Link>
-                    <p className="mt-1 text-xs text-slate-600">
-                      {s.opening_date}
-                    </p>
-                  </li>
-                ))}
+                {ongoingAnnouncements.map((raw) => {
+                  const s = localizeScheme(raw, language);
+                  return (
+                    <li key={s.scheme_id} className="py-3 first:pt-0 last:pb-0">
+                      <Link
+                        href={`/schemes/${s.slug}`}
+                        className="text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8] block"
+                      >
+                        {s.name}
+                      </Link>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {s.opening_date}
+                      </p>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
 
@@ -776,22 +831,23 @@ export function HomePageClient({
                   className="h-4 w-4 text-amber-700"
                   aria-hidden="true"
                 />
-                Deadline &amp; Window Watch
+                {ui.home.updatesBadgeDeadline}
               </div>
               <ul className="divide-y divide-slate-200">
-                {deadlineWatch.map((s) => (
-                  <li key={s.scheme_id} className="py-3 first:pt-0 last:pb-0">
-                    <Link
-                      href={`/schemes/${s.slug}`}
-                      className="text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8] block"
-                    >
-                      {s.name}
-                    </Link>
-                    <p className="mt-1 text-xs text-slate-600">
-                      {s.deadline}
-                    </p>
-                  </li>
-                ))}
+                {deadlineWatch.map((raw) => {
+                  const s = localizeScheme(raw, language);
+                  return (
+                    <li key={s.scheme_id} className="py-3 first:pt-0 last:pb-0">
+                      <Link
+                        href={`/schemes/${s.slug}`}
+                        className="text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8] block"
+                      >
+                        {s.name}
+                      </Link>
+                      <p className="mt-1 text-xs text-slate-600">{s.deadline}</p>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </div>
@@ -809,7 +865,9 @@ export function HomePageClient({
             <div className="lg:col-span-5 space-y-4">
               <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#1D4ED8]">
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                About GovtConnect &amp; Public Trust
+                {hi
+                  ? "GovtConnect परिचय एवं जन-विश्वास"
+                  : "About GovtConnect & Public Trust"}
               </div>
               <h2
                 id="trust-heading"
@@ -825,13 +883,13 @@ export function HomePageClient({
                   href="/sources"
                   className="inline-flex min-h-[42px] items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#0F2744] hover:bg-slate-50"
                 >
-                  Inspect Official Sources
+                  {ui.footer.officialSources}
                 </Link>
                 <Link
                   href="/support"
                   className="inline-flex min-h-[42px] items-center rounded-lg px-4 py-2 text-sm font-semibold text-[#1D4ED8] hover:underline"
                 >
-                  Report a Correction →
+                  {hi ? "सुधार की रिपोर्ट करें →" : "Report a Correction →"}
                 </Link>
               </div>
             </div>
@@ -839,37 +897,37 @@ export function HomePageClient({
             <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div className="rounded-xl border border-slate-200 bg-white p-6">
                 <h3 className="text-base font-bold text-[#0F2744]">
-                  Information Sourced from Official Portals
+                  {ui.home.trustCheck1Title}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  Every scheme entry links directly to Central and State government portals (<code>.gov.in</code> / <code>.nic.in</code>) and records its review date and verification status.
+                  {ui.home.trustCheck1Desc}
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-white p-6">
                 <h3 className="text-base font-bold text-[#0F2744]">
-                  Eligibility Subject to Official Rules
+                  {ui.home.trustCheck2Title}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  Our eligibility checker helps narrow down relevant programs, while final qualification always depends on official department guidelines and Government Orders.
+                  {ui.home.trustCheck2Desc}
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-white p-6">
                 <h3 className="text-base font-bold text-[#0F2744]">
-                  Applications Happen Through Official Channels
+                  {ui.home.trustCheck3Title}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  GovtConnect never submits applications on your behalf or collects fees. Citizens apply directly on official portals or authorized centres such as BSKs and CSCs.
+                  {ui.home.trustCheck3Desc}
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-white p-6">
                 <h3 className="text-base font-bold text-[#0F2744]">
-                  Independent Information Platform
+                  {ui.home.trustCheck4Title}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  GovtConnect is an independent civic guide not affiliated with any government ministry. We never ask for Aadhaar numbers, OTPs, or banking passwords.
+                  {ui.home.trustCheck4Desc}
                 </p>
               </div>
             </div>

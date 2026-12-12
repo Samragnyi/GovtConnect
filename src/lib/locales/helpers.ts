@@ -1,0 +1,536 @@
+import type { SupportedLanguage } from "@/lib/i18n";
+import type {
+  DiscoveryCategory,
+  Scheme,
+  SchemeApplicationStatus,
+  ServiceCenter,
+} from "@/lib/types";
+import type { PublicFacilityItem } from "@/lib/location-filtering";
+import type { FacilityCategory, StateExplorerMeta } from "@/lib/constants/location-explorer";
+import type { PublicServiceItem, ServiceCategoryMeta } from "@/lib/constants/public-services";
+import type { SchemeSupplementalDetails } from "@/lib/scheme-details";
+import type {
+  ApplicationWalkthroughStep,
+  DocumentDetailedExplanation,
+  SchemeDocumentAssistantData,
+} from "@/lib/document-assistant";
+import {
+  BENEFIT_FREQUENCY_TYPE_HI,
+  BENEFIT_TYPES_HI,
+  CATEGORY_AUDIENCE_HI,
+  CATEGORY_DESC_HI,
+  CATEGORY_SHORT_HI,
+  CATEGORY_TITLE_HI,
+  CURATED_DOC_ASSISTANT_HI,
+  DOC_CATEGORY_LABEL_HI,
+  EDUCATION_OPTIONS_HI,
+  EMPLOYMENT_STATUS_HI,
+  GENDER_HI,
+  GOVERNMENT_LEVEL_HI,
+  INCOME_CATEGORY_HI,
+  INCOME_RANGE_HI,
+  LIFECYCLE_STATUS_HI,
+  MARITAL_STATUS_HI,
+  OCCUPATION_OPTIONS_HI,
+  SCHEMES_HI,
+  SOCIAL_CATEGORY_HI,
+  SUPPLEMENTAL_HI,
+  TARGET_BENEFICIARY_FILTERS_HI,
+  VERIFICATION_STATUS_HI,
+  patchSchemeForLanguage,
+} from "@/lib/locales/catalog-schemes-hi";
+import {
+  DISCOVERY_CATEGORIES_HI,
+  PUBLIC_SERVICES_HI,
+  SERVICE_CATEGORIES_HI,
+} from "@/lib/locales/catalog-services-hi";
+import {
+  ADDITIONAL_FACILITIES_HI,
+  DISTRICT_NAMES_HI,
+  FACILITY_TYPE_LABELS_HI,
+  PILOT_STATUS_HI,
+  REGION_NAMES_HI,
+  SERVICE_CENTERS_HI,
+  STATE_NAMES_HI,
+  STATE_OVERVIEW_HI,
+  STATE_TYPE_HI,
+  localizePortalLabelHi,
+  localizeStateOverviewHi,
+} from "@/lib/locales/places-hi";
+
+export function localizeScheme(scheme: Scheme, lang: SupportedLanguage): Scheme {
+  if (lang !== "hi") return scheme;
+  return patchSchemeForLanguage(scheme);
+}
+
+export function localizeSchemeSupplemental(
+  scheme: Scheme,
+  base: SchemeSupplementalDetails,
+  lang: SupportedLanguage
+): SchemeSupplementalDetails {
+  if (lang !== "hi") return base;
+  const exact = SUPPLEMENTAL_HI[scheme.scheme_id];
+  if (exact) return exact;
+
+  const isUnverified = scheme.verification_status === "unverified";
+  return {
+    benefitFrequency: {
+      type: base.benefitFrequency.type,
+      summary: isUnverified
+        ? "लाभ चक्र और वितरण कार्यक्रम असत्यापित हैं; कृपया सीधे संबंधित विभाग से पुष्टि करें।"
+        : "सटीक वितरण समय-सारणी और नवीनीकरण नियमों के लिए आधिकारिक योजना परिपत्र देखें।",
+    },
+    importantLimitations:
+      scheme.other_eligibility.length > 0
+        ? localizeScheme(scheme, lang).other_eligibility
+        : ["आधिकारिक पोर्टल पर वर्तमान विभागीय अपवर्जन और आय/दस्तावेज मानदंड सत्यापित करें।"],
+    renewalDeadline:
+      "असत्यापित — नवीन व नवीनीकरण तिथियों की पुष्टि सीधे संबंधित विभाग से करें।",
+    commonRejectionReasons: [],
+    govtConnectOverview:
+      "आधिकारिक सरकारी पोर्टल खोलने से पहले पात्रता शर्तों और आवश्यक दस्तावेजों की समीक्षा करने में नागरिकों की सहायता के लिए यह सारांश GovtConnect द्वारा तैयार किया गया है।",
+    faqs: [
+      {
+        question: "वर्तमान अंतिम तिथियां और सटीक लाभ राशि कहां से सत्यापित करें?",
+        answer:
+          "अंतिम तिथियों, स्लैब और परिपत्रों की पुष्टि हमेशा इस पृष्ठ पर दिए गए आधिकारिक विभाग स्रोत से ही करें।",
+      },
+    ],
+  };
+}
+
+export function localizeDocumentAssistantData(
+  scheme: Scheme,
+  base: SchemeDocumentAssistantData,
+  lang: SupportedLanguage
+): SchemeDocumentAssistantData {
+  if (lang !== "hi") return base;
+  const locScheme = localizeScheme(scheme, lang);
+  const curated = CURATED_DOC_ASSISTANT_HI[scheme.scheme_id];
+  if (curated) {
+    return {
+      schemeId: base.schemeId,
+      documents: curated.documents,
+      walkthroughSteps: curated.walkthroughSteps,
+      trackingMechanism: {
+        ...base.trackingMechanism,
+        portalName: curated.trackingPortalName,
+        referenceIdentifierName: curated.trackingReferenceName,
+        instructions: curated.trackingInstructions,
+      },
+    };
+  }
+
+  const docs: DocumentDetailedExplanation[] = base.documents.map((d, idx) => {
+    const reqDoc = locScheme.required_documents[idx];
+    const docName = reqDoc?.name || d.name;
+    const authority = reqDoc?.issuingAuthority || d.issuingAuthority;
+    let whyRequired = `${locScheme.name} की पात्रता शर्तें प्रमाणित करने हेतु ${locScheme.department} द्वारा आवश्यक।`;
+    let whereToObtain = `${authority} से संपर्क करें या नजदीकी नागरिक सुविधा केंद्र (BSK/CSC) पर जाएं।`;
+    let needsRenewal = "आधिकारिक योजना दिशानिर्देश देखें; आय जैसे प्रमाण पत्र सामान्यतः 1 वर्ष के लिए वैध होते हैं।";
+    let alternatives = "स्वीकृत विकल्पों या राजपत्रित सत्यापन के लिए आधिकारिक परिपत्र देखें।";
+
+    switch (d.categoryType) {
+      case "identity":
+        whyRequired = "कानूनी पहचान, सही नाम वर्तनी और आयु पात्रता सिद्ध करने के लिए आवश्यक।";
+        whereToObtain = "आधार सेवा केंद्र, निर्वाचन आयोग (voters.eci.gov.in), या जन्म पंजीयक।";
+        needsRenewal = "नवीनीकरण आवश्यक नहीं; पता या बायोमेट्रिक पुराना होने पर अपडेट कराएं।";
+        alternatives = "पासपोर्ट, वोटर आईडी (EPIC), ड्राइविंग लाइसेंस या जन्म प्रमाण पत्र।";
+        break;
+      case "address":
+        whyRequired = `${localizeStateName(scheme.state_coverage, lang)} में निवास सिद्ध करने हेतु।`;
+        whereToObtain = "राज्य ई-डिस्ट्रिक्ट पोर्टल, SDO कार्यालय या खाद्य एवं आपूर्ति विभाग।";
+        needsRenewal = "जब तक आप पता या राज्य न बदलें, जीवन भर मान्य रहता है।";
+        alternatives = "डिजिटल राशन कार्ड, बिजली बिल, बैंक पासबुक या SDO निवास प्रमाण पत्र।";
+        break;
+      case "income":
+        whyRequired = `पुष्टि करता है कि पारिवारिक आय सीमा (${locScheme.income_requirement_text}) के अनुरूप है।`;
+        whereToObtain = "प्रखंड विकास अधिकारी (BDO), SDO या नगर कार्यकारी अधिकारी।";
+        needsRenewal = "हां। आय प्रमाण पत्र सामान्यतः 6 से 12 माह (चालू वित्तीय वर्ष) तक मान्य रहते हैं।";
+        alternatives = "ITR पावती, फॉर्म-16 (वेतनभोगी परिवारों हेतु), या लागू BPL/अंत्योदय राशन कार्ड।";
+        break;
+      case "caste":
+        whyRequired = "आरक्षित श्रेणी लाभ या कोटा पात्रता प्रमाणित करने हेतु।";
+        whereToObtain = "उप-मंडल अधिकारी (SDO) / पिछड़ा वर्ग कल्याण विभाग।";
+        needsRenewal = "SC और ST प्रमाण पत्र जीवन भर मान्य; OBC-NCL को सामान्यतः वार्षिक नवीनीकरण चाहिए।";
+        alternatives = "राज्य पिछड़ा वर्ग पोर्टल से डिजिटल सत्यापित जाति प्रमाण पत्र।";
+        break;
+      case "disability":
+        whyRequired = "अधिकृत मेडिकल बोर्ड द्वारा मूल्यांकित 40%+ बेंचमार्क दिव्यांगता प्रमाणित करने हेतु।";
+        whereToObtain = "जिला अस्पताल मेडिकल बोर्ड या स्वावलंबन पोर्टल (swavlambancard.gov.in)।";
+        needsRenewal = "स्थायी कार्ड समाप्त नहीं होते; अस्थायी प्रमाण पत्रों का समय-समय पर पुनर्मूल्यांकन होता है।";
+        alternatives = "डिजिटल UDID कार्ड / स्वावलंबन ई-प्रमाण पत्र।";
+        break;
+      case "education":
+        whyRequired = "शैक्षणिक योग्यता, पिछली परीक्षा के अंक या नियमित नामांकन प्रमाणित करने हेतु।";
+        whereToObtain = "स्कूल, कॉलेज, विश्वविद्यालय या डिजिलॉकर (DigiLocker)।";
+        needsRenewal = "प्रत्येक नए शैक्षणिक सत्र में नवीनतम अंकतालिका / प्रवेश रसीद आवश्यक।";
+        alternatives = "डिजिलॉकर सत्यापित डिजिटल अंकतालिका या संस्थान प्रमुख का बोनाफाइड प्रमाण पत्र।";
+        break;
+      case "bank":
+        whyRequired = "सीधे लाभार्थी के बैंक खाते में DBT द्वारा धनराशि भेजने हेतु।";
+        whereToObtain = "संबंधित बैंक शाखा जहां आपका एकल खाता संचालित है।";
+        needsRenewal = "नवीनीकरण नहीं; खाता सक्रिय और आधार NPCI से जुड़ा रहना चाहिए।";
+        alternatives = "नाम व IFSC वाला रद्द चेक या बैंक प्रबंधक की मुहर वाला आधिकारिक स्टेटमेंट।";
+        break;
+      case "photo":
+        whyRequired = "आवेदन पत्र पर लगाने और पोर्टल पर पहचान सत्यापन हेतु।";
+        whereToObtain = "स्वयं का हालिया पासपोर्ट आकार का रंगीन फोटो।";
+        needsRenewal = "पिछले 3 से 6 महीनों के भीतर खींचा गया।";
+        alternatives = "JPG/PNG प्रारूप में स्पष्ट डिजिटल स्कैन।";
+        break;
+    }
+
+    return {
+      ...d,
+      name: docName,
+      categoryLabel: DOC_CATEGORY_LABEL_HI[d.categoryType] || d.categoryLabel,
+      issuingAuthority: authority,
+      whyRequired,
+      whereToObtain,
+      needsRenewal,
+      alternatives,
+      officialFormatNotes:
+        reqDoc?.notes || "साफ, पठनीय और जहां आवश्यक हो वहां स्व-सत्यापित प्रति रखें।",
+    };
+  });
+
+  const isOnline = Boolean(scheme.official_url);
+  const steps: ApplicationWalkthroughStep[] = [
+    {
+      stepNumber: 1,
+      title: "पात्रता की जांच करें",
+      shortTitle: "1. पात्रता जांचें",
+      description: `पुष्टि करें कि आप ${locScheme.name} के लिए आयु, आय (${locScheme.income_requirement_text}), राज्य निवास (${localizeStateName(scheme.state_coverage, lang)}) और श्रेणी नियम पूरे करते हैं।`,
+      actionLabel: `${locScheme.name} पात्रता जांचें`,
+      actionHref: `/eligibility?scheme=${encodeURIComponent(scheme.scheme_id)}`,
+      checkpointGuidance: `लक्षित लाभार्थी जांचें: ${locScheme.target_beneficiaries.join(", ")}।`,
+      commonPitfall: "आय या आयु सीमा सत्यापित किए बिना आवेदन तैयारी शुरू करना।",
+    },
+    {
+      stepNumber: 2,
+      title: "आवश्यक दस्तावेज तैयार करें",
+      shortTitle: "2. दस्तावेज तैयारी",
+      description: `${locScheme.department} द्वारा मांगे गए सभी अनिवार्य प्रमाण पत्र (पहचान, पता, आय, बैंक विवरण व योजना-विशिष्ट प्रमाण) एकत्र व सत्यापित करें।`,
+      checkpointGuidance: "सुनिश्चित करें कि पहचान पत्र, पते व बैंक पासबुक में नाम और जन्मतिथि समान हों।",
+      commonPitfall: "समाप्त आय प्रमाण पत्र या संयुक्त बैंक खाता जमा करना जिससे DBT विफल हो जाए।",
+    },
+    {
+      stepNumber: 3,
+      title: isOnline
+        ? "आधिकारिक आवेदन पोर्टल पर जाएं"
+        : "अधिकृत सुविधा केंद्र / कार्यालय जाएं",
+      shortTitle: isOnline ? "3. पोर्टल खोलें" : "3. कार्यालय जाएं",
+      description: isOnline
+        ? `सक्रिय आवेदन प्रपत्र खोलने के लिए ${locScheme.name} के सत्यापित सरकारी पोर्टल (${locScheme.official_source}) पर जाएं।`
+        : "आधिकारिक आवेदन पत्र प्राप्त करने के लिए नजदीकी BDO कार्यालय, नगर निगम या बांग्ला सहायता केंद्र (BSK) पर जाएं।",
+      actionLabel: isOnline
+        ? "आधिकारिक आवेदन पोर्टल खोलें"
+        : "नजदीकी सेवा केंद्र खोजें",
+      actionHref: scheme.official_url || "/services",
+      actionIsExternal: isOnline,
+      checkpointGuidance: isOnline
+        ? "कोई भी विवरण भरने से पहले सुनिश्चित करें कि वेबसाइट .gov.in या .nic.in पर समाप्त होती है।"
+        : "आधिकारिक प्रपत्र निःशुल्क लें; किसी भी दलाल को अवैध शुल्क न दें।",
+      commonPitfall: isOnline
+        ? "असत्यापित निजी ब्लॉग या विज्ञापन वाली वेबसाइटों पर व्यक्तिगत विवरण भरना।"
+        : "सरकारी कार्यालय समय (सामान्यतः कार्यदिवस सुबह 10:30 – शाम 4:00) के बाहर जाना।",
+    },
+    {
+      stepNumber: 4,
+      title: "आवेदन प्रपत्र सावधानीपूर्वक भरें",
+      shortTitle: "4. फॉर्म भरें",
+      description: "आधिकारिक दिशानिर्देशों के अनुसार आवेदक विवरण, पारिवारिक पृष्ठभूमि, श्रेणी और आधार-लिंक बैंक खाता विवरण सटीक भरें।",
+      checkpointGuidance: "प्रत्येक प्रविष्टि का अपने मूल प्रमाण पत्रों से मिलान करें।",
+      commonPitfall: "आवेदक नाम और बैंक खाता धारक नाम की वर्तनी में अंतर होना।",
+    },
+    {
+      stepNumber: 5,
+      title: "आवश्यक दस्तावेज व जानकारी जमा करें",
+      shortTitle: "5. जमा करें",
+      description: isOnline
+        ? "आधिकारिक पोर्टल पर सहायक दस्तावेजों की स्पष्ट स्कैन की गई प्रतियां अपलोड करें और अंतिम सबमिट (Lock) करें।"
+        : "निर्धारित सरकारी काउंटर पर भरे हुए फॉर्म के साथ स्व-सत्यापित दस्तावेज प्रतियां जमा करें।",
+      checkpointGuidance: "हमेशा पुष्टि करें कि आवेदन अंतिम रूप से सबमिट हो गया है और ड्राफ्ट में नहीं बचा।",
+      commonPitfall: "धुंधले या कटे हुए दस्तावेज स्कैन अपलोड करना।",
+    },
+    {
+      stepNumber: 6,
+      title: "आवेदन संदर्भ संख्या व पावती सहेजें",
+      shortTitle: "6. संदर्भ सहेजें",
+      description: "अपना आधिकारिक आवेदन आईडी (Application ID), पावती रसीद संख्या या चालान संदर्भ सुरक्षित नोट करें।",
+      checkpointGuidance: "संदर्भ संख्या को अपने GovtConnect डैशबोर्ड या फोन नोट्स में सुरक्षित रखें।",
+      commonPitfall: "पावती रसीद लिए बिना काउंटर या ब्राउज़र बंद कर देना।",
+    },
+    {
+      stepNumber: 7,
+      title: "आधिकारिक समर्थन होने पर स्थिति ट्रैक करें",
+      shortTitle: "7. स्थिति जांचें",
+      description: isOnline
+        ? "आधिकारिक पोर्टल पर अपनी आवेदन संदर्भ संख्या डालकर क्षेत्रीय सत्यापन, स्वीकृति व DBT भुगतान की स्थिति देखें।"
+        : "अपनी पावती रसीद के साथ स्थानीय BDO / नगर पालिका कार्यालय या BSK डेस्क पर आवेदन स्थिति पूछें।",
+      actionLabel: isOnline ? "आधिकारिक पोर्टल पर ट्रैक करें" : undefined,
+      actionHref: scheme.official_url || undefined,
+      actionIsExternal: isOnline,
+      checkpointGuidance: "यदि मोबाइल पर दस्तावेज सुधार (Defect/Resubmission) संदेश आए तो तुरंत कार्रवाई करें।",
+      commonPitfall: "वार्षिक अंतिम तिथि से पहले आवेदन स्थिति न जांचना।",
+    },
+  ];
+
+  return {
+    schemeId: base.schemeId,
+    documents: docs,
+    walkthroughSteps: steps,
+    trackingMechanism: {
+      ...base.trackingMechanism,
+      portalName: isOnline ? locScheme.official_source : "स्थानीय प्रशासनिक कार्यालय / BSK",
+      referenceIdentifierName: "आवेदन पावती / फॉर्म संदर्भ संख्या",
+      instructions: isOnline
+        ? `पावती संख्या की मदद से अपनी आवेदन स्थिति जांचने के लिए ${scheme.official_url} पर जाएं।`
+        : "अपनी हस्ताक्षरित पावती रसीद के साथ नजदीकी सरकारी कार्यालय या BSK केंद्र पर संपर्क करें।",
+    },
+  };
+}
+
+export function localizeDiscoveryCategory(
+  cat: DiscoveryCategory,
+  lang: SupportedLanguage
+): DiscoveryCategory {
+  if (lang !== "hi") return cat;
+  const patch = DISCOVERY_CATEGORIES_HI[cat.slug];
+  if (!patch) return cat;
+  return {
+    ...cat,
+    title: patch.title,
+    short_title: patch.short_title,
+    description: patch.description,
+    intro: patch.intro,
+    overview: patch.overview,
+    audience: patch.audience,
+    available_benefits: patch.available_benefits,
+    eligibility_conditions: patch.eligibility_conditions,
+    financial_assistance_summary: patch.financial_assistance_summary,
+    essential_documents: patch.essential_documents,
+    faqs: patch.faqs,
+    subcategories: cat.subcategories.map((sub) => {
+      const subPatch = patch.subcategories[sub.slug];
+      return subPatch
+        ? { ...sub, title: subPatch.title, description: subPatch.description }
+        : sub;
+    }),
+  };
+}
+
+export function localizeServiceCategory(
+  cat: ServiceCategoryMeta,
+  lang: SupportedLanguage
+): ServiceCategoryMeta {
+  if (lang !== "hi") return cat;
+  const patch = SERVICE_CATEGORIES_HI[cat.slug];
+  return patch ? { ...cat, ...patch } : cat;
+}
+
+export function localizePublicService(
+  svc: PublicServiceItem,
+  lang: SupportedLanguage
+): PublicServiceItem {
+  if (lang !== "hi") return svc;
+  const patch = PUBLIC_SERVICES_HI[svc.id];
+  return patch ? { ...svc, ...patch } : svc;
+}
+
+export function localizeStateName(state: string, lang: SupportedLanguage): string {
+  if (lang !== "hi") return state;
+  return STATE_NAMES_HI[state] || state;
+}
+
+export function localizeDistrictName(district: string, lang: SupportedLanguage): string {
+  if (lang !== "hi") return district;
+  return DISTRICT_NAMES_HI[district] || district;
+}
+
+export function localizeStateProfile(
+  meta: StateExplorerMeta,
+  lang: SupportedLanguage
+): StateExplorerMeta {
+  if (lang !== "hi") return meta;
+  const hiMeta = STATE_OVERVIEW_HI[meta.slug];
+  return {
+    ...meta,
+    name: STATE_NAMES_HI[meta.name] || meta.name,
+    type: (STATE_TYPE_HI[meta.type] as StateExplorerMeta["type"]) || meta.type,
+    region: REGION_NAMES_HI[meta.region] || meta.region,
+    capital: hiMeta?.capital || meta.capital,
+    pilotStatus: PILOT_STATUS_HI[meta.pilotStatus] || meta.pilotStatus,
+    officialPortalLabel: localizePortalLabelHi(meta),
+    overview: localizeStateOverviewHi(meta),
+  };
+}
+
+export function localizeServiceCenter(
+  center: ServiceCenter,
+  lang: SupportedLanguage
+): ServiceCenter {
+  if (lang !== "hi") return center;
+  const patch = SERVICE_CENTERS_HI[center.center_id];
+  const baseState = localizeStateName(center.state, lang);
+  const baseDistrict = localizeDistrictName(center.district, lang);
+  if (!patch) {
+    return {
+      ...center,
+      state: baseState,
+      district: baseDistrict,
+    };
+  }
+  return {
+    ...center,
+    ...patch,
+    state: baseState,
+    district: baseDistrict,
+  };
+}
+
+export function localizePublicFacility(
+  fac: PublicFacilityItem,
+  lang: SupportedLanguage
+): PublicFacilityItem {
+  if (lang !== "hi") return fac;
+  const scPatch = SERVICE_CENTERS_HI[fac.id];
+  const addPatch = ADDITIONAL_FACILITIES_HI[fac.id];
+  const state = localizeStateName(fac.state, lang);
+  const district = localizeDistrictName(fac.district, lang);
+
+  if (scPatch) {
+    return {
+      ...fac,
+      name: scPatch.name || fac.name,
+      department: scPatch.department || fac.department,
+      address: scPatch.address || fac.address,
+      services: scPatch.services_offered || fac.services,
+      workingHours: scPatch.working_hours || fac.workingHours,
+      eligibilityOrNote: scPatch.operator_note || fac.eligibilityOrNote,
+      state,
+      district,
+      localBody: fac.localBody ? localizeDistrictName(fac.localBody, lang) : fac.localBody,
+    };
+  }
+  if (addPatch) {
+    return {
+      ...fac,
+      ...addPatch,
+      state,
+      district,
+      localBody: fac.localBody ? localizeDistrictName(fac.localBody, lang) : fac.localBody,
+    };
+  }
+  return { ...fac, state, district };
+}
+
+export function localizeFacilityTypeLabel(
+  cat: FacilityCategory,
+  fallback: string,
+  lang: SupportedLanguage
+): string {
+  if (lang !== "hi") return fallback;
+  return FACILITY_TYPE_LABELS_HI[cat] || fallback;
+}
+
+export function localizeOption(
+  kind:
+    | "categoryShort"
+    | "categoryTitle"
+    | "categoryDesc"
+    | "categoryAudience"
+    | "occupation"
+    | "education"
+    | "socialCategory"
+    | "maritalStatus"
+    | "incomeRange"
+    | "incomeCategory"
+    | "employmentStatus"
+    | "gender"
+    | "benefitType"
+    | "targetBeneficiary"
+    | "verificationStatus"
+    | "lifecycleStatus"
+    | "governmentLevel"
+    | "benefitFrequencyType"
+    | "applicationStatus",
+  value: string,
+  lang: SupportedLanguage
+): string {
+  if (lang !== "hi") return value;
+  const maps: Record<string, Record<string, string>> = {
+    categoryShort: CATEGORY_SHORT_HI,
+    categoryTitle: CATEGORY_TITLE_HI,
+    categoryDesc: CATEGORY_DESC_HI,
+    categoryAudience: CATEGORY_AUDIENCE_HI,
+    occupation: OCCUPATION_OPTIONS_HI,
+    education: EDUCATION_OPTIONS_HI,
+    socialCategory: SOCIAL_CATEGORY_HI,
+    maritalStatus: MARITAL_STATUS_HI,
+    incomeRange: INCOME_RANGE_HI,
+    incomeCategory: INCOME_CATEGORY_HI,
+    employmentStatus: EMPLOYMENT_STATUS_HI,
+    gender: GENDER_HI,
+    benefitType: BENEFIT_TYPES_HI,
+    targetBeneficiary: TARGET_BENEFICIARY_FILTERS_HI,
+    verificationStatus: VERIFICATION_STATUS_HI,
+    lifecycleStatus: LIFECYCLE_STATUS_HI,
+    governmentLevel: GOVERNMENT_LEVEL_HI,
+    benefitFrequencyType: BENEFIT_FREQUENCY_TYPE_HI,
+    applicationStatus: {
+      planned: "योजनाबद्ध / आवेदन तैयारी",
+      applied: "आधिकारिक पोर्टल पर आवेदन किया",
+      approved: "स्वीकृत / लाभ प्राप्त",
+      rejected: "अस्वीकृत / पुनर्विचार आवश्यक",
+    } satisfies Record<SchemeApplicationStatus, string>,
+  };
+  return maps[kind]?.[value] ?? value;
+}
+
+export function localizeApiMessage(msg: string, lang: SupportedLanguage): string {
+  if (lang !== "hi" || !msg) return msg;
+  const exactMap: Record<string, string> = {
+    "Invalid email/mobile number or password.": "ईमेल/मोबाइल नंबर या पासवर्ड गलत है।",
+    "Please enter your password.": "कृपया अपना पासवर्ड दर्ज करें।",
+    "Please enter a valid email address or 10-digit Indian mobile number.":
+      "कृपया वैध ईमेल पता या 10-अंकीय भारतीय मोबाइल नंबर दर्ज करें।",
+    "Your account requires 6-digit OTP verification before signing in with a password.":
+      "पासवर्ड से साइन इन करने से पहले आपके खाते का 6-अंकीय OTP सत्यापन आवश्यक है।",
+    "Sign in failed. Please try again.": "साइन इन विफल रहा। कृपया पुनः प्रयास करें।",
+    "Too many sign-in attempts. Please wait a few minutes before trying again.":
+      "साइन इन के बहुत अधिक प्रयास हुए हैं। कृपया कुछ मिनट बाद पुनः प्रयास करें।",
+    "Unable to create account right now. Please try again.":
+      "अभी खाता नहीं बन सका। कृपया पुनः प्रयास करें।",
+    "An account with this email address already exists. Please sign in instead.":
+      "इस ईमेल पते से पहले से एक खाता मौजूद है। कृपया साइन इन करें।",
+    "An account with this mobile number already exists. Please sign in instead.":
+      "इस मोबाइल नंबर से पहले से एक खाता मौजूद है। कृपया साइन इन करें।",
+    "An account with this email or mobile number already exists. Please sign in instead.":
+      "इस ईमेल या मोबाइल नंबर से पहले से एक खाता मौजूद है। कृपया साइन इन करें।",
+    "Please enter a valid email address.": "कृपया एक वैध ईमेल पता दर्ज करें।",
+    "Please enter a valid 10-digit Indian mobile number (e.g., 9876543210).":
+      "कृपया एक वैध 10-अंकीय भारतीय मोबाइल नंबर दर्ज करें (जैसे 9876543210)।",
+    "Please enter either an email address or a 10-digit mobile number.":
+      "कृपया कम से कम एक ईमेल पता या 10-अंकीय मोबाइल नंबर दर्ज करें।",
+    "Do not enter Aadhaar or PAN numbers during registration.":
+      "पंजीकरण के दौरान आधार या पैन नंबर दर्ज न करें।",
+    "Invalid verification code.": "अमान्य सत्यापन कोड।",
+    "Unable to send verification code.": "सत्यापन कोड भेजने में असमर्थ।",
+    "Unable to initiate password reset.": "पासवर्ड रीसेट प्रारंभ नहीं किया जा सका।",
+    "Unable to reset password.": "पासवर्ड रीसेट नहीं किया जा सका।",
+    "Please sign in to save schemes to your account.":
+      "अपने खाते में योजनाएं सहेजने के लिए कृपया साइन इन करें।",
+    "Please sign in to save results or update your profile.":
+      "परिणाम सहेजने या प्रोफ़ाइल अपडेट करने के लिए कृपया साइन इन करें।",
+    "Invalid request": "अमान्य अनुरोध।",
+    "Unable to evaluate eligibility.": "पात्रता मूल्यांकन करने में समस्या हुई।",
+    "Unable to update saved schemes.": "सहेजी गई योजनाएं अपडेट करने में असमर्थ।",
+  };
+  if (exactMap[msg]) return exactMap[msg];
+  if (msg.includes("OTP verification")) {
+    return "खाते के लिए 6-अंकीय OTP सत्यापन आवश्यक है।";
+  }
+  return msg;
+}

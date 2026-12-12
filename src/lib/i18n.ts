@@ -1,4 +1,8 @@
+import { UI_EN, type FullUiDictionary } from "@/lib/locales/ui-en";
+import { UI_HI } from "@/lib/locales/ui-hi";
+
 export type SupportedLanguage = "en" | "hi" | "bn";
+export type { FullUiDictionary };
 
 export const LANGUAGE_OPTIONS: Array<{
   code: SupportedLanguage;
@@ -13,6 +17,10 @@ export const LANGUAGE_OPTIONS: Array<{
 
 export function getSpeechLocale(lang: SupportedLanguage): string {
   return LANGUAGE_OPTIONS.find((o) => o.code === lang)?.speechLocale || "en-IN";
+}
+
+export function getUi(lang: SupportedLanguage): FullUiDictionary {
+  return lang === "hi" ? UI_HI : UI_EN;
 }
 
 export interface HomeTranslations {

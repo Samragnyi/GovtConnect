@@ -38,7 +38,8 @@ interface ChatTurn {
 }
 
 export function FloatingAssistant() {
-  const { language, isClientHydrated, t, notify } = useApp();
+  const { language, isClientHydrated, t, ui, notify } = useApp();
+  const hi = language === "hi";
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -89,7 +90,10 @@ export function FloatingAssistant() {
         {
           id: `a-${Date.now()}`,
           role: "assistant",
-          text: data.reply || data.error || "Unable to respond right now.",
+          text:
+            data.reply ||
+            data.error ||
+            (hi ? "अभी उत्तर उपलब्ध नहीं हो सका।" : "Unable to respond right now."),
           speechSummary: data.speechSummary,
           language: data.language || language,
           schemes: data.matchedSchemes,
@@ -101,7 +105,7 @@ export function FloatingAssistant() {
         {
           id: `err-${Date.now()}`,
           role: "assistant",
-          text: "Network error while contacting assistant.",
+          text: ui.common.networkError,
           language,
         },
       ]);
@@ -189,10 +193,12 @@ export function FloatingAssistant() {
               <MessageSquareText className="h-4 w-4 text-sky-300" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold leading-none">
-                  GovtConnect Voice AI
+                  {hi ? "GovtConnect वॉयस AI" : "GovtConnect Voice AI"}
                 </p>
                 <p className="text-[11px] text-sky-200 mt-0.5">
-                  {language.toUpperCase()} · Grounded in scheme catalog
+                  {hi
+                    ? "HI · सत्यापित योजना सूची पर आधारित"
+                    : `${language.toUpperCase()} · Grounded in scheme catalog`}
                 </p>
               </div>
             </div>
@@ -200,10 +206,10 @@ export function FloatingAssistant() {
               <Link
                 href="/assistant"
                 onClick={() => setOpen(false)}
-                title="Open full voice assistant"
+                title={hi ? "पूर्ण वॉयस सहायक खोलें" : "Open full voice assistant"}
                 className="text-xs text-sky-200 hover:text-white inline-flex items-center gap-1"
               >
-                Full
+                {hi ? "पूर्ण पृष्ठ" : "Full"}
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </Link>
               <button
@@ -212,7 +218,7 @@ export function FloatingAssistant() {
                   stopSpeechOutput();
                   setOpen(false);
                 }}
-                aria-label="Close assistant"
+                aria-label={hi ? "सहायक बंद करें" : "Close assistant"}
                 className="rounded p-1 hover:bg-white/10 cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -222,7 +228,11 @@ export function FloatingAssistant() {
 
           <div className="bg-amber-50 border-b border-amber-200 px-3 py-1.5 text-[11px] text-amber-900 flex items-center gap-1.5">
             <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>Never speak or share Aadhaar, OTPs, or bank credentials.</span>
+            <span>
+              {hi
+                ? "आधार नंबर, ओटीपी या बैंक विवरण कभी बोलें या लिखें नहीं।"
+                : "Never speak or share Aadhaar, OTPs, or bank credentials."}
+            </span>
           </div>
 
           <div className="h-72 overflow-y-auto p-3 space-y-3 bg-[#F8FBFF]">
@@ -316,7 +326,7 @@ export function FloatingAssistant() {
             <button
               type="submit"
               disabled={loading}
-              aria-label="Send message"
+              aria-label={hi ? "संदेश भेजें" : "Send message"}
               className="rounded-lg bg-[#1D4ED8] p-2 text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />

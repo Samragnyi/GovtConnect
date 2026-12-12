@@ -14,6 +14,7 @@ import {
   upsertProfile,
 } from "@/lib/db";
 import { evaluateAllSchemes } from "@/lib/eligibility";
+import type { SupportedLanguage } from "@/lib/i18n";
 
 const triStateSchema = z.enum(["", "yes", "no", "unsure"]).default("");
 
@@ -48,6 +49,7 @@ const eligibilitySchema = z.object({
   saveToProfile: z.boolean().optional(),
   saveResultSnapshot: z.boolean().optional(),
   assessmentTitle: z.string().max(120).optional(),
+  language: z.enum(["en", "hi", "bn"]).optional(),
 });
 
 export async function GET() {
@@ -77,10 +79,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const { saveToProfile, saveResultSnapshot, assessmentTitle, ...input } =
-      parsed.data;
+    const {
+      saveToProfile,
+      saveResultSnapshot,
+      assessmentTitle,
+      language = "en",
+      ...input
+    } = parsed.data;
     const schemes = listSchemes();
-    const results = evaluateAllSchemes(schemes, input);
+    const results = evaluateAllSchemes(schemes, input, language as SupportedLanguage);
 
     let profileUpdated = false;
     let savedAssessment = null;

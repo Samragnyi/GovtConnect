@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import { useApp } from "@/components/AppProvider";
 
 interface PasswordInputProps {
   id: string;
@@ -26,10 +27,13 @@ export function PasswordInput({
   // showPassword === false => password hidden (type="password") + crossed-out eye (<EyeOff />)
   // showPassword === true  => password visible (type="text") + open eye (<Eye />)
   const [showPassword, setShowPassword] = useState(false);
+  const { ui } = useApp();
 
   const togglePasswordVisibility = () => {
     setShowPassword((prev) => !prev);
   };
+
+  const label = showPassword ? ui.auth.hidePassword : ui.auth.showPassword;
 
   return (
     <div className="relative">
@@ -47,9 +51,9 @@ export function PasswordInput({
       <button
         type="button"
         onClick={togglePasswordVisibility}
-        aria-label={showPassword ? "Hide password" : "Show password"}
+        aria-label={label}
         aria-pressed={showPassword}
-        title={showPassword ? "Hide password" : "Show password"}
+        title={label}
         data-testid={`${id}-toggle`}
         className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-500 hover:text-[#0F2744] cursor-pointer"
       >

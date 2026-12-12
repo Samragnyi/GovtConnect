@@ -26,13 +26,13 @@ export function SchemeDetailActions({
   schemeName: string;
   schemeSlug: string;
 }) {
-  const { user, savedIds, compareIds, toggleSave, toggleCompare, notify } =
+  const { user, savedIds, compareIds, toggleSave, toggleCompare, notify, language, ui } =
     useApp();
+  const hi = language === "hi";
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [reminderLoading, setReminderLoading] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Inline "Report Incorrect Information" drawer state
   const [reportOpen, setReportOpen] = useState(false);
   const [reportType, setReportType] = useState<
     "scheme_correction" | "broken_link"
@@ -64,7 +64,9 @@ export function SchemeDetailActions({
       try {
         await navigator.share({
           title: schemeName,
-          text: `${schemeName} — Official eligibility, documents & portal guide on GovtConnect`,
+          text: hi
+            ? `${schemeName} — GovtConnect पर आधिकारिक पात्रता, दस्तावेज एवं पोर्टल गाइड`
+            : `${schemeName} — Official eligibility, documents & portal guide on GovtConnect`,
           url: shareUrl,
         });
         return;
@@ -106,7 +108,11 @@ export function SchemeDetailActions({
     setTimeout(() => setCopied(false), 2000);
     notify(
       copiedOk
-        ? `Share link copied for ${schemeName}.`
+        ? hi
+          ? `${schemeName} का लिंक कॉपी हो गया।`
+          : `Share link copied for ${schemeName}.`
+        : hi
+        ? `साझा करने के लिए तैयार: ${shareUrl}`
         : `Ready to share: ${shareUrl}`,
       "success"
     );
@@ -115,7 +121,9 @@ export function SchemeDetailActions({
   async function startTracking() {
     if (!user) {
       notify(
-        "Please sign in to track applications in your personal dashboard.",
+        hi
+          ? "अपने व्यक्तिगत डैशबोर्ड में आवेदन ट्रैक करने के लिए कृपया साइन इन करें।"
+          : "Please sign in to track applications in your personal dashboard.",
         "info"
       );
       return;
@@ -128,13 +136,21 @@ export function SchemeDetailActions({
         body: JSON.stringify({
           scheme_id: schemeId,
           stage: "drafting",
-          next_action: "Review required documents and eligibility conditions",
+          next_action: hi
+            ? "आवश्यक दस्तावेज और पात्रता शर्तों की समीक्षा करें"
+            : "Review required documents and eligibility conditions",
         }),
       });
       if (res.ok) {
-        notify("Added to your Application Tracker.", "success");
+        notify(
+          hi ? "आपके आवेदन ट्रैकर में जोड़ा गया।" : "Added to your Application Tracker.",
+          "success"
+        );
       } else {
-        notify("Unable to update Application Tracker.", "error");
+        notify(
+          hi ? "आवेदन ट्रैकर अपडेट नहीं किया जा सका।" : "Unable to update Application Tracker.",
+          "error"
+        );
       }
     } finally {
       setTrackingLoading(false);
@@ -143,7 +159,12 @@ export function SchemeDetailActions({
 
   async function addReminder() {
     if (!user) {
-      notify("Please sign in to set personal deadline reminders.", "info");
+      notify(
+        hi
+          ? "व्यक्तिगत समय-सीमा अनुस्मारक सेट करने के लिए कृपया साइन इन करें।"
+          : "Please sign in to set personal deadline reminders.",
+        "info"
+      );
       return;
     }
     setReminderLoading(true);
@@ -156,16 +177,24 @@ export function SchemeDetailActions({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           scheme_id: schemeId,
-          title: `Check portal & deadline for ${schemeName}`,
-          message:
-            "Verify current application window on the official portal and review your document checklist.",
+          title: hi
+            ? `${schemeName} के पोर्टल और अंतिम तिथि की जांच करें`
+            : `Check portal & deadline for ${schemeName}`,
+          message: hi
+            ? "आधिकारिक पोर्टल पर वर्तमान आवेदन अवधि की जांच करें और अपनी दस्तावेज सूची सत्यापित करें।"
+            : "Verify current application window on the official portal and review your document checklist.",
           due_date: due,
         }),
       });
       if (res.ok) {
-        notify("Reminder added to Notifications & Reminders.", "success");
+        notify(
+          hi
+            ? "सूचनाएं एवं अनुस्मारक में रिमाइंडर जोड़ा गया।"
+            : "Reminder added to Notifications & Reminders.",
+          "success"
+        );
       } else {
-        notify("Unable to add reminder.", "error");
+        notify(hi ? "रिमाइंडर जोड़ा नहीं जा सका।" : "Unable to add reminder.", "error");
       }
     } finally {
       setReminderLoading(false);
@@ -189,14 +218,20 @@ export function SchemeDetailActions({
       });
       const data = await res.json();
       if (!res.ok) {
-        notify(data.error || "Unable to submit correction report.", "error");
+        notify(
+          data.error ||
+            (hi ? "सुधार रिपोर्ट सबमिट नहीं हो सकी।" : "Unable to submit correction report."),
+          "error"
+        );
         return;
       }
       setReportSubject("");
       setReportDescription("");
       setReportOpen(false);
       notify(
-        "Thank you. Your correction report was queued for review.",
+        hi
+          ? "धन्यवाद। आपकी सुधार रिपोर्ट सत्यापन समीक्षा के लिए भेज दी गई है।"
+          : "Thank you. Your correction report was queued for review.",
         "success"
       );
     } finally {
@@ -222,7 +257,9 @@ export function SchemeDetailActions({
           ) : (
             <Bookmark className="h-4 w-4 shrink-0" aria-hidden="true" />
           )}
-          <span>{isSaved ? "Saved" : "Save Scheme"}</span>
+          <span>
+            {isSaved ? ui.common.saved : hi ? "योजना सहेजें" : "Save Scheme"}
+          </span>
         </button>
 
         <button
@@ -238,7 +275,9 @@ export function SchemeDetailActions({
           ) : (
             <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           )}
-          <span>{copied ? "Link Copied" : "Share"}</span>
+          <span>
+            {copied ? (hi ? "लिंक कॉपी हुआ" : "Link Copied") : hi ? "साझा करें" : "Share"}
+          </span>
         </button>
 
         <button
@@ -252,7 +291,7 @@ export function SchemeDetailActions({
           }`}
         >
           <GitCompareArrows className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{isCompared ? "In Compare" : "Compare"}</span>
+          <span>{isCompared ? ui.common.inCompare : ui.common.compare}</span>
         </button>
 
         {compareIds.length > 0 && (
@@ -260,7 +299,11 @@ export function SchemeDetailActions({
             href="/compare"
             className="min-h-[42px] inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-[#F5F9FF] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#1D4ED8] hover:bg-blue-100/70 transition-colors whitespace-nowrap tabular-nums"
           >
-            <span>Open Comparison ({compareIds.length}/4)</span>
+            <span>
+              {hi
+                ? `तुलना खोलें (${compareIds.length}/4)`
+                : `Open Comparison (${compareIds.length}/4)`}
+            </span>
             <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </Link>
         )}
@@ -275,7 +318,7 @@ export function SchemeDetailActions({
             className="h-4 w-4 text-[#1D4ED8] shrink-0"
             aria-hidden="true"
           />
-          <span>Track Application</span>
+          <span>{hi ? "आवेदन ट्रैक करें" : "Track Application"}</span>
         </button>
 
         <button
@@ -288,14 +331,14 @@ export function SchemeDetailActions({
             className="h-4 w-4 text-[#1D4ED8] shrink-0"
             aria-hidden="true"
           />
-          <span>Set Reminder</span>
+          <span>{hi ? "रिमाइंडर सेट करें" : "Set Reminder"}</span>
         </button>
 
         <Link
           href={`/documents?scheme=${encodeURIComponent(schemeId)}`}
           className="min-h-[42px] inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-[#0F2744] hover:bg-slate-50 transition-colors whitespace-nowrap"
         >
-          <span>Document Checklist</span>
+          <span>{hi ? "दस्तावेज चेकलिस्ट" : "Document Checklist"}</span>
         </Link>
 
         <button
@@ -305,7 +348,7 @@ export function SchemeDetailActions({
           className="min-h-[42px] inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-600 hover:text-red-700 hover:border-red-200 transition-colors cursor-pointer whitespace-nowrap ml-auto"
         >
           <Flag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Report Incorrect Info</span>
+          <span>{ui.schemeDetail.reportIssueBtn}</span>
         </button>
       </div>
 
@@ -318,16 +361,20 @@ export function SchemeDetailActions({
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-sm font-bold text-[#0F2744]">
-                Report Outdated or Incorrect Scheme Information
+                {hi
+                  ? "पुरानी या गलत योजना जानकारी की रिपोर्ट करें"
+                  : "Report Outdated or Incorrect Scheme Information"}
               </p>
               <p className="text-slate-600 mt-0.5">
-                Flag broken official URLs, updated benefit amounts, or incorrect dates for verification review.
+                {hi
+                  ? "टूटे हुए आधिकारिक लिंक, अद्यतन लाभ राशि या गलत तिथियों की सत्यापन समीक्षा के लिए रिपोर्ट करें।"
+                  : "Flag broken official URLs, updated benefit amounts, or incorrect dates for verification review."}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setReportOpen(false)}
-              aria-label="Close report form"
+              aria-label={hi ? "रिपोर्ट फॉर्म बंद करें" : "Close report form"}
               className="p-1.5 text-slate-500 hover:text-[#0F2744] cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -340,7 +387,7 @@ export function SchemeDetailActions({
                 htmlFor="report-type"
                 className="block font-semibold text-[#0F2744] mb-1"
               >
-                Issue Category
+                {hi ? "समस्या श्रेणी" : "Issue Category"}
               </label>
               <select
                 id="report-type"
@@ -353,9 +400,13 @@ export function SchemeDetailActions({
                 className="w-full min-h-[40px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#0F2744]"
               >
                 <option value="scheme_correction">
-                  Outdated Eligibility, Amount, or Date
+                  {hi
+                    ? "पुरानी पात्रता, राशि या तिथि"
+                    : "Outdated Eligibility, Amount, or Date"}
                 </option>
-                <option value="broken_link">Broken Official Portal Link</option>
+                <option value="broken_link">
+                  {hi ? "आधिकारिक पोर्टल लिंक काम नहीं कर रहा" : "Broken Official Portal Link"}
+                </option>
               </select>
             </div>
 
@@ -364,7 +415,7 @@ export function SchemeDetailActions({
                 htmlFor="report-email"
                 className="block font-semibold text-[#0F2744] mb-1"
               >
-                Contact Email (optional)
+                {hi ? "संपर्क ईमेल (वैकल्पिक)" : "Contact Email (optional)"}
               </label>
               <input
                 id="report-email"
@@ -382,7 +433,7 @@ export function SchemeDetailActions({
               htmlFor="report-subject"
               className="block font-semibold text-[#0F2744] mb-1"
             >
-              Short Summary
+              {hi ? "संक्षिप्त सारांश" : "Short Summary"}
             </label>
             <input
               id="report-subject"
@@ -392,7 +443,11 @@ export function SchemeDetailActions({
               maxLength={180}
               value={reportSubject}
               onChange={(e) => setReportSubject(e.target.value)}
-              placeholder={`e.g., Updated circular for ${schemeName}`}
+              placeholder={
+                hi
+                  ? `उदा. ${schemeName} के लिए अद्यतन परिपत्र`
+                  : `e.g., Updated circular for ${schemeName}`
+              }
               className="w-full min-h-[40px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#0F2744]"
             />
           </div>
@@ -402,7 +457,9 @@ export function SchemeDetailActions({
               htmlFor="report-details"
               className="block font-semibold text-[#0F2744] mb-1"
             >
-              Details & Official Circular Reference
+              {hi
+                ? "विवरण एवं आधिकारिक परिपत्र संदर्भ"
+                : "Details & Official Circular Reference"}
             </label>
             <textarea
               id="report-details"
@@ -412,7 +469,11 @@ export function SchemeDetailActions({
               rows={3}
               value={reportDescription}
               onChange={(e) => setReportDescription(e.target.value)}
-              placeholder="Describe what needs correction and share an official .gov.in circular reference if available..."
+              placeholder={
+                hi
+                  ? "बताएं कि क्या सुधार आवश्यक है और यदि उपलब्ध हो तो आधिकारिक .gov.in संदर्भ साझा करें..."
+                  : "Describe what needs correction and share an official .gov.in circular reference if available..."
+              }
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#0F2744]"
             />
           </div>
@@ -422,7 +483,9 @@ export function SchemeDetailActions({
               href={`/support?scheme=${encodeURIComponent(schemeId)}`}
               className="font-semibold text-[#1D4ED8] hover:underline"
             >
-              Open Full Support & Correction Queue →
+              {hi
+                ? "पूर्ण सहायता और सुधार कतार खोलें →"
+                : "Open Full Support & Correction Queue →"}
             </Link>
             <button
               type="submit"
@@ -430,7 +493,15 @@ export function SchemeDetailActions({
               className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{reportSubmitting ? "Submitting..." : "Submit Report"}</span>
+              <span>
+                {reportSubmitting
+                  ? hi
+                    ? "भेजा जा रहा है..."
+                    : "Submitting..."
+                  : hi
+                  ? "रिपोर्ट सबमिट करें"
+                  : "Submit Report"}
+              </span>
             </button>
           </div>
         </form>

@@ -14,7 +14,7 @@ export function BackButton({
   fallbackHref?: string;
 }) {
   const pathname = usePathname();
-  const { canGoBackInternal, navigateBack } = useApp();
+  const { canGoBackInternal, navigateBack, ui, language } = useApp();
 
   if (pathname === "/") {
     return null;
@@ -28,7 +28,9 @@ export function BackButton({
   }
 
   const ariaLabel = canGoBackInternal
-    ? "Go back to previous page"
+    ? ui.common.backToPrev
+    : language === "hi"
+    ? "पिछले पृष्ठ पर वापस जाएं"
     : `Go back to ${fallback.label}`;
 
   return (
@@ -39,7 +41,7 @@ export function BackButton({
       className={`relative z-10 pointer-events-auto inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[14px] font-medium text-[#0F2744] shadow-xs transition-colors duration-150 hover:border-slate-300 hover:bg-slate-100 hover:text-[#1D4ED8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] cursor-pointer ${className}`}
     >
       <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-      <span>Back</span>
+      <span>{ui.common.back}</span>
     </button>
   );
 }

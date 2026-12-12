@@ -5,6 +5,7 @@ import { getGeminiClient } from "@/lib/genai";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const explainSchema = z.object({
+  language: z.enum(["en", "hi", "bn"]).optional(),
   input: z.object({
     age: z.number().nullable().optional(),
     gender: z.string().optional(),
@@ -121,8 +122,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const { input, result } = parsed.data;
+    const { input, result, language = "en" } = parsed.data;
     const statusLabel = STATUS_DISPLAY[result.status] || result.status;
+    const outputLanguageLabel =
+      language === "hi"
+        ? "clear, natural Hindi (Devanagari script — सरल और स्पष्ट हिंदी)"
+        : language === "bn"
+        ? "clear, natural Bengali (Bengali script)"
+        : "plain, respectful, easy-to-understand English";
 
     const prompt = [
       `Scheme: ${result.scheme_name} (${result.scheme_id})`,
@@ -179,7 +186,7 @@ export async function POST(request: Request) {
       config: {
         systemInstruction:
           "You are an objective citizen guidance helper for GovtConnect in India. " +
-          "Explain the provided deterministic rule-engine classification in plain, respectful, easy-to-understand English. " +
+          `Explain the provided deterministic rule-engine classification in ${outputLanguageLabel}. ` +
           "CRITICAL CONSTRAINTS: " +
           "1. NEVER override, contradict, or upgrade the deterministic rule-engine classification status. " +
           "2. Ground every sentence strictly in the matchedRules, unmetRules, verifyConditions, requiredDocuments, and verificationSource provided. Do NOT invent new eligibility rules, income caps, or URLs. " +

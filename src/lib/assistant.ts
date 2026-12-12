@@ -1,6 +1,12 @@
 import { listSchemes, listServiceCenters } from "@/lib/db";
 import { getGeminiClient } from "@/lib/genai";
 import type { SupportedLanguage } from "@/lib/i18n";
+import {
+  localizeOption,
+  localizeScheme,
+  localizeServiceCenter,
+  localizeStateName,
+} from "@/lib/locales/helpers";
 import type { Scheme, UserProfile } from "@/lib/types";
 
 export interface AssistantReply {
@@ -64,6 +70,7 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
     .filter((t) => t.length >= 2);
 
   const scored = all.map((scheme) => {
+    const hiScheme = localizeScheme(scheme, "hi");
     let score = 0;
     const hay = [
       scheme.name,
@@ -74,13 +81,24 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
       scheme.occupation_requirement,
       ...scheme.target_beneficiaries,
       ...scheme.benefits,
+      hiScheme.name,
+      hiScheme.description,
+      hiScheme.department,
+      localizeStateName(scheme.state_coverage, "hi"),
+      ...hiScheme.target_beneficiaries,
+      ...hiScheme.benefits,
     ]
       .join(" ")
       .toLowerCase();
 
     for (const token of tokens) {
       if (hay.includes(token)) score += 3;
-      if (scheme.name.toLowerCase().includes(token)) score += 4;
+      if (
+        scheme.name.toLowerCase().includes(token) ||
+        hiScheme.name.toLowerCase().includes(token)
+      ) {
+        score += 4;
+      }
     }
 
     // Multilingual semantic synonym boosts (English, Hindi, Bengali)
@@ -271,7 +289,9 @@ function buildLocalizedLocalReply(
   if (isAskingAboutCenters) {
     const centers = listServiceCenters(
       profile?.state ? { state: profile.state } : undefined
-    ).slice(0, 3);
+    )
+      .slice(0, 3)
+      .map((c) => localizeServiceCenter(c, language));
     lines.push(
       language === "hi"
         ? "GovtConnect सेवा निर्देशिका से उपलब्ध नजदीकी नागरिक सहायता केंद्र:"
@@ -281,7 +301,7 @@ function buildLocalizedLocalReply(
     );
     for (const c of centers) {
       lines.push(
-        `• **${c.name}** (${c.district}, ${c.state}) — ${c.service_type}. ${c.address}. (${c.timings})`
+        `• **${c.name}** (${c.district}, ${c.state}) — ${c.service_type}. ${c.address}. (${c.working_hours || c.timings})`
       );
     }
     lines.push("");
@@ -289,21 +309,21 @@ function buildLocalizedLocalReply(
 
   if (language === "hi") {
     lines.push(
-      `GovtConnect के योजना कैटलॉग${profile?.state ? ` (प्रोफ़ाइल राज्य: ${profile.state})` : ""} के आधार पर संबंधित प्रमुख योजनाएं:`
+      `GovtConnect के योजना कैटलॉग${
+        profile?.state ? ` (प्रोफ़ाइल राज्य: ${localizeStateName(profile.state, "hi")})` : ""
+      } के आधार पर संबंधित प्रमुख योजनाएं:`
     );
-    for (const s of matched) {
-      const badge =
-        s.verification_status === "verified_official"
-          ? "सत्यापित संदर्भ"
-          : s.verification_status === "unverified"
-          ? "असत्यापित — स्थानीय जांच आवश्यक"
-          : "उदाहरण रिकॉर्ड";
+    for (const rawScheme of matched) {
+      const s = localizeScheme(rawScheme, "hi");
+      const badge = localizeOption("verificationStatus", rawScheme.verification_status, "hi");
+      const genderLabel = localizeOption("gender", rawScheme.gender_requirement, "hi");
+      const stateLabel = localizeStateName(rawScheme.state_coverage, "hi");
       const docsPreview = s.required_documents
         .slice(0, 3)
         .map((d) => d.name)
         .join(", ");
       lines.push(
-        `\n• **${s.name}** (\`${s.scheme_id}\` | ${s.state_coverage} | *${badge}*)\n  - **पात्रता सारांश:** आयु ${s.min_age ?? "कोई सीमा नहीं"}–${s.max_age ?? "कोई सीमा नहीं"}, लिंग: ${s.gender_requirement}, आय: ${s.income_requirement_text}\n  - **लाभ:** ${s.financial_assistance}\n  - **आवश्यक दस्तावेज:** ${docsPreview || "योजना पृष्ठ देखें"}\n  - **आधिकारिक पोर्टल:** ${s.official_url ?? "उपलब्ध नहीं / स्थानीय कार्यालय से जांचें"}`
+        `\n• **${s.name}** (\`${s.scheme_id}\` | ${stateLabel} | *${badge}*)\n  - **पात्रता सारांश:** आयु ${s.min_age ?? "कोई सीमा नहीं"}–${s.max_age ?? "कोई सीमा नहीं"}, लिंग: ${genderLabel}, आय: ${s.income_requirement_text}\n  - **लाभ:** ${s.financial_assistance}\n  - **आवश्यक दस्तावेज:** ${docsPreview || "योजना पृष्ठ देखें"}\n  - **आधिकारिक पोर्टल:** ${s.official_url ?? "उपलब्ध नहीं / स्थानीय कार्यालय से जांचें"}`
       );
     }
     lines.push(
@@ -312,7 +332,10 @@ function buildLocalizedLocalReply(
     const speechSummary =
       matched.length > 0
         ? `आपके प्रश्न के लिए प्रमुख योजनाएं हैं: ${matched
-            .map((s) => `${s.name}, लाभ: ${s.financial_assistance}`)
+            .map((rawS) => {
+              const s = localizeScheme(rawS, "hi");
+              return `${s.name}, लाभ: ${s.financial_assistance}`;
+            })
             .join("। ")}। कृपया आधिकारिक पोर्टल पर अंतिम पात्रता जांचें।`
         : lines.join(" ");
     return { reply: lines.join("\n"), speechSummary };
@@ -401,16 +424,19 @@ export async function generateAssistantReply(
   const matched = findRelevantSchemes(userMessage, profile);
   const external = await tryExternalLlm(userMessage, matched, language, profile);
 
-  const mappedSchemes = matched.map((s) => ({
-    scheme_id: s.scheme_id,
-    slug: s.slug,
-    name: s.name,
-    government_level: s.government_level,
-    state_coverage: s.state_coverage,
-    financial_assistance: s.financial_assistance,
-    verification_status: s.verification_status,
-    official_url: s.official_url,
-  }));
+  const mappedSchemes = matched.map((raw) => {
+    const loc = localizeScheme(raw, language);
+    return {
+      scheme_id: raw.scheme_id,
+      slug: raw.slug,
+      name: loc.name,
+      government_level: localizeOption("governmentLevel", raw.government_level, language),
+      state_coverage: localizeStateName(raw.state_coverage, language),
+      financial_assistance: loc.financial_assistance,
+      verification_status: raw.verification_status,
+      official_url: raw.official_url,
+    };
+  });
 
   if (external) {
     return {
