@@ -481,7 +481,7 @@ export function HomePageClient({
             href="/categories"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
           >
-            {ui.home.browseCategoriesBtn}
+            {ui.homepage.browseCategoriesBtn}
           </Link>
         </div>
 
@@ -553,17 +553,17 @@ export function HomePageClient({
                   01.
                 </span>
                 <h3 className="mt-2 text-lg font-bold text-[#0F2744]">
-                  {ui.home.stepOneTitle}
+                  {ui.homepage.stepOneTitle}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  {ui.home.stepOneBody}
+                  {ui.homepage.stepOneBody}
                 </p>
               </div>
               <Link
                 href="/eligibility"
                 className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline"
               >
-                {ui.home.startEligibilityBtn}
+                {ui.homepage.startEligibilityBtn}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
@@ -574,10 +574,10 @@ export function HomePageClient({
                   02.
                 </span>
                 <h3 className="mt-2 text-lg font-bold text-[#0F2744]">
-                  {ui.home.stepTwoTitle}
+                  {ui.homepage.stepTwoTitle}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  {ui.home.stepTwoBody}
+                  {ui.homepage.stepTwoBody}
                 </p>
               </div>
               <Link
@@ -595,17 +595,17 @@ export function HomePageClient({
                   03.
                 </span>
                 <h3 className="mt-2 text-lg font-bold text-[#0F2744]">
-                  {ui.home.stepThreeTitle}
+                  {ui.homepage.stepThreeTitle}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  {ui.home.stepThreeBody}
+                  {ui.homepage.stepThreeBody}
                 </p>
               </div>
               <Link
                 href="/services"
                 className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline"
               >
-                {ui.home.browseServicesBtn}
+                {ui.homepage.browseServicesBtn}
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
@@ -809,66 +809,66 @@ export function HomePageClient({
                   className="h-4 w-4 text-emerald-700"
                   aria-hidden="true"
                 />
-                {ui.home.updatesBadgeRecent}
+                  {ui.homepage.updatesBadgeRecent}
+                </div>
+                <ul className="divide-y divide-slate-200">
+                  {recentlyVerified.map((raw) => {
+                    const s = localizeScheme(raw, language);
+                    return (
+                      <li key={s.scheme_id} className="py-3 first:pt-0 last:pb-0">
+                        <Link
+                          href={`/schemes/${s.slug}`}
+                          className="text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8] block"
+                        >
+                          {s.name}
+                        </Link>
+                        <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                          {ui.common.reviewed} {s.last_verified_date} ·{" "}
+                          {localizeStateName(raw.state_coverage, language)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-              <ul className="divide-y divide-slate-200">
-                {recentlyVerified.map((raw) => {
-                  const s = localizeScheme(raw, language);
-                  return (
-                    <li key={s.scheme_id} className="py-3 first:pt-0 last:pb-0">
-                      <Link
-                        href={`/schemes/${s.slug}`}
-                        className="text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8] block"
-                      >
-                        {s.name}
-                      </Link>
-                      <p className="mt-1 text-xs text-slate-500 tabular-nums">
-                        {ui.common.reviewed} {s.last_verified_date} ·{" "}
-                        {localizeStateName(raw.state_coverage, language)}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
 
-            {/* Active / New Announcements */}
-            <div className="rounded-xl border border-slate-200 bg-[#F7FAFC] p-6">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#0F2744] mb-4">
-                <FileCheck2
-                  className="h-4 w-4 text-[#1D4ED8]"
-                  aria-hidden="true"
-                />
-                {ui.home.updatesBadgeSchedule}
+              {/* Active / New Announcements */}
+              <div className="rounded-xl border border-slate-200 bg-[#F7FAFC] p-6">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#0F2744] mb-4">
+                  <FileCheck2
+                    className="h-4 w-4 text-[#1D4ED8]"
+                    aria-hidden="true"
+                  />
+                  {ui.homepage.updatesBadgeSchedule}
+                </div>
+                <ul className="divide-y divide-slate-200">
+                  {ongoingAnnouncements.map((raw) => {
+                    const s = localizeScheme(raw, language);
+                    return (
+                      <li key={s.scheme_id} className="py-3 first:pt-0 last:pb-0">
+                        <Link
+                          href={`/schemes/${s.slug}`}
+                          className="text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8] block"
+                        >
+                          {s.name}
+                        </Link>
+                        <p className="mt-1 text-xs text-slate-600">
+                          {s.opening_date}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-              <ul className="divide-y divide-slate-200">
-                {ongoingAnnouncements.map((raw) => {
-                  const s = localizeScheme(raw, language);
-                  return (
-                    <li key={s.scheme_id} className="py-3 first:pt-0 last:pb-0">
-                      <Link
-                        href={`/schemes/${s.slug}`}
-                        className="text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8] block"
-                      >
-                        {s.name}
-                      </Link>
-                      <p className="mt-1 text-xs text-slate-600">
-                        {s.opening_date}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
 
-            {/* Approaching Deadlines / Schedule Watch */}
-            <div className="rounded-xl border border-slate-200 bg-[#F7FAFC] p-6">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#0F2744] mb-4">
-                <CalendarClock
-                  className="h-4 w-4 text-amber-700"
-                  aria-hidden="true"
-                />
-                {ui.home.updatesBadgeDeadline}
+              {/* Approaching Deadlines / Schedule Watch */}
+              <div className="rounded-xl border border-slate-200 bg-[#F7FAFC] p-6">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#0F2744] mb-4">
+                  <CalendarClock
+                    className="h-4 w-4 text-amber-700"
+                    aria-hidden="true"
+                  />
+                  {ui.homepage.updatesBadgeDeadline}
               </div>
               <ul className="divide-y divide-slate-200">
                 {deadlineWatch.map((raw) => {
@@ -940,37 +940,37 @@ export function HomePageClient({
             <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div className="rounded-xl border border-slate-200 bg-white p-6">
                 <h3 className="text-base font-bold text-[#0F2744]">
-                  {ui.home.trustCheck1Title}
+                  {ui.homepage.trustCheck1Title}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  {ui.home.trustCheck1Desc}
+                  {ui.homepage.trustCheck1Desc}
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-white p-6">
                 <h3 className="text-base font-bold text-[#0F2744]">
-                  {ui.home.trustCheck2Title}
+                  {ui.homepage.trustCheck2Title}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  {ui.home.trustCheck2Desc}
+                  {ui.homepage.trustCheck2Desc}
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-white p-6">
                 <h3 className="text-base font-bold text-[#0F2744]">
-                  {ui.home.trustCheck3Title}
+                  {ui.homepage.trustCheck3Title}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  {ui.home.trustCheck3Desc}
+                  {ui.homepage.trustCheck3Desc}
                 </p>
               </div>
 
               <div className="rounded-xl border border-slate-200 bg-white p-6">
                 <h3 className="text-base font-bold text-[#0F2744]">
-                  {ui.home.trustCheck4Title}
+                  {ui.homepage.trustCheck4Title}
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  {ui.home.trustCheck4Desc}
+                  {ui.homepage.trustCheck4Desc}
                 </p>
               </div>
             </div>

@@ -401,7 +401,7 @@ export function SchemeDetailActions({
           className="min-h-[42px] inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-600 hover:text-red-700 hover:border-red-200 transition-colors cursor-pointer whitespace-nowrap ml-auto"
         >
           <Flag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{ui.schemeDetail.reportIssueBtn}</span>
+          <span>{ui.schemes.reportIssueBtn}</span>
         </button>
       </div>
 

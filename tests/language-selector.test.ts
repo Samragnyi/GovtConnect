@@ -57,7 +57,7 @@ function testSelectorOptionsAndTranslations() {
     seenVerifications.add(getVerificationDisplay(sampleScheme, lang).label);
     seenAvailability.add(getApplicationAvailability(sampleScheme, lang).label);
     seenBenefitTypes.add(deriveBenefitTypes(sampleScheme, lang).primaryLabel);
-    assert.ok(ui.nav.register.length > 0);
+    assert.ok(ui.navigation.register.length > 0);
   }
 
   assert.equal(seenHomeHeadings.size, 3, "Hero heading must differ across en/hi/bn");

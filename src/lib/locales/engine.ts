@@ -3,6 +3,26 @@ import type { FullUiDictionary, PluralForms } from "@/lib/locales/ui-en";
 export const SUPPORTED_LANGUAGES = ["en", "hi", "bn"] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
+export const TRANSLATION_MODULES = [
+  "common",
+  "navigation",
+  "homepage",
+  "categories",
+  "schemes",
+  "services",
+  "authentication",
+  "dashboard",
+  "forms",
+  "notifications",
+  "chatbot",
+  "footer",
+  "policies",
+  "errors",
+  "accessibility",
+] as const;
+
+export type TranslationModule = (typeof TRANSLATION_MODULES)[number];
+
 export const DEFAULT_LANGUAGE: SupportedLanguage = "en";
 export const LANGUAGE_COOKIE_NAME = "gc_language";
 export const LANGUAGE_STORAGE_KEY = "gc_language";

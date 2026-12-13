@@ -194,7 +194,7 @@ export function SchemeCard({
       `मुख्य लाभ (${benefitInfo.primaryLabel})`,
       `মূল সুবিধা (${benefitInfo.primaryLabel})`
     ),
-    targetBeneficiaries: ui.schemeDetail.targetBeneficiaries,
+    targetBeneficiaries: ui.schemes.targetBeneficiaries,
     locationCoverage: pick("Location Coverage", "क्षेत्रीय कवरेज", "এলাকাভিত্তিক পরিধি"),
     coveragePrefix: pick("Coverage:", "क्षेत्र:", "পরিধি:"),
     appAvailability: pick("Application Availability", "आवेदन उपलब्धता", "আবেদনের প্রাপ্যতা"),

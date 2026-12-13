@@ -8,10 +8,10 @@ export function SchemesPageHeader() {
   return (
     <div className="mb-6">
       <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-[#0F2744]">
-        {ui.schemesPage.title}
+        {ui.schemes.explorerTitle}
       </h1>
       <p className="mt-1.5 text-sm text-slate-600 max-w-3xl leading-relaxed">
-        {ui.schemesPage.subtitle}
+        {ui.schemes.explorerSubtitle}
       </p>
     </div>
   );

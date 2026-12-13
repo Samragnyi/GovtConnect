@@ -18,7 +18,15 @@ import {
   type DictionaryMap,
   type SupportedLanguage,
 } from "../src/lib/i18n";
-import { isPluralForms, translateWithDictionaries } from "../src/lib/locales/engine";
+import {
+  TRANSLATION_MODULES,
+  isPluralForms,
+  translateWithDictionaries,
+} from "../src/lib/locales/engine";
+import {
+  checkTranslationCompleteness,
+  findDuplicateKeysInSource,
+} from "../src/lib/locales/completeness-checker";
 
 function collectLeafPaths(obj: unknown, prefix = ""): Array<{ path: string; value: unknown }> {
   if (typeof obj === "string" || isPluralForms(obj)) {
@@ -89,27 +97,27 @@ for (const lang of SUPPORTED_LANGUAGES) {
   }
 }
 
-// 4. getUi returns distinct language dictionaries
-assert.equal(getUi("en").nav.home, "Home");
-assert.equal(getUi("hi").nav.home, "होम");
-assert.equal(getUi("bn").nav.home, "হোম");
+// 4. getUi returns distinct language dictionaries across canonical navigation module
+assert.equal(getUi("en").navigation.home, "Home");
+assert.equal(getUi("hi").navigation.home, "होम");
+assert.equal(getUi("bn").navigation.home, "হোম");
 
 // 5. Nested key translation across en, hi, bn
-assert.equal(translate("en", "schemesPage.title"), "Explore Government Schemes");
-assert.equal(translate("hi", "schemesPage.title"), "सरकारी योजनाएं खोजें");
-assert.equal(translate("bn", "schemesPage.title"), "সরকারি প্রকল্প অনুসন্ধান করুন");
+assert.equal(translate("en", "schemes.explorerTitle"), "Explore Government Schemes");
+assert.equal(translate("hi", "schemes.explorerTitle"), "सरकारी योजनाएं खोजें");
+assert.equal(translate("bn", "schemes.explorerTitle"), "সরকারি প্রকল্প অনুসন্ধান করুন");
 
 // 6. Dynamic variable interpolation ({{var}} and {var})
 assert.equal(
-  translate("en", "common.maxCompareLimit", { count: 4 }),
+  translate("en", "notifications.maxCompareLimit", { count: 4 }),
   "You can compare up to 4 schemes side by side."
 );
 assert.equal(
-  translate("hi", "common.maxCompareLimit", { count: 4 }),
+  translate("hi", "notifications.maxCompareLimit", { count: 4 }),
   "आप एक साथ अधिकतम 4 योजनाओं की तुलना कर सकते हैं।"
 );
 assert.equal(
-  translate("bn", "common.maxCompareLimit", { count: 4 }),
+  translate("bn", "notifications.maxCompareLimit", { count: 4 }),
   "একসাথে সর্বোচ্চ 4টি প্রকল্প তুলনা করা যাবে।"
 );
 assert.equal(
@@ -173,7 +181,7 @@ assert.equal(
 );
 assert.equal(translate("bn", "nonexistent.nested.path"), "nonexistent.nested.path");
 assert.equal(
-  translate("en", "schemesPage" as unknown as string, undefined, "Object Key Fallback"),
+  translate("en", "schemes" as unknown as string, undefined, "Object Key Fallback"),
   "Object Key Fallback"
 );
 
@@ -187,13 +195,69 @@ assert.equal(
 const bnTranslator = createTranslator("bn");
 assert.equal(bnTranslator.language, "bn");
 assert.equal(bnTranslator.locale, "bn-IN");
-assert.equal(bnTranslator.translate("nav.dashboard"), "ড্যাশবোর্ড");
+assert.equal(bnTranslator.translate("navigation.dashboard"), "ড্যাশবোর্ড");
 assert.ok(formatNumber("en", 125000).includes("1,25,000"));
 assert.ok(formatCurrencyInr("en", 25000).includes("25,000"));
 assert.ok(formatDate("en", "2026-03-15").includes("2026"));
 assert.equal(formatDate("hi", ""), "");
 assert.equal(formatDate("bn", "not-a-date"), "not-a-date");
 
+// 10. Canonical 15 modules & completeness checker verification
+assert.deepEqual([...TRANSLATION_MODULES], [
+  "common",
+  "navigation",
+  "homepage",
+  "categories",
+  "schemes",
+  "services",
+  "authentication",
+  "dashboard",
+  "forms",
+  "notifications",
+  "chatbot",
+  "footer",
+  "policies",
+  "errors",
+  "accessibility",
+]);
+
+const liveReport = checkTranslationCompleteness();
+assert.equal(liveReport.passed, true, "Completeness checker must pass with 0 gaps/duplicates");
+assert.equal(liveReport.missingKeys.length, 0);
+assert.equal(liveReport.duplicateKeys.length, 0);
+assert.equal(liveReport.emptyValues.length, 0);
+assert.equal(liveReport.placeholderMismatches.length, 0);
+assert.deepEqual(liveReport.missingModules, { en: [], hi: [], bn: [] });
+assert.deepEqual(liveReport.extraModules, { en: [], hi: [], bn: [] });
+
+// Negative test: completeness checker catches missing key & duplicate AST key
+const brokenDicts = {
+  en: { ...UI_DICTIONARIES.en },
+  hi: {
+    ...UI_DICTIONARIES.hi,
+    common: { ...UI_DICTIONARIES.hi.common },
+  },
+  bn: { ...UI_DICTIONARIES.bn },
+};
+delete (brokenDicts.hi.common as Record<string, unknown>).search;
+const missingReport = checkTranslationCompleteness({
+  dictionaries: brokenDicts as unknown as Record<SupportedLanguage, Record<string, unknown>>,
+});
+assert.equal(missingReport.passed, false);
+assert.ok(
+  missingReport.missingKeys.some(
+    (k) => k.key === "common.search" && k.missingIn.includes("hi")
+  ),
+  "Completeness checker must report injected missing key common.search in hi"
+);
+
+const dupAstFindings = findDuplicateKeysInSource(
+  `export const UI_TEST = { common: { save: "Save", save: "Save Again" } };`,
+  "mock-dup.ts"
+);
+assert.equal(dupAstFindings.length, 1);
+assert.equal(dupAstFindings[0].path, "common.save");
+
 console.log(
-  `i18n foundation tests passed (${enLeaves.length} keys verified across en/hi/bn).`
+  `i18n foundation & completeness tests passed (${enLeaves.length} keys across ${TRANSLATION_MODULES.length} modules verified for en/hi/bn).`
 );

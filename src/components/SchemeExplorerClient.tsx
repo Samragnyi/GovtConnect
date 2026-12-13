@@ -765,7 +765,7 @@ export function SchemeExplorerClient({
       <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#0F2744]">
           <SlidersHorizontal className="h-3.5 w-3.5 text-[#1D4ED8]" aria-hidden="true" />
-          {ui.schemesPage.filtersHeading}
+          {ui.schemes.filtersHeading}
         </span>
         <button
           type="button"
@@ -783,7 +783,7 @@ export function SchemeExplorerClient({
           htmlFor="filter-level"
           className="block text-xs font-semibold text-[#0F2744]"
         >
-          {ui.schemesPage.levelFilter}
+          {ui.schemes.levelFilter}
         </label>
         <select
           id="filter-level"
@@ -794,7 +794,7 @@ export function SchemeExplorerClient({
           }}
           className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
         >
-          <option value="All">{ui.schemesPage.allLevels}</option>
+          <option value="All">{ui.schemes.allLevels}</option>
           <option value="Central">{localizeOption("governmentLevel", "Central", language)}</option>
           <option value="State">{localizeOption("governmentLevel", "State", language)}</option>
           <option value="District">{localizeOption("governmentLevel", "District", language)}</option>
@@ -808,7 +808,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-state"
             className="block text-xs font-semibold text-[#0F2744]"
           >
-            {ui.schemesPage.stateFilter}
+            {ui.schemes.stateFilter}
           </label>
           <select
             id="filter-state"
@@ -834,7 +834,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-district"
             className="block text-xs font-semibold text-[#0F2744]"
           >
-            {ui.schemesPage.districtFilter}
+            {ui.schemes.districtFilter}
           </label>
           <select
             id="filter-district"
@@ -863,7 +863,7 @@ export function SchemeExplorerClient({
               htmlFor="filter-category"
               className="block text-xs font-semibold text-[#0F2744]"
             >
-              {ui.schemesPage.categoryFilter}
+              {ui.schemes.categoryFilter}
             </label>
             <select
               id="filter-category"
@@ -874,7 +874,7 @@ export function SchemeExplorerClient({
               }}
               className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
             >
-              <option value="All">{ui.schemesPage.allCategories}</option>
+              <option value="All">{ui.schemes.allCategories}</option>
               {SCHEME_CATEGORIES.map((c) => (
                 <option key={c.slug} value={c.slug}>
                   {localizeOption("categoryShort", c.slug, language)}
@@ -889,7 +889,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-benefit-type"
             className="block text-xs font-semibold text-[#0F2744]"
           >
-            {ui.schemesPage.benefitTypeFilter}
+            {ui.schemes.benefitTypeFilter}
           </label>
           <select
             id="filter-benefit-type"
@@ -916,7 +916,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-status"
             className="block text-xs font-semibold text-[#0F2744]"
           >
-            {ui.schemesPage.statusFilter}
+            {ui.schemes.statusFilter}
           </label>
           <select
             id="filter-status"
@@ -952,7 +952,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-verification"
             className="block text-xs font-semibold text-[#0F2744]"
           >
-            {ui.schemesPage.verificationFilter}
+            {ui.schemes.verificationFilter}
           </label>
           <select
             id="filter-verification"
@@ -963,7 +963,7 @@ export function SchemeExplorerClient({
             }}
             className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
           >
-            <option value="All">{ui.schemesPage.allVerification}</option>
+            <option value="All">{ui.schemes.allVerification}</option>
             <option value="verified_official">{localizeOption("verificationStatus", "verified_official", language)}</option>
             <option value="demo_sample">{localizeOption("verificationStatus", "demo_sample", language)}</option>
             <option value="unverified">{localizeOption("verificationStatus", "unverified", language)}</option>
@@ -1035,7 +1035,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-gender"
             className="block text-xs font-semibold text-[#0F2744]"
           >
-            {ui.schemesPage.genderFilter}
+            {ui.schemes.genderFilter}
           </label>
           <select
             id="filter-gender"
@@ -1108,7 +1108,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-income-bracket"
             className="block text-xs font-semibold text-[#0F2744]"
           >
-            {ui.schemesPage.incomeRangeFilter}
+            {ui.schemes.incomeRangeFilter}
           </label>
           <select
             id="filter-income-bracket"
@@ -1219,7 +1219,7 @@ export function SchemeExplorerClient({
                 aria-expanded={suggestionsOpen}
                 aria-autocomplete="list"
                 aria-controls="scheme-search-suggestions"
-                aria-label={ui.schemesPage.searchLabel}
+                aria-label={ui.schemes.searchLabel}
                 value={q}
                 onFocus={() => setSuggestionsOpen(true)}
                 onChange={(e) => {
@@ -1229,7 +1229,7 @@ export function SchemeExplorerClient({
                   setCurrentPage(1);
                 }}
                 onKeyDown={handleSearchKeyDown}
-                placeholder={ui.schemesPage.searchPlaceholder}
+                placeholder={ui.schemes.searchPlaceholder}
                 className="w-full min-h-[44px] rounded-lg border border-slate-200 bg-white pl-10 pr-10 py-2 text-sm text-[#0F2744] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none"
               />
               {q && (
@@ -1239,7 +1239,7 @@ export function SchemeExplorerClient({
                     setQ("");
                     setCurrentPage(1);
                   }}
-                  aria-label={ui.schemesPage.clearSearch}
+                  aria-label={ui.schemes.clearSearch}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
@@ -1256,7 +1256,7 @@ export function SchemeExplorerClient({
             >
               <Filter className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
               <span>
-                {ui.schemesPage.openFilterDrawer}
+                {ui.schemes.openFilterDrawer}
                 {activeFilterChips.length > 0
                   ? ` (${activeFilterChips.length})`
                   : ""}
@@ -1392,7 +1392,7 @@ export function SchemeExplorerClient({
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         {/* Desktop Sidebar Filters */}
         <aside
-          aria-label={ui.schemesPage.filtersHeading}
+          aria-label={ui.schemes.filtersHeading}
           className="hidden lg:block w-72 shrink-0 rounded-xl border border-slate-200 bg-white p-4"
         >
           {filterFormControls}
@@ -1428,9 +1428,9 @@ export function SchemeExplorerClient({
 
             <div className="flex flex-wrap items-center gap-2.5">
               <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-                <span className="font-medium whitespace-nowrap">{ui.schemesPage.sortLabel}:</span>
+                <span className="font-medium whitespace-nowrap">{ui.schemes.sortLabel}:</span>
                 <select
-                  aria-label={ui.schemesPage.sortLabel}
+                  aria-label={ui.schemes.sortLabel}
                   value={sort}
                   onChange={(e) => {
                     setSort(e.target.value as SortOption);
@@ -1516,10 +1516,10 @@ export function SchemeExplorerClient({
           {filteredSchemes.length === 0 ? (
             <div className="rounded-xl border border-slate-200 bg-white p-10 text-center space-y-3">
               <p className="font-display text-lg font-bold text-[#0F2744]">
-                {ui.schemesPage.emptyTitle}
+                {ui.schemes.emptyTitle}
               </p>
               <p className="text-sm text-slate-600 max-w-md mx-auto">
-                {ui.schemesPage.emptySubtitle}
+                {ui.schemes.emptySubtitle}
               </p>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <button
@@ -1534,7 +1534,7 @@ export function SchemeExplorerClient({
                   href="/eligibility"
                   className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0F2744] hover:border-blue-300"
                 >
-                  {ui.nav.eligibilityChecker}
+                  {ui.navigation.eligibilityChecker}
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
@@ -1581,7 +1581,7 @@ export function SchemeExplorerClient({
                   className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2744] hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  {ui.schemesPage.paginationPrev}
+                  {ui.common.paginationPrev}
                 </button>
 
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map(
@@ -1608,7 +1608,7 @@ export function SchemeExplorerClient({
                   onClick={() => handlePageChange(safePage + 1)}
                   className="min-h-[38px] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2744] hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  {ui.schemesPage.paginationNext}
+                  {ui.common.paginationNext}
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>

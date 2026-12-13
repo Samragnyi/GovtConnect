@@ -10,7 +10,7 @@ export function SkipLink() {
       href="#main-content"
       className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-[#0F2744] focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
     >
-      {translate("common.skipToContent")}
+      {translate("accessibility.skipToContent")}
     </a>
   );
 }

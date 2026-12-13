@@ -230,7 +230,7 @@ export function AppProvider({
       if (!res.ok) {
         if (seq === authSeqRef.current) {
           setAuthError(
-            translateKey(languageRef.current, "common.sessionVerifyError")
+            translateKey(languageRef.current, "errors.sessionVerifyError")
           );
         }
         return { user: null, profile: null, ok: false };
@@ -293,7 +293,7 @@ export function AppProvider({
       return { user: data.user, profile: data.profile, ok: true };
     } catch {
       if (seq === authSeqRef.current) {
-        setAuthError(translateKey(languageRef.current, "common.networkError"));
+        setAuthError(translateKey(languageRef.current, "errors.networkError"));
       }
       return { user: null, profile: null, ok: false };
     } finally {
@@ -1197,15 +1197,15 @@ export function AppProvider({
             notify(
               translateKey(
                 lang,
-                data.saved ? "common.savedToAccount" : "common.removedFromSaved"
+                data.saved ? "notifications.savedToAccount" : "notifications.removedFromSaved"
               ),
               "success"
             );
           } else {
-            notify(translateKey(lang, "common.failedSaveUpdate"), "error");
+            notify(translateKey(lang, "errors.failedSaveUpdate"), "error");
           }
         } catch {
-          notify(translateKey(lang, "common.failedSaveNetwork"), "error");
+          notify(translateKey(lang, "errors.failedSaveNetwork"), "error");
         }
       } else {
         setSavedIds((prev) => {
@@ -1221,7 +1221,7 @@ export function AppProvider({
           notify(
             translateKey(
               lang,
-              exists ? "common.removedFromSaved" : "common.browserSavedSyncNote"
+              exists ? "notifications.removedFromSaved" : "notifications.browserSavedSyncNote"
             ),
             "success"
           );
@@ -1239,7 +1239,7 @@ export function AppProvider({
         const exists = prev.includes(schemeId);
         if (!exists && prev.length >= 4) {
           notify(
-            translateKey(lang, "common.maxCompareLimit", { count: 4 }),
+            translateKey(lang, "notifications.maxCompareLimit", { count: 4 }),
             "error"
           );
           return prev;
@@ -1255,7 +1255,7 @@ export function AppProvider({
         notify(
           translateKey(
             lang,
-            exists ? "common.removedFromCompare" : "common.addedToCompare"
+            exists ? "notifications.removedFromCompare" : "notifications.addedToCompare"
           ),
           "info"
         );
@@ -1292,7 +1292,7 @@ export function AppProvider({
       } catch {
         setSavedIds([]);
       }
-      notify(translateKey(languageRef.current, "common.signedOutToast"), "info");
+      notify(translateKey(languageRef.current, "notifications.signedOutToast"), "info");
       router.refresh();
     }
   }, [notify, router]);

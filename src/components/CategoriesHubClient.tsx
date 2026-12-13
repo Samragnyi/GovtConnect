@@ -118,7 +118,7 @@ export function CategoriesHubClient({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label={language === "hi" ? "श्रेणी या विषय खोजें" : "Filter benefit categories or subcategories"}
-              placeholder={ui.categoriesHub.searchPlaceholder}
+              placeholder={ui.categories.searchPlaceholder}
               className="w-full min-h-[44px] rounded-lg border border-slate-200 bg-white pl-10 pr-9 py-2 text-sm text-[#0F2744] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none"
             />
             {query && (
@@ -174,7 +174,7 @@ export function CategoriesHubClient({
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-slate-200 bg-white p-10 text-center space-y-3">
           <p className="font-display text-lg font-bold text-[#0F2744]">
-            {ui.categoriesHub.noCategoriesMatch}
+            {ui.categories.noCategoriesMatch}
           </p>
           <p className="text-sm text-slate-600 max-w-md mx-auto">
             {language === "hi"
@@ -196,7 +196,7 @@ export function CategoriesHubClient({
               href="/schemes"
               className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0F2744] hover:border-blue-300"
             >
-              {ui.categoriesHub.allSchemesLink}
+              {ui.categories.allSchemesLink}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
@@ -229,7 +229,7 @@ export function CategoriesHubClient({
                     </div>
                   </div>
                   <span className="text-xs font-bold text-[#1D4ED8] tabular-nums shrink-0 pt-0.5">
-                    {matchedCount} {ui.categoriesHub.schemesIndexed}
+                    {matchedCount} {ui.categories.schemesIndexed}
                   </span>
                 </div>
 
@@ -241,7 +241,7 @@ export function CategoriesHubClient({
                 {cat.subcategories.length > 0 && (
                   <div className="pt-2 border-t border-slate-100 space-y-1.5">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                      {ui.categoriesHub.subcategoriesLabel} ({cat.subcategories.length})
+                      {ui.categories.subcategoriesLabel} ({cat.subcategories.length})
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {cat.subcategories.slice(0, 4).map((sub) => (
@@ -299,7 +299,7 @@ export function CategoriesHubClient({
                   href={`/categories/${cat.slug}`}
                   className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] whitespace-nowrap"
                 >
-                  <span>{ui.categoriesHub.exploreCategory}</span>
+                  <span>{ui.categories.exploreCategory}</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>

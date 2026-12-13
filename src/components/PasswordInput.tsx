@@ -33,7 +33,9 @@ export function PasswordInput({
     setShowPassword((prev) => !prev);
   };
 
-  const label = showPassword ? ui.auth.hidePassword : ui.auth.showPassword;
+  const label = showPassword
+    ? ui.authentication.hidePassword
+    : ui.authentication.showPassword;
 
   return (
     <div className="relative">

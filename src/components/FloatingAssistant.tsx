@@ -105,7 +105,7 @@ export function FloatingAssistant() {
         {
           id: `err-${Date.now()}`,
           role: "assistant",
-          text: ui.common.networkError,
+          text: ui.errors.networkError,
           language,
         },
       ]);
@@ -206,10 +206,10 @@ export function FloatingAssistant() {
               <Link
                 href="/assistant"
                 onClick={() => setOpen(false)}
-                title={hi ? "पूर्ण वॉयस सहायक खोलें" : "Open full voice assistant"}
+                title={ui.chatbot.openFullAssistant}
                 className="text-xs text-sky-200 hover:text-white inline-flex items-center gap-1"
               >
-                {hi ? "पूर्ण पृष्ठ" : "Full"}
+                {hi ? "पूर्ण पृष्ठ" : language === "bn" ? "সম্পূর্ণ" : "Full"}
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </Link>
               <button
@@ -218,7 +218,7 @@ export function FloatingAssistant() {
                   stopSpeechOutput();
                   setOpen(false);
                 }}
-                aria-label={hi ? "सहायक बंद करें" : "Close assistant"}
+                aria-label={ui.chatbot.minimizeAssistant}
                 className="rounded p-1 hover:bg-white/10 cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -228,11 +228,7 @@ export function FloatingAssistant() {
 
           <div className="bg-amber-50 border-b border-amber-200 px-3 py-1.5 text-[11px] text-amber-900 flex items-center gap-1.5">
             <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>
-              {hi
-                ? "आधार नंबर, ओटीपी या बैंक विवरण कभी बोलें या लिखें नहीं।"
-                : "Never speak or share Aadhaar, OTPs, or bank credentials."}
-            </span>
+            <span>{ui.chatbot.privacyReminderShort}</span>
           </div>
 
           <div className="h-72 overflow-y-auto p-3 space-y-3 bg-[#F8FBFF]">
@@ -326,7 +322,7 @@ export function FloatingAssistant() {
             <button
               type="submit"
               disabled={loading}
-              aria-label={hi ? "संदेश भेजें" : "Send message"}
+              aria-label={ui.chatbot.sendMessage}
               className="rounded-lg bg-[#1D4ED8] p-2 text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />

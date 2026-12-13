@@ -12,7 +12,7 @@ export function SimplifiedModeBar() {
 
   return (
     <section
-      aria-label={ui.common.simplifiedNavBarLabel}
+      aria-label={ui.accessibility.simplifiedNavBarLabel}
       className="border-b-2 border-[#0F2744] bg-[#EFF6FF] text-[#0F2744]"
     >
       <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8 flex flex-col lg:flex-row lg:items-center justify-between gap-3">

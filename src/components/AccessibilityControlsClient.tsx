@@ -17,24 +17,24 @@ import { useApp } from "@/components/AppProvider";
 import { LANGUAGE_OPTIONS, type SupportedLanguage } from "@/lib/i18n";
 
 export function AccessibilityControlsClient() {
-  const { language, setLanguage, simplifiedMode, setSimplifiedMode, t, notify } =
-    useApp();
+  const {
+    language,
+    setLanguage,
+    simplifiedMode,
+    setSimplifiedMode,
+    t,
+    ui,
+    translate,
+    notify,
+  } = useApp();
 
   function handleToggleSimplified() {
     const next = !simplifiedMode;
     setSimplifiedMode(next);
     notify(
       next
-        ? language === "hi"
-          ? "सरल सुगम्यता मोड चालू हो गया।"
-          : language === "bn"
-          ? "সহজ অ্যাক্সেসিবিলিটি মোড চালু হয়েছে।"
-          : "Simplified Accessibility Mode enabled."
-        : language === "hi"
-        ? "मानक इंटरफ़ेस बहाल हो गया।"
-        : language === "bn"
-        ? "সাধারণ ইন্টারফেস পুনরুদ্ধার হয়েছে।"
-        : "Standard interface restored.",
+        ? ui.notifications.simplifiedEnabledToast
+        : ui.notifications.standardRestoredToast,
       "success"
     );
   }
@@ -72,7 +72,7 @@ export function AccessibilityControlsClient() {
               {simplifiedMode && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-[#1D4ED8] px-2.5 py-0.5 text-xs font-bold text-white">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  {language === "hi" ? "सक्रिय" : language === "bn" ? "সক্রিয়" : "Active"}
+                  {ui.accessibility.activeBadge}
                 </span>
               )}
             </div>
@@ -103,16 +103,22 @@ export function AccessibilityControlsClient() {
 
         <ul className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-200/80 text-sm text-slate-700">
           <li className="rounded-xl border border-slate-200 bg-white p-4">
-            <strong className="block text-[#0F2744]">Larger Readable Scale</strong>
-            Increases root text sizing and line spacing across cards, forms, and results.
+            <strong className="block text-[#0F2744]">
+              {ui.accessibility.featureScaleTitle}
+            </strong>
+            {ui.accessibility.featureScaleDesc}
           </li>
           <li className="rounded-xl border border-slate-200 bg-white p-4">
-            <strong className="block text-[#0F2744]">Clear High-Contrast Controls</strong>
-            Expands touch/click targets to 46px+ and reinforces border and link visibility.
+            <strong className="block text-[#0F2744]">
+              {ui.accessibility.featureContrastTitle}
+            </strong>
+            {ui.accessibility.featureContrastDesc}
           </li>
           <li className="rounded-xl border border-slate-200 bg-white p-4">
-            <strong className="block text-[#0F2744]">Focused Navigation</strong>
-            Pins a plain-language shortcut bar and reduces non-essential visual motion.
+            <strong className="block text-[#0F2744]">
+              {ui.accessibility.featureNavTitle}
+            </strong>
+            {ui.accessibility.featureNavDesc}
           </li>
         </ul>
       </section>
@@ -143,11 +149,9 @@ export function AccessibilityControlsClient() {
                   const nextLang = opt.code as SupportedLanguage;
                   setLanguage(nextLang);
                   notify(
-                    nextLang === "hi"
-                      ? `भाषा ${opt.nativeLabel} में बदल दी गई।`
-                      : nextLang === "bn"
-                      ? `ভাষা ${opt.nativeLabel}-তে পরিবর্তিত হয়েছে।`
-                      : `Language switched to ${opt.label}.`,
+                    translate("notifications.languageSwitchedToast", {
+                      language: nextLang === "en" ? opt.label : opt.nativeLabel,
+                    }),
                     "info"
                   );
                 }}
@@ -186,32 +190,32 @@ export function AccessibilityControlsClient() {
           {[
             {
               href: "/eligibility",
-              title: "1. Check My Scheme Eligibility",
-              desc: "Answer simple questions to find government benefits that match your household.",
+              title: ui.accessibility.pathEligibility,
+              desc: ui.accessibility.pathEligibilityDesc,
               icon: Sparkles,
             },
             {
               href: "/assistant",
-              title: "2. Talk to Voice AI Assistant",
-              desc: "Speak your question in English, Hindi, or Bengali and listen to spoken guidance.",
+              title: ui.accessibility.pathVoiceAi,
+              desc: ui.accessibility.pathVoiceAiDesc,
               icon: Mic,
             },
             {
               href: "/schemes",
-              title: "3. Browse All Government Schemes",
-              desc: "Search scholarships, pensions, health cards, and farmer assistance.",
+              title: ui.accessibility.pathSchemes,
+              desc: ui.accessibility.pathSchemesDesc,
               icon: Search,
             },
             {
               href: "/documents",
-              title: "4. Prepare Required Documents",
-              desc: "See where each certificate is issued and check off items step by step.",
+              title: ui.accessibility.pathDocuments,
+              desc: ui.accessibility.pathDocumentsDesc,
               icon: FileCheck2,
             },
             {
               href: "/services",
-              title: "5. Find Nearby BSK / CSC Help Centre",
-              desc: "Locate verified citizen facilitation centres for in-person form assistance.",
+              title: ui.accessibility.pathServices,
+              desc: ui.accessibility.pathServicesDesc,
               icon: Building2,
             },
           ].map((item) => {
@@ -241,26 +245,30 @@ export function AccessibilityControlsClient() {
       {/* WCAG & Inclusive Standards Reference */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4 text-sm text-slate-700 leading-relaxed">
         <h2 className="font-display text-lg font-bold text-[#0F2744]">
-          Accessibility Standards & Commitments
+          {ui.policies.accessibilityStandardsTitle}
         </h2>
         <ul className="list-disc pl-5 space-y-2">
           <li>
-            <strong>WCAG AA Contrast:</strong> Text and interactive elements maintain accessible contrast ratios without relying on color alone to signal status.
+            <strong>{ui.policies.wcagContrastTitle}</strong>{" "}
+            {ui.policies.wcagContrastDesc}
           </li>
           <li>
-            <strong>Keyboard &amp; Screen-Reader Support:</strong> Skip-to-main-content navigation, visible focus outlines, ARIA labels on voice/language controls, and native form semantics.
+            <strong>{ui.policies.keyboardReaderTitle}</strong>{" "}
+            {ui.policies.keyboardReaderDesc}
           </li>
           <li>
-            <strong>Motion Sensitivity:</strong> Respects system <code>prefers-reduced-motion</code> as well as Simplified Mode animation reduction.
+            <strong>{ui.policies.motionSensitivityTitle}</strong>{" "}
+            {ui.policies.motionSensitivityDesc}
           </li>
           <li>
-            <strong>Multilingual Interface &amp; Voice Assistance:</strong> Core navigation, voice assistant speech-to-text/text-to-speech, and guidance support English, Hindi, and Bengali.
+            <strong>{ui.policies.multilingualSupportTitle}</strong>{" "}
+            {ui.policies.multilingualSupportDesc}
           </li>
         </ul>
         <p>
-          Encounter an accessibility barrier? Please report it via{" "}
+          {ui.policies.accessibilityBarrierPrompt}{" "}
           <Link href="/support" className="font-semibold text-[#1D4ED8] hover:underline">
-            Feedback &amp; Support
+            {ui.policies.feedbackLinkText}
           </Link>
           .
         </p>

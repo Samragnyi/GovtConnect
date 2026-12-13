@@ -7,6 +7,7 @@ import {
   LANGUAGE_LOCALE_MAP,
   LANGUAGE_STORAGE_KEY,
   SUPPORTED_LANGUAGES,
+  TRANSLATION_MODULES,
   formatCurrencyInr,
   formatDate,
   formatNumber,
@@ -20,6 +21,7 @@ import {
   type DictionaryMap,
   type SupportedLanguage,
   type TranslationKey,
+  type TranslationModule,
   type TranslationVars,
 } from "@/lib/locales/engine";
 
@@ -119,6 +121,7 @@ export {
   LANGUAGE_LOCALE_MAP,
   LANGUAGE_STORAGE_KEY,
   SUPPORTED_LANGUAGES,
+  TRANSLATION_MODULES,
   UI_BN,
   UI_EN,
   UI_HI,
@@ -135,5 +138,6 @@ export {
   type PluralForms,
   type SupportedLanguage,
   type TranslationKey,
+  type TranslationModule,
   type TranslationVars,
 };

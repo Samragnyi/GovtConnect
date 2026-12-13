@@ -156,7 +156,7 @@ export function SchemeDetailClient({
       >
         <div className="flex flex-wrap items-center gap-2">
           <Link href="/schemes" className="hover:text-[#1D4ED8] font-medium">
-            {ui.schemeDetail.backToCatalog}
+            {ui.schemes.backToCatalog}
           </Link>
           <span aria-hidden="true" className="text-slate-300">
             /
@@ -211,7 +211,7 @@ export function SchemeDetailClient({
               ·
             </span>
             <span className="font-mono text-[11px] text-slate-600 tabular-nums">
-              {ui.schemeDetail.lastVerified}:{" "}
+              {ui.schemes.lastVerified}:{" "}
               {scheme.last_verified_date ||
                 pick("Pending verification", "सत्यापन लंबित", "যাচাই অপেক্ষমাণ")}
             </span>
@@ -296,7 +296,7 @@ export function SchemeDetailClient({
               className="min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg border border-blue-200 bg-[#F5F9FF] px-4 py-2 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100/70 transition-colors whitespace-nowrap"
             >
               <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{ui.schemeDetail.checkMyEligibility}</span>
+              <span>{ui.schemes.checkMyEligibility}</span>
             </Link>
           </div>
         </div>
@@ -376,7 +376,7 @@ export function SchemeDetailClient({
           {/* Main Benefit Section */}
           <section className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-6 space-y-5">
             <h2 className="font-display text-lg sm:text-xl font-bold text-[#0F2744]">
-              {ui.schemeDetail.benefitSummaryHeading}
+              {ui.schemes.benefitSummaryHeading}
             </h2>
 
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100 text-xs sm:text-sm">
@@ -390,7 +390,7 @@ export function SchemeDetailClient({
               </div>
               <div>
                 <dt className="text-slate-500 font-medium">
-                  {ui.schemeDetail.benefitFrequencyLabel}
+                  {ui.schemes.benefitFrequencyLabel}
                 </dt>
                 <dd className="mt-1 font-semibold text-[#0F2744]">
                   {localizeOption("benefitFrequencyType", details.benefitFrequency.type, language)}
@@ -420,7 +420,7 @@ export function SchemeDetailClient({
 
             <div className="pt-3 border-t border-slate-100 space-y-1.5">
               <p className="text-xs font-semibold text-slate-500">
-                {ui.schemeDetail.targetBeneficiaries}
+                {ui.schemes.targetBeneficiaries}
               </p>
               <p className="text-sm font-medium text-[#0F2744]">
                 {scheme.target_beneficiaries.join(" · ")}
@@ -429,7 +429,7 @@ export function SchemeDetailClient({
 
             <div className="pt-3 border-t border-slate-100 space-y-2">
               <p className="text-xs font-semibold text-slate-500">
-                {ui.schemeDetail.importantLimitationsHeading}
+                {ui.schemes.importantLimitationsHeading}
               </p>
               <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-700">
                 {details.importantLimitations.map((lim, idx) => (
@@ -470,7 +470,7 @@ export function SchemeDetailClient({
                 />
                 <div className="min-w-0">
                   <dt className="text-slate-500 font-medium">
-                    {ui.schemeDetail.openingDate}
+                    {ui.schemes.openingDate}
                   </dt>
                   <dd className="mt-0.5 font-medium text-[#0F2744] tabular-nums">
                     {scheme.opening_date}
@@ -485,7 +485,7 @@ export function SchemeDetailClient({
                 />
                 <div className="min-w-0">
                   <dt className="text-slate-500 font-medium">
-                    {ui.schemeDetail.deadline}
+                    {ui.schemes.deadline}
                   </dt>
                   <dd className="mt-0.5 font-medium text-[#0F2744] tabular-nums">
                     {scheme.deadline}
@@ -500,7 +500,7 @@ export function SchemeDetailClient({
                 />
                 <div className="min-w-0">
                   <dt className="text-slate-500 font-medium">
-                    {ui.schemeDetail.renewalHeading}
+                    {ui.schemes.renewalHeading}
                   </dt>
                   <dd className="mt-0.5 text-slate-700 leading-relaxed tabular-nums">
                     {details.renewalDeadline}
@@ -515,7 +515,7 @@ export function SchemeDetailClient({
                 />
                 <div className="min-w-0">
                   <dt className="text-slate-500 font-medium">
-                    {ui.schemeDetail.coverage}
+                    {ui.schemes.coverage}
                   </dt>
                   <dd className="mt-0.5 font-medium text-[#0F2744]">
                     {dispStateCoverage} · {dispDistrictCoverage}
@@ -585,7 +585,7 @@ export function SchemeDetailClient({
         <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-lg sm:text-xl font-bold text-[#0F2744]">
-              {ui.schemeDetail.eligibilityHeading}
+              {ui.schemes.eligibilityHeading}
             </h2>
             <Link
               href={`/eligibility?category=${encodeURIComponent(scheme.category)}`}
@@ -601,7 +601,7 @@ export function SchemeDetailClient({
 
           <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 text-xs sm:text-sm pt-2 border-t border-slate-100">
             <div className="flex justify-between gap-4 border-b border-slate-100 pb-2.5">
-              <dt className="text-slate-500">{ui.schemeDetail.ageReqLabel}</dt>
+              <dt className="text-slate-500">{ui.schemes.ageReqLabel}</dt>
               <dd className="text-right font-semibold text-[#0F2744] tabular-nums">
                 {scheme.min_age ?? pick("No minimum", "कोई न्यूनतम नहीं", "ন্যূনতম সীমা নেই")} –{" "}
                 {scheme.max_age ?? pick("No maximum", "कोई अधिकतम नहीं", "সর্বোচ্চ সীমা নেই")}{" "}
@@ -609,43 +609,43 @@ export function SchemeDetailClient({
               </dd>
             </div>
             <div className="flex justify-between gap-4 border-b border-slate-100 pb-2.5">
-              <dt className="text-slate-500">{ui.schemeDetail.genderReqLabel}</dt>
+              <dt className="text-slate-500">{ui.schemes.genderReqLabel}</dt>
               <dd className="text-right font-semibold text-[#0F2744]">
                 {localizeOption("gender", scheme.gender_requirement, language)}
               </dd>
             </div>
             <div className="flex justify-between gap-4 border-b border-slate-100 pb-2.5">
-              <dt className="text-slate-500">{ui.schemeDetail.incomeReqLabel}</dt>
+              <dt className="text-slate-500">{ui.schemes.incomeReqLabel}</dt>
               <dd className="text-right font-medium text-[#0F2744] max-w-xs tabular-nums">
                 {scheme.income_requirement_text}
               </dd>
             </div>
             <div className="flex justify-between gap-4 border-b border-slate-100 pb-2.5">
-              <dt className="text-slate-500">{ui.schemeDetail.educationReqLabel}</dt>
+              <dt className="text-slate-500">{ui.schemes.educationReqLabel}</dt>
               <dd className="text-right font-medium text-[#0F2744] max-w-xs">
                 {localizeOption("education", scheme.education_requirement, language)}
               </dd>
             </div>
             <div className="flex justify-between gap-4 border-b border-slate-100 pb-2.5">
-              <dt className="text-slate-500">{ui.schemeDetail.occupationReqLabel}</dt>
+              <dt className="text-slate-500">{ui.schemes.occupationReqLabel}</dt>
               <dd className="text-right font-medium text-[#0F2744]">
                 {localizeOption("occupation", scheme.occupation_requirement, language)}
               </dd>
             </div>
             <div className="flex justify-between gap-4 border-b border-slate-100 pb-2.5">
-              <dt className="text-slate-500">{ui.schemeDetail.socialCatReqLabel}</dt>
+              <dt className="text-slate-500">{ui.schemes.socialCatReqLabel}</dt>
               <dd className="text-right font-medium text-[#0F2744] max-w-xs">
                 {localizeOption("socialCategory", scheme.social_category_requirement, language)}
               </dd>
             </div>
             <div className="flex justify-between gap-4 border-b border-slate-100 pb-2.5 md:border-b-0 md:pb-0">
-              <dt className="text-slate-500">{ui.schemeDetail.disabilityReqLabel}</dt>
+              <dt className="text-slate-500">{ui.schemes.disabilityReqLabel}</dt>
               <dd className="text-right font-medium text-[#0F2744] max-w-xs">
                 {scheme.disability_requirement}
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-slate-500">{ui.schemeDetail.targetBeneficiaries}</dt>
+              <dt className="text-slate-500">{ui.schemes.targetBeneficiaries}</dt>
               <dd className="text-right font-medium text-[#0F2744] max-w-xs">
                 {scheme.target_beneficiaries.join(", ")}
               </dd>
@@ -655,7 +655,7 @@ export function SchemeDetailClient({
           {scheme.other_eligibility.length > 0 && (
             <div className="pt-4 border-t border-slate-100 space-y-2">
               <p className="text-xs font-semibold text-slate-500">
-                {ui.schemeDetail.otherCondLabel}
+                {ui.schemes.otherCondLabel}
               </p>
               <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-700">
                 {scheme.other_eligibility.map((cond, idx) => (
@@ -677,7 +677,7 @@ export function SchemeDetailClient({
                   aria-hidden="true"
                 />
                 <span>
-                  {ui.schemeDetail.documentsHeading} ({scheme.required_documents.length})
+                  {ui.schemes.documentsHeading} ({scheme.required_documents.length})
                 </span>
               </h2>
               <Link
@@ -706,7 +706,7 @@ export function SchemeDetailClient({
                     </span>
                   </div>
                   <p className="text-xs text-slate-600">
-                    <strong>{ui.schemeDetail.issuingAuthorityLabel}:</strong> {doc.issuingAuthority}
+                    <strong>{ui.schemes.issuingAuthorityLabel}:</strong> {doc.issuingAuthority}
                   </p>
                   {doc.notes && (
                     <p className="text-xs text-slate-600 leading-relaxed">
@@ -722,7 +722,7 @@ export function SchemeDetailClient({
           <div className="lg:col-span-6 space-y-6">
             <section className="rounded-xl border border-slate-200 bg-white p-6 space-y-4">
               <h2 className="font-display text-lg font-bold text-[#0F2744]">
-                {ui.schemeDetail.applicationStepsHeading}
+                {ui.schemes.applicationStepsHeading}
               </h2>
 
               <ol className="space-y-3.5 pt-2 border-t border-slate-100">
@@ -766,7 +766,7 @@ export function SchemeDetailClient({
                   className="h-4 w-4 text-amber-700 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{ui.schemeDetail.rejectionReasonsHeading}</span>
+                <span>{ui.schemes.rejectionReasonsHeading}</span>
               </h2>
               {details.commonRejectionReasons.length > 0 ? (
                 <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-700">
@@ -823,7 +823,7 @@ export function SchemeDetailClient({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <section className="lg:col-span-5 rounded-xl border border-slate-200 bg-[#F8FBFF] p-6 space-y-3">
             <h2 className="font-display text-base font-bold text-[#0F2744]">
-              {ui.schemeDetail.govtConnectOverviewHeading}
+              {ui.schemes.govtConnectOverviewHeading}
             </h2>
             <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
               {details.govtConnectOverview}
@@ -858,7 +858,7 @@ export function SchemeDetailClient({
                 className="h-4 w-4 text-[#1D4ED8] shrink-0"
                 aria-hidden="true"
               />
-              <span>{ui.schemeDetail.faqsHeading}</span>
+              <span>{ui.schemes.faqsHeading}</span>
             </h2>
 
             <div className="divide-y divide-slate-100 border-t border-slate-100">
@@ -895,7 +895,7 @@ export function SchemeDetailClient({
                 id="assisted-guidance-heading"
                 className="font-display text-lg font-bold text-[#0F2744]"
               >
-                {ui.schemeDetail.assistedGuidanceHeading}
+                {ui.schemes.assistedGuidanceHeading}
               </h2>
               <p className="text-xs text-slate-600 mt-0.5 max-w-2xl">
                 {assistedGuidance.centerNote}
@@ -995,7 +995,7 @@ export function SchemeDetailClient({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display text-lg font-bold text-[#0F2744]">
-                  {ui.schemeDetail.relatedHeading}
+                  {ui.schemes.relatedHeading}
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">
                   {pick(
