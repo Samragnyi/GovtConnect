@@ -70,6 +70,7 @@ import {
   STATE_TYPE_BN,
 } from "@/lib/locales/shared-bn";
 import { patchSchemeForBengali } from "@/lib/locales/catalog-schemes-bn";
+import { DISCOVERY_CATEGORIES_BN } from "@/lib/locales/catalog-categories-bn";
 
 export function localizeScheme(scheme: Scheme, lang: SupportedLanguage): Scheme {
   if (lang === "hi") return patchSchemeForLanguage(scheme);
@@ -310,8 +311,15 @@ export function localizeDiscoveryCategory(
   cat: DiscoveryCategory,
   lang: SupportedLanguage
 ): DiscoveryCategory {
-  if (lang !== "hi") return cat;
-  const patch = DISCOVERY_CATEGORIES_HI[cat.slug];
+  const patch =
+    lang === "hi"
+      ? DISCOVERY_CATEGORIES_HI[cat.slug] ||
+        (cat.legacy_slug ? DISCOVERY_CATEGORIES_HI[cat.legacy_slug] : undefined)
+      : lang === "bn"
+      ? DISCOVERY_CATEGORIES_BN[cat.slug] ||
+        (cat.legacy_slug ? DISCOVERY_CATEGORIES_BN[cat.legacy_slug] : undefined)
+      : undefined;
+
   if (!patch) return cat;
   return {
     ...cat,

@@ -7,7 +7,6 @@ import type { DiscoveryCategory } from "@/lib/types";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { useApp } from "@/components/AppProvider";
 import { localizeDiscoveryCategory, localizeScheme } from "@/lib/locales/helpers";
-import { SCHEMES_HI } from "@/lib/locales/catalog-schemes-hi";
 
 export interface CategoryHubItem {
   category: DiscoveryCategory;
@@ -16,11 +15,12 @@ export interface CategoryHubItem {
 }
 
 const HUB_GROUPS = [
-  { id: "all", labelEn: "All Categories", labelHi: "सभी श्रेणियां" },
+  { id: "all", labelEn: "All Categories", labelHi: "सभी श्रेणियां", labelBn: "সকল ক্যাটাগরি" },
   {
     id: "citizens",
     labelEn: "Citizens & Families",
     labelHi: "नागरिक एवं परिवार",
+    labelBn: "নাগরিক ও পরিবার",
     slugs: [
       "students-education",
       "women-girls",
@@ -34,6 +34,7 @@ const HUB_GROUPS = [
     id: "livelihood",
     labelEn: "Livelihood & Rural",
     labelHi: "आजीविका एवं ग्रामीण कल्याण",
+    labelBn: "জীবিকা ও গ্রামোন্নয়ন",
     slugs: [
       "farmers-agriculture",
       "youth-employment",
@@ -46,6 +47,7 @@ const HUB_GROUPS = [
     id: "welfare",
     labelEn: "Welfare, Health & Housing",
     labelHi: "स्वास्थ्य, आवास एवं सामाजिक कल्याण",
+    labelBn: "স্বাস্থ্য, আবাসন ও সমাজকল্যাণ",
     slugs: [
       "healthcare-medical",
       "housing-infrastructure",
@@ -61,6 +63,8 @@ export function CategoriesHubClient({
   items: CategoryHubItem[];
 }) {
   const { language, ui } = useApp();
+  const pick = (en: string, hiText: string, bnText: string) =>
+    language === "hi" ? hiText : language === "bn" ? bnText : en;
   const [query, setQuery] = useState("");
   const [activeGroup, setActiveGroup] = useState<string>("all");
 
@@ -70,9 +74,7 @@ export function CategoriesHubClient({
       matchedCount,
       previewSchemes: previewSchemes.map((s) => ({
         ...s,
-        name: language === "hi" && SCHEMES_HI[s.scheme_id]?.name
-          ? SCHEMES_HI[s.scheme_id].name
-          : s.name,
+        name: localizeScheme(s as any, language).name || s.name,
       })),
     }));
   }, [items, language]);
@@ -117,7 +119,11 @@ export function CategoriesHubClient({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              aria-label={language === "hi" ? "श्रेणी या विषय खोजें" : "Filter benefit categories or subcategories"}
+              aria-label={pick(
+                "Filter benefit categories or subcategories",
+                "श्रेणी या विषय खोजें",
+                "ক্যাটাগরি বা বিষয়বস্তু ফিল্টার করুন"
+              )}
               placeholder={ui.categories.searchPlaceholder}
               className="w-full min-h-[44px] rounded-lg border border-slate-200 bg-white pl-10 pr-9 py-2 text-sm text-[#0F2744] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none"
             />
@@ -125,7 +131,11 @@ export function CategoriesHubClient({
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label={language === "hi" ? "खोज साफ़ करें" : "Clear category search"}
+                aria-label={pick(
+                  "Clear category search",
+                  "खोज साफ़ करें",
+                  "অনুসন্ধান মুছুন"
+                )}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -136,8 +146,25 @@ export function CategoriesHubClient({
           <p className="text-xs font-medium text-slate-600 tabular-nums shrink-0">
             {language === "hi" ? (
               <>
-                <strong className="text-[#0F2744]">{filtered.length}</strong> /{" "}
-                <strong className="text-[#0F2744]">{items.length}</strong> श्रेणियां दिखाई जा रही हैं
+                <strong className="text-[#0F2744]">
+                  {`${filtered.length}`.replace(/\d/g, (d) => "०१२३४५६७८९"[+d])}
+                </strong>{" "}
+                /{" "}
+                <strong className="text-[#0F2744]">
+                  {`${items.length}`.replace(/\d/g, (d) => "०१२३४५६७८९"[+d])}
+                </strong>{" "}
+                श्रेणियां दिखाई जा रही हैं
+              </>
+            ) : language === "bn" ? (
+              <>
+                <strong className="text-[#0F2744]">
+                  {`${filtered.length}`.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d])}
+                </strong>{" "}
+                /{" "}
+                <strong className="text-[#0F2744]">
+                  {`${items.length}`.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d])}
+                </strong>{" "}
+                ক্যাটাগরি প্রদর্শিত হচ্ছে
               </>
             ) : (
               <>
@@ -151,7 +178,12 @@ export function CategoriesHubClient({
         <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100">
           {HUB_GROUPS.map((grp) => {
             const isActive = activeGroup === grp.id;
-            const label = language === "hi" ? grp.labelHi : grp.labelEn;
+            const label =
+              language === "hi"
+                ? grp.labelHi
+                : language === "bn"
+                ? grp.labelBn
+                : grp.labelEn;
             return (
               <button
                 key={grp.id}
@@ -177,9 +209,11 @@ export function CategoriesHubClient({
             {ui.categories.noCategoriesMatch}
           </p>
           <p className="text-sm text-slate-600 max-w-md mx-auto">
-            {language === "hi"
-              ? "फ़िल्टर साफ़ करें या योजना एक्सप्लोरर में सीधे खोजें।"
-              : "Try clearing your filter or search directly across all government benefits in the Scheme Explorer."}
+            {pick(
+              "Try clearing your filter or search directly across all government benefits in the Scheme Explorer.",
+              "फ़िल्टर साफ़ करें या योजना एक्सप्लोरर में सीधे खोजें।",
+              "ফিল্টার মুছুন অথবা স্কিম এক্সপ্লোরারে সরাসরি সমস্ত সরকারি প্রকল্প অনুসন্ধান করুন।"
+            )}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <button
@@ -190,7 +224,7 @@ export function CategoriesHubClient({
               }}
               className="min-h-[40px] rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
             >
-              {language === "hi" ? "सभी श्रेणियां दिखाएं" : "Show all categories"}
+              {pick("Show all categories", "सभी श्रेणियां दिखाएं", "সকল ক্যাটাগরি দেখান")}
             </button>
             <Link
               href="/schemes"
