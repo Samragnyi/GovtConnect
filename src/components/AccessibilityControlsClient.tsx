@@ -25,7 +25,15 @@ export function AccessibilityControlsClient() {
     setSimplifiedMode(next);
     notify(
       next
-        ? "Simplified Accessibility Mode enabled."
+        ? language === "hi"
+          ? "सरल सुगम्यता मोड चालू हो गया।"
+          : language === "bn"
+          ? "সহজ অ্যাক্সেসিবিলিটি মোড চালু হয়েছে।"
+          : "Simplified Accessibility Mode enabled."
+        : language === "hi"
+        ? "मानक इंटरफ़ेस बहाल हो गया।"
+        : language === "bn"
+        ? "সাধারণ ইন্টারফেস পুনরুদ্ধার হয়েছে।"
         : "Standard interface restored.",
       "success"
     );
@@ -64,7 +72,7 @@ export function AccessibilityControlsClient() {
               {simplifiedMode && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-[#1D4ED8] px-2.5 py-0.5 text-xs font-bold text-white">
                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Active
+                  {language === "hi" ? "सक्रिय" : language === "bn" ? "সক্রিয়" : "Active"}
                 </span>
               )}
             </div>
@@ -132,8 +140,16 @@ export function AccessibilityControlsClient() {
                 key={opt.code}
                 type="button"
                 onClick={() => {
-                  setLanguage(opt.code as SupportedLanguage);
-                  notify(`Language switched to ${opt.label}.`, "info");
+                  const nextLang = opt.code as SupportedLanguage;
+                  setLanguage(nextLang);
+                  notify(
+                    nextLang === "hi"
+                      ? `भाषा ${opt.nativeLabel} में बदल दी गई।`
+                      : nextLang === "bn"
+                      ? `ভাষা ${opt.nativeLabel}-তে পরিবর্তিত হয়েছে।`
+                      : `Language switched to ${opt.label}.`,
+                    "info"
+                  );
                 }}
                 aria-pressed={active}
                 className={`min-h-[54px] flex items-center justify-between rounded-xl border-2 px-4 py-3 text-left transition-colors cursor-pointer ${

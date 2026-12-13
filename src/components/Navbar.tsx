@@ -102,6 +102,7 @@ export function Navbar() {
               <Globe className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
               <span className="sr-only">{ui.nav.languageSelectorLabel}</span>
               <select
+                data-testid="language-selector-desktop"
                 aria-label={ui.nav.selectLanguageLabel}
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
@@ -180,7 +181,7 @@ export function Navbar() {
               <Link
                 href="/profile"
                 data-testid="mobile-header-welcome"
-                className="inline-block rounded-lg border border-blue-100 bg-[#F5F9FF] px-2.5 py-1.5 text-xs font-semibold text-[#0F2744] max-w-[145px] sm:max-w-[210px] truncate whitespace-nowrap"
+                className="inline-block rounded-lg border border-blue-100 bg-[#F5F9FF] px-2.5 py-1.5 text-xs font-semibold text-[#0F2744] max-w-[115px] sm:max-w-[200px] truncate whitespace-nowrap"
               >
                 {welcomePrefix}
                 <strong className="text-[#1D4ED8]">{firstName}</strong>!
@@ -191,6 +192,7 @@ export function Navbar() {
               <Globe className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
               <span className="sr-only">{ui.nav.languageSelectorLabel}</span>
               <select
+                data-testid="language-selector-mobile"
                 aria-label={ui.nav.selectLanguageLabel}
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}

@@ -192,6 +192,7 @@ export function AppProvider({
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const authSeqRef = useRef(0);
+  const langSyncSeqRef = useRef(0);
   const languageRef = useRef<SupportedLanguage>(safeInitialLanguage);
   const sessionRef = useRef<NavSessionState | null>(null);
   const entryUiStateRef = useRef<Record<string, Record<string, unknown>>>({});
@@ -315,16 +316,20 @@ export function AppProvider({
         }
         const rawLang = localStorage.getItem(LOCAL_LANG_KEY);
         const cookieLang = readLanguageCookie();
-        const resolvedLang = isSupportedLanguage(rawLang)
+        const explicitLang = isSupportedLanguage(rawLang)
           ? rawLang
-          : cookieLang || safeInitialLanguage;
-        if (resolvedLang !== languageRef.current) {
-          languageRef.current = resolvedLang;
-          setLanguageState(resolvedLang);
-        }
-        document.documentElement.lang = resolvedLang;
-        if (!cookieLang || cookieLang !== resolvedLang) {
-          writeLanguageCookie(resolvedLang);
+          : cookieLang;
+        if (explicitLang) {
+          if (explicitLang !== languageRef.current) {
+            languageRef.current = explicitLang;
+            setLanguageState(explicitLang);
+          }
+          document.documentElement.lang = explicitLang;
+          if (!cookieLang || cookieLang !== explicitLang) {
+            writeLanguageCookie(explicitLang);
+          }
+        } else {
+          document.documentElement.lang = languageRef.current;
         }
         const rawSimplified = localStorage.getItem(LOCAL_SIMPLIFIED_KEY);
         if (rawSimplified === "true") {
@@ -340,7 +345,7 @@ export function AppProvider({
     return () => {
       active = false;
     };
-  }, [refreshAuth, safeInitialLanguage]);
+  }, [refreshAuth]);
 
   const stampHistoryNavId = useCallback((navId: string) => {
     if (typeof window === "undefined") return;
@@ -1125,15 +1130,24 @@ export function AppProvider({
         // Ignore
       }
       if (user) {
+        const seq = ++langSyncSeqRef.current;
         void fetch("/api/account", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          keepalive: true,
           body: JSON.stringify({ preferred_language: nextLang }),
-        }).catch(() => {});
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data: { user?: User } | null) => {
+            if (seq === langSyncSeqRef.current && data?.user) {
+              setUser((prev) => (prev ? data.user! : prev));
+            }
+          })
+          .catch(() => {});
       }
-      router.refresh();
     },
-    [router, user]
+    [user]
   );
 
   const setSimplifiedMode = useCallback((enabled: boolean) => {
@@ -1262,6 +1276,7 @@ export function AppProvider({
 
   const logout = useCallback(async () => {
     authSeqRef.current++;
+    langSyncSeqRef.current++;
     try {
       await fetch("/api/auth/logout", {
         method: "POST",

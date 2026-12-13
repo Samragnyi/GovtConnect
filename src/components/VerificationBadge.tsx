@@ -58,9 +58,9 @@ export function LevelBadge({ level }: { level: GovernmentLevel }) {
     Local: "bg-cyan-50 text-cyan-900 border-cyan-200",
   };
   const label =
-    language === "hi"
-      ? localizeOption("governmentLevel", level, "hi")
-      : `${level} ${ui.common.govtSuffix}`;
+    language === "en"
+      ? `${level} ${ui.common.govtSuffix}`
+      : localizeOption("governmentLevel", level, language);
 
   return (
     <span
@@ -73,22 +73,23 @@ export function LevelBadge({ level }: { level: GovernmentLevel }) {
 
 export function SchemeStatusBadge({ status }: { status: SchemeStatus }) {
   const { language } = useApp();
-  const hi = language === "hi";
+  const pick = (en: string, hi: string, bn: string) =>
+    language === "hi" ? hi : language === "bn" ? bn : en;
   const map: Record<SchemeStatus, { label: string; cls: string }> = {
     active: {
-      label: hi ? "सक्रिय" : "Active",
+      label: pick("Active", "सक्रिय", "সক্রিয়"),
       cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
     },
     upcoming: {
-      label: hi ? "आगामी" : "Upcoming",
+      label: pick("Upcoming", "आगामी", "আসন্ন"),
       cls: "bg-blue-50 text-blue-700 border-blue-200",
     },
     closed: {
-      label: hi ? "बंद" : "Closed",
+      label: pick("Closed", "बंद", "বন্ধ"),
       cls: "bg-slate-100 text-slate-600 border-slate-200",
     },
     under_review: {
-      label: hi ? "समीक्षाधीन" : "Under Review",
+      label: pick("Under Review", "समीक्षाधीन", "পর্যালোচনাধীন"),
       cls: "bg-amber-50 text-amber-800 border-amber-200",
     },
   };

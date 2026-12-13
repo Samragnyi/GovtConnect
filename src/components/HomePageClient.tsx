@@ -38,8 +38,10 @@ interface QuickCategoryCard {
   id: string;
   label: string;
   labelHi: string;
+  labelBn: string;
   description: string;
   descriptionHi: string;
+  descriptionBn: string;
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   matchCount: (schemes: Scheme[]) => number;
@@ -50,8 +52,10 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     id: "students",
     label: "Students",
     labelHi: "छात्र एवं छात्राएं",
+    labelBn: "ছাত্র ও ছাত্রী",
     description: "Scholarships, student credit cards, and academic stipends",
     descriptionHi: "छात्रवृत्ति, छात्र क्रेडिट कार्ड और शैक्षिक सहायता",
+    descriptionBn: "বৃত্তি, স্টুডেন্ট ক্রেডিট কার্ড এবং শিক্ষামূলক অনুদান",
     href: "/categories/scholarships",
     icon: GraduationCap,
     matchCount: (s) => s.filter((x) => x.category === "scholarships").length,
@@ -60,8 +64,10 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     id: "women",
     label: "Women",
     labelHi: "महिला कल्याण",
+    labelBn: "নারী কল্যাণ",
     description: "Direct transfers, girl-child education, and marriage grants",
     descriptionHi: "प्रत्यक्ष वित्तीय सहायता, बालिका शिक्षा और विवाह अनुदान",
+    descriptionBn: "সরাসরি আর্থিক সহায়তা, কন্যাশিশু শিক্ষা ও বিবাহ অনুদান",
     href: "/schemes?gender=Female",
     icon: HeartHandshake,
     matchCount: (s) =>
@@ -74,8 +80,10 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     id: "senior-citizens",
     label: "Senior Citizens",
     labelHi: "वरिष्ठ नागरिक",
+    labelBn: "প্রবীণ নাগরিক",
     description: "Old-age pensions and senior healthcare protection",
     descriptionHi: "वृद्धावस्था पेंशन और वरिष्ठ स्वास्थ्य सुरक्षा",
+    descriptionBn: "বার্ধক্য পেনশন ও প্রবীণ স্বাস্থ্য সুরক্ষা",
     href: "/categories/senior-citizens",
     icon: UserCheck,
     matchCount: (s) =>
@@ -89,8 +97,10 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     id: "farmers",
     label: "Farmers",
     labelHi: "किसान एवं कृषि",
+    labelBn: "কৃষক ও কৃষি",
     description: "Crop-cycle financial support and agricultural assurance",
     descriptionHi: "फसल-चक्र वित्तीय सहायता और कृषि सुरक्षा योजनाएं",
+    descriptionBn: "ফসল-চক্র আর্থিক সহায়তা ও কৃষি সুরক্ষা প্রকল্প",
     href: "/categories/farmers",
     icon: Sprout,
     matchCount: (s) => s.filter((x) => x.category === "farmers").length,
@@ -99,8 +109,10 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     id: "employment",
     label: "Employment",
     labelHi: "रोजगार एवं कौशल",
+    labelBn: "কর্মসংস্থান ও দক্ষতা",
     description: "Vocational skilling, job training, and placement links",
     descriptionHi: "व्यावसायिक प्रशिक्षण, कौशल विकास और रोजगार सहायता",
+    descriptionBn: "বৃত্তিমূলক প্রশিক্ষণ, দক্ষতা উন্নয়ন ও কর্মসংস্থান সহায়তা",
     href: "/categories/employment-skills",
     icon: Briefcase,
     matchCount: (s) =>
@@ -110,8 +122,10 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     id: "healthcare",
     label: "Healthcare",
     labelHi: "स्वास्थ्य सेवाएं",
+    labelBn: "স্বাস্থ্যসেবা",
     description: "Cashless hospitalization cover and family health cards",
     descriptionHi: "कैशलेस अस्पताल उपचार और पारिवारिक स्वास्थ्य कार्ड",
+    descriptionBn: "নগদবিহীন হাসপাতালে চিকিৎসা ও পারিবারিক স্বাস্থ্য কার্ড",
     href: "/categories/healthcare",
     icon: Stethoscope,
     matchCount: (s) => s.filter((x) => x.category === "healthcare").length,
@@ -120,8 +134,10 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     id: "disability",
     label: "Persons with Disabilities",
     labelHi: "दिव्यांगजन सहायता",
+    labelBn: "প্রতিবন্ধী সহায়তা",
     description: "UDID cards, assistive devices, and monthly pensions",
     descriptionHi: "UDID कार्ड, सहायक उपकरण और मासिक दिव्यांग पेंशन",
+    descriptionBn: "UDID কার্ড, সহায়ক সরঞ্জাম ও মাসিক প্রতিবন্ধী ভাতা",
     href: "/categories/disability",
     icon: Accessibility,
     matchCount: (s) => s.filter((x) => x.category === "disability").length,
@@ -130,8 +146,10 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     id: "housing",
     label: "Housing",
     labelHi: "आवास सहायता",
+    labelBn: "আবাসন সহায়তা",
     description: "Urban and rural housing subsidies for families",
     descriptionHi: "परिवारों के लिए शहरी और ग्रामीण पक्का आवास अनुदान",
+    descriptionBn: "পরিবারের জন্য শহর ও গ্রামীণ পাকা আবাসন অনুদান",
     href: "/categories/housing-finance",
     icon: Home,
     matchCount: (s) => s.filter((x) => x.category === "housing-finance").length,
@@ -140,8 +158,10 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     id: "entrepreneurs",
     label: "Entrepreneurs",
     labelHi: "उद्यमी एवं स्वरोजगार",
+    labelBn: "উদ্যোক্তা ও স্বনির্ভর",
     description: "Collateral-free micro-enterprise loans and SHG support",
     descriptionHi: "बिना गारंटी सूक्ष्म व्यवसाय ऋण और स्वयं सहायता समूह सहायता",
+    descriptionBn: "জামানতবিহীন ক্ষুদ্র ব্যবসা ঋণ ও স্বনির্ভর গোষ্ঠী সহায়তা",
     href: "/schemes?occupation=Self-Employed",
     icon: Building2,
     matchCount: (s) =>
@@ -156,8 +176,10 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     id: "children-families",
     label: "Children and Families",
     labelHi: "बच्चे एवं परिवार",
+    labelBn: "শিশু ও পরিবার",
     description: "Schoolgirl incentives, family welfare, and maternal aid",
     descriptionHi: "छात्रा प्रोत्साहन, परिवार कल्याण और मातृ सहायता",
+    descriptionBn: "ছাত্রী উৎসাহ ভাতা, পরিবার কল্যাণ ও মাতৃত্বকালীন সহায়তা",
     href: "/categories/women-child",
     icon: Baby,
     matchCount: (s) => s.filter((x) => x.category === "women-child").length,
@@ -173,7 +195,8 @@ export function HomePageClient({
 }) {
   const router = useRouter();
   const { t, ui, language } = useApp();
-  const hi = language === "hi";
+  const pick = (en: string, hiText: string, bnText: string) =>
+    language === "hi" ? hiText : language === "bn" ? bnText : en;
   const [query, setQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
 
@@ -272,9 +295,11 @@ export function HomePageClient({
                 <form
                   onSubmit={handleSearchSubmit}
                   role="search"
-                  aria-label={
-                    hi ? "सरकारी योजनाएं खोजें" : "Search government schemes"
-                  }
+                  aria-label={pick(
+                    "Search government schemes",
+                    "सरकारी योजनाएं खोजें",
+                    "সরকারি প্রকল্প অনুসন্ধান করুন"
+                  )}
                   className="flex flex-col sm:flex-row gap-2.5"
                 >
                   <div className="relative flex-1">
@@ -321,7 +346,7 @@ export function HomePageClient({
                           </p>
                         </div>
                         <span className="text-xs font-medium text-[#1D4ED8] shrink-0">
-                          {hi ? "देखें →" : "View →"}
+                          {pick("View →", "देखें →", "দেখুন →")}
                         </span>
                       </Link>
                     ))}
@@ -329,30 +354,30 @@ export function HomePageClient({
                 )}
 
                 <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                  <span>{hi ? "लोकप्रिय खोजें:" : "Popular searches:"}</span>
+                  <span>{pick("Popular searches:", "लोकप्रिय खोजें:", "জনপ্রিয় অনুসন্ধান:")}</span>
                   <Link
                     href="/schemes?q=scholarship"
                     className="text-slate-700 hover:text-[#1D4ED8] hover:underline"
                   >
-                    {hi ? "छात्रवृत्ति" : "Scholarships"}
+                    {pick("Scholarships", "छात्रवृत्ति", "বৃত্তি")}
                   </Link>
                   <Link
                     href="/schemes?q=Swasthya%20Sathi"
                     className="text-slate-700 hover:text-[#1D4ED8] hover:underline"
                   >
-                    {hi ? "स्वास्थ्य साथी" : "Swasthya Sathi"}
+                    {pick("Swasthya Sathi", "स्वास्थ्य साथी", "স্বাস্থ্য সাথী")}
                   </Link>
                   <Link
                     href="/schemes?q=PM-KISAN"
                     className="text-slate-700 hover:text-[#1D4ED8] hover:underline"
                   >
-                    {hi ? "पीएम-किसान (PM-KISAN)" : "PM-KISAN"}
+                    {pick("PM-KISAN", "पीएम-किसान (PM-KISAN)", "পিএম-কিসান (PM-KISAN)")}
                   </Link>
                   <Link
                     href="/schemes?q=pension"
                     className="text-slate-700 hover:text-[#1D4ED8] hover:underline"
                   >
-                    {hi ? "वरिष्ठ पेंशन" : "Senior Pension"}
+                    {pick("Senior Pension", "वरिष्ठ पेंशन", "প্রবীণ পেনশন")}
                   </Link>
                 </div>
               </div>
@@ -385,7 +410,11 @@ export function HomePageClient({
           <dl className="mt-10 grid grid-cols-2 lg:grid-cols-4 border-t border-slate-200 pt-6 gap-6">
             <div>
               <dt className="text-xs font-medium text-slate-500">
-                {hi ? "सूचीबद्ध सरकारी योजनाएं" : "Indexed Government Schemes"}
+                {pick(
+                  "Indexed Government Schemes",
+                  "सूचीबद्ध सरकारी योजनाएं",
+                  "নথিভুক্ত সরকারি প্রকল্প"
+                )}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
                 {schemes.length}
@@ -393,9 +422,11 @@ export function HomePageClient({
             </div>
             <div>
               <dt className="text-xs font-medium text-slate-500">
-                {hi
-                  ? "राज्य और केंद्र शासित प्रदेश"
-                  : "States & Union Territories"}
+                {pick(
+                  "States & Union Territories",
+                  "राज्य और केंद्र शासित प्रदेश",
+                  "রাজ্য ও কেন্দ্রশাসিত অঞ্চল"
+                )}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
                 28 + 8
@@ -403,9 +434,11 @@ export function HomePageClient({
             </div>
             <div>
               <dt className="text-xs font-medium text-slate-500">
-                {hi
-                  ? "पश्चिम बंगाल पायलट जिले"
-                  : "West Bengal Pilot Districts"}
+                {pick(
+                  "West Bengal Pilot Districts",
+                  "पश्चिम बंगाल पायलट जिले",
+                  "পশ্চিমবঙ্গ পাইলট জেলা"
+                )}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
                 23
@@ -413,7 +446,11 @@ export function HomePageClient({
             </div>
             <div>
               <dt className="text-xs font-medium text-slate-500">
-                {hi ? "जन सुविधा केंद्र" : "Public Facilitation Centres"}
+                {pick(
+                  "Public Facilitation Centres",
+                  "जन सुविधा केंद्र",
+                  "জনসহায়তা কেন্দ্র"
+                )}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
                 {serviceCenters.length}
@@ -465,20 +502,18 @@ export function HomePageClient({
                     </span>
                     <span className="text-xs font-medium text-slate-500 tabular-nums">
                       {count}{" "}
-                      {hi
-                        ? count === 1
-                          ? "योजना"
-                          : "योजनाएं"
-                        : count === 1
-                        ? "scheme"
-                        : "schemes"}
+                      {pick(
+                        count === 1 ? "scheme" : "schemes",
+                        count === 1 ? "योजना" : "योजनाएं",
+                        "টি প্রকল্প"
+                      )}
                     </span>
                   </div>
                   <h3 className="text-base font-bold text-[#0F2744] group-hover:text-[#1D4ED8] transition-colors">
-                    {hi ? cat.labelHi : cat.label}
+                    {pick(cat.label, cat.labelHi, cat.labelBn)}
                   </h3>
                   <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">
-                    {hi ? cat.descriptionHi : cat.description}
+                    {pick(cat.description, cat.descriptionHi, cat.descriptionBn)}
                   </p>
                 </div>
               </Link>
@@ -657,7 +692,7 @@ export function HomePageClient({
                   <dl className="space-y-2 border-t border-slate-100 pt-3 text-xs sm:text-sm">
                     <div>
                       <dt className="text-xs font-semibold text-slate-500">
-                        {hi ? "लाभ सारांश" : "Benefit summary"}
+                        {pick("Benefit summary", "लाभ सारांश", "সুবিধার সারসংক্ষেপ")}
                       </dt>
                       <dd className="text-slate-800 mt-0.5 leading-snug">
                         {scheme.financial_assistance}
@@ -665,7 +700,7 @@ export function HomePageClient({
                     </div>
                     <div>
                       <dt className="text-xs font-semibold text-slate-500">
-                        {hi ? "पात्र लाभार्थी" : "Eligible audience"}
+                        {pick("Eligible audience", "पात्र लाभार्थी", "যোগ্য উপভোক্তা")}
                       </dt>
                       <dd className="text-slate-700 mt-0.5">
                         {scheme.target_beneficiaries.join(", ")}
@@ -674,13 +709,13 @@ export function HomePageClient({
                     <div className="grid grid-cols-2 gap-3 pt-1">
                       <div>
                         <dt className="text-xs font-semibold text-slate-500">
-                          {hi ? "राज्य कवरेज" : "State coverage"}
+                          {pick("State coverage", "राज्य कवरेज", "রাজ্য পরিধি")}
                         </dt>
                         <dd className="text-slate-700 mt-0.5">{stateLabel}</dd>
                       </div>
                       <div>
                         <dt className="text-xs font-semibold text-slate-500">
-                          {hi ? "आधिकारिक स्रोत" : "Official source"}
+                          {pick("Official source", "आधिकारिक स्रोत", "সরকারি উৎস")}
                         </dt>
                         <dd className="text-slate-700 mt-0.5 truncate">
                           {scheme.official_url ? (
@@ -757,9 +792,11 @@ export function HomePageClient({
               href="/sources"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
             >
-              {hi
-                ? "सत्यापन लॉग और आधिकारिक स्रोत देखें"
-                : "View verification log & sources"}
+              {pick(
+                "View verification log & sources",
+                "सत्यापन लॉग और आधिकारिक स्रोत देखें",
+                "যাচাইকরণ লগ ও সরকারি উৎস দেখুন"
+              )}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
@@ -865,9 +902,11 @@ export function HomePageClient({
             <div className="lg:col-span-5 space-y-4">
               <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#1D4ED8]">
                 <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                {hi
-                  ? "GovtConnect परिचय एवं जन-विश्वास"
-                  : "About GovtConnect & Public Trust"}
+                {pick(
+                  "About GovtConnect & Public Trust",
+                  "GovtConnect परिचय एवं जन-विश्वास",
+                  "GovtConnect সম্পর্কে ও জন-আস্থা"
+                )}
               </div>
               <h2
                 id="trust-heading"
@@ -889,7 +928,11 @@ export function HomePageClient({
                   href="/support"
                   className="inline-flex min-h-[42px] items-center rounded-lg px-4 py-2 text-sm font-semibold text-[#1D4ED8] hover:underline"
                 >
-                  {hi ? "सुधार की रिपोर्ट करें →" : "Report a Correction →"}
+                  {pick(
+                    "Report a Correction →",
+                    "सुधार की रिपोर्ट करें →",
+                    "সংশোধনের অভিযোগ জানান →"
+                  )}
                 </Link>
               </div>
             </div>

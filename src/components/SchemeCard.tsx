@@ -81,7 +81,8 @@ export function SchemeCard({
   const { savedIds, compareIds, toggleSave, toggleCompare, notify, language, ui } =
     useApp();
   const [copied, setCopied] = useState(false);
-  const hi = language === "hi";
+  const pick = (en: string, hiText: string, bnText: string) =>
+    language === "hi" ? hiText : language === "bn" ? bnText : en;
 
   const locScheme = useMemo(
     () => localizeScheme(scheme, language),
@@ -164,12 +165,16 @@ export function SchemeCard({
     setTimeout(() => setCopied(false), 2000);
     notify(
       copiedOk
-        ? hi
-          ? `${locScheme.name} का लिंक कॉपी हो गया।`
-          : `Share link copied for ${locScheme.name}.`
-        : hi
-        ? `साझा करने के लिए तैयार: ${shareUrl}`
-        : `Ready to share: ${shareUrl}`,
+        ? pick(
+            `Share link copied for ${locScheme.name}.`,
+            `${locScheme.name} का लिंक कॉपी हो गया।`,
+            `${locScheme.name}-এর লিংক কপি হয়েছে।`
+          )
+        : pick(
+            `Ready to share: ${shareUrl}`,
+            `साझा करने के लिए तैयार: ${shareUrl}`,
+            `শেয়ার করার জন্য প্রস্তুত: ${shareUrl}`
+          ),
       "success"
     );
   }
@@ -184,16 +189,18 @@ export function SchemeCard({
       : "text-amber-800";
 
   const labels = {
-    mainBenefit: hi
-      ? `मुख्य लाभ (${benefitInfo.primaryLabel})`
-      : `Main Benefit (${benefitInfo.primaryLabel})`,
+    mainBenefit: pick(
+      `Main Benefit (${benefitInfo.primaryLabel})`,
+      `मुख्य लाभ (${benefitInfo.primaryLabel})`,
+      `মূল সুবিধা (${benefitInfo.primaryLabel})`
+    ),
     targetBeneficiaries: ui.schemeDetail.targetBeneficiaries,
-    locationCoverage: hi ? "क्षेत्रीय कवरेज" : "Location Coverage",
-    coveragePrefix: hi ? "क्षेत्र:" : "Coverage:",
-    appAvailability: hi ? "आवेदन उपलब्धता" : "Application Availability",
-    added: hi ? "शामिल" : "Added",
-    share: hi ? "साझा करें" : "Share",
-    copied: hi ? "कॉपी हुआ" : "Copied",
+    locationCoverage: pick("Location Coverage", "क्षेत्रीय कवरेज", "এলাকাভিত্তিক পরিধি"),
+    coveragePrefix: pick("Coverage:", "क्षेत्र:", "পরিধি:"),
+    appAvailability: pick("Application Availability", "आवेदन उपलब्धता", "আবেদনের প্রাপ্যতা"),
+    added: pick("Added", "शामिल", "যুক্ত হয়েছে"),
+    share: pick("Share", "साझा करें", "শেয়ার করুন"),
+    copied: pick("Copied", "कॉपी हुआ", "কপি হয়েছে"),
   };
 
   if (view === "list") {

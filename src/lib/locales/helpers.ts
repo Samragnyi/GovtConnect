@@ -60,6 +60,11 @@ import {
   localizePortalLabelHi,
   localizeStateOverviewHi,
 } from "@/lib/locales/places-hi";
+import {
+  DISTRICT_NAMES_BN,
+  OPTION_MAPS_BN,
+  STATE_NAMES_BN,
+} from "@/lib/locales/shared-bn";
 
 export function localizeScheme(scheme: Scheme, lang: SupportedLanguage): Scheme {
   if (lang !== "hi") return scheme;
@@ -343,13 +348,15 @@ export function localizePublicService(
 }
 
 export function localizeStateName(state: string, lang: SupportedLanguage): string {
-  if (lang !== "hi") return state;
-  return STATE_NAMES_HI[state] || state;
+  if (lang === "hi") return STATE_NAMES_HI[state] || state;
+  if (lang === "bn") return STATE_NAMES_BN[state] || state;
+  return state;
 }
 
 export function localizeDistrictName(district: string, lang: SupportedLanguage): string {
-  if (lang !== "hi") return district;
-  return DISTRICT_NAMES_HI[district] || district;
+  if (lang === "hi") return DISTRICT_NAMES_HI[district] || district;
+  if (lang === "bn") return DISTRICT_NAMES_BN[district] || district;
+  return district;
 }
 
 export function localizeStateProfile(
@@ -462,6 +469,9 @@ export function localizeOption(
   value: string,
   lang: SupportedLanguage
 ): string {
+  if (lang === "bn") {
+    return OPTION_MAPS_BN[kind]?.[value] ?? value;
+  }
   if (lang !== "hi") return value;
   const maps: Record<string, Record<string, string>> = {
     categoryShort: CATEGORY_SHORT_HI,

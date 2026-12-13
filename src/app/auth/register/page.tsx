@@ -21,8 +21,6 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
   const [password, setPassword] = useState("");
-  const [preferredLanguage, setPreferredLanguage] =
-    useState<SupportedLanguage>(language);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [optionalDataConsent, setOptionalDataConsent] = useState(true);
   const [error, setError] = useState("");
@@ -72,7 +70,6 @@ export default function RegisterPage() {
   }
 
   function handleLanguageChange(nextLang: SupportedLanguage) {
-    setPreferredLanguage(nextLang);
     setLanguage(nextLang);
   }
 
@@ -122,7 +119,7 @@ export default function RegisterPage() {
           email: email.trim(),
           mobile_number: mobileNumber.trim(),
           password,
-          preferred_language: preferredLanguage,
+          preferred_language: language,
           consent_accepted: consentAccepted,
           optional_data_consent: optionalDataConsent,
         }),
@@ -348,7 +345,7 @@ export default function RegisterPage() {
             </label>
             <select
               id="reg-language"
-              value={preferredLanguage}
+              value={language}
               onChange={(e) =>
                 handleLanguageChange(e.target.value as SupportedLanguage)
               }

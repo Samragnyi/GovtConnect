@@ -28,7 +28,9 @@ export function SchemeDetailActions({
 }) {
   const { user, savedIds, compareIds, toggleSave, toggleCompare, notify, language, ui } =
     useApp();
-  const hi = language === "hi";
+  const pick = (en: string, hi: string, bn: string) =>
+    language === "hi" ? hi : language === "bn" ? bn : en;
+
   const [trackingLoading, setTrackingLoading] = useState(false);
   const [reminderLoading, setReminderLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -64,9 +66,11 @@ export function SchemeDetailActions({
       try {
         await navigator.share({
           title: schemeName,
-          text: hi
-            ? `${schemeName} — GovtConnect पर आधिकारिक पात्रता, दस्तावेज एवं पोर्टल गाइड`
-            : `${schemeName} — Official eligibility, documents & portal guide on GovtConnect`,
+          text: pick(
+            `${schemeName} — Official eligibility, documents & portal guide on GovtConnect`,
+            `${schemeName} — GovtConnect पर आधिकारिक पात्रता, दस्तावेज एवं पोर्टल गाइड`,
+            `${schemeName} — GovtConnect-এ সরকারি যোগ্যতা, নথি ও পোর্টাল নির্দেশিকা`
+          ),
           url: shareUrl,
         });
         return;
@@ -108,12 +112,16 @@ export function SchemeDetailActions({
     setTimeout(() => setCopied(false), 2000);
     notify(
       copiedOk
-        ? hi
-          ? `${schemeName} का लिंक कॉपी हो गया।`
-          : `Share link copied for ${schemeName}.`
-        : hi
-        ? `साझा करने के लिए तैयार: ${shareUrl}`
-        : `Ready to share: ${shareUrl}`,
+        ? pick(
+            `Share link copied for ${schemeName}.`,
+            `${schemeName} का लिंक कॉपी हो गया।`,
+            `${schemeName}-এর লিংক কপি হয়েছে।`
+          )
+        : pick(
+            `Ready to share: ${shareUrl}`,
+            `साझा करने के लिए तैयार: ${shareUrl}`,
+            `শেয়ার করার জন্য প্রস্তুত: ${shareUrl}`
+          ),
       "success"
     );
   }
@@ -121,9 +129,11 @@ export function SchemeDetailActions({
   async function startTracking() {
     if (!user) {
       notify(
-        hi
-          ? "अपने व्यक्तिगत डैशबोर्ड में आवेदन ट्रैक करने के लिए कृपया साइन इन करें।"
-          : "Please sign in to track applications in your personal dashboard.",
+        pick(
+          "Please sign in to track applications in your personal dashboard.",
+          "अपने व्यक्तिगत डैशबोर्ड में आवेदन ट्रैक करने के लिए कृपया साइन इन करें।",
+          "আপনার ব্যক্তিগত ড্যাশবোর্ডে আবেদন ট্র্যাক করতে অনুগ্রহ করে সাইন ইন করুন।"
+        ),
         "info"
       );
       return;
@@ -136,19 +146,29 @@ export function SchemeDetailActions({
         body: JSON.stringify({
           scheme_id: schemeId,
           stage: "drafting",
-          next_action: hi
-            ? "आवश्यक दस्तावेज और पात्रता शर्तों की समीक्षा करें"
-            : "Review required documents and eligibility conditions",
+          next_action: pick(
+            "Review required documents and eligibility conditions",
+            "आवश्यक दस्तावेज और पात्रता शर्तों की समीक्षा करें",
+            "প্রয়োজনীয় নথি এবং যোগ্যতার শর্তাবলি পর্যালোচনা করুন"
+          ),
         }),
       });
       if (res.ok) {
         notify(
-          hi ? "आपके आवेदन ट्रैकर में जोड़ा गया।" : "Added to your Application Tracker.",
+          pick(
+            "Added to your Application Tracker.",
+            "आपके आवेदन ट्रैकर में जोड़ा गया।",
+            "আপনার আবেদন ট্র্যাকারে যোগ করা হয়েছে।"
+          ),
           "success"
         );
       } else {
         notify(
-          hi ? "आवेदन ट्रैकर अपडेट नहीं किया जा सका।" : "Unable to update Application Tracker.",
+          pick(
+            "Unable to update Application Tracker.",
+            "आवेदन ट्रैकर अपडेट नहीं किया जा सका।",
+            "আবেদন ট্র্যাকার আপডেট করা যায়নি।"
+          ),
           "error"
         );
       }
@@ -160,9 +180,11 @@ export function SchemeDetailActions({
   async function addReminder() {
     if (!user) {
       notify(
-        hi
-          ? "व्यक्तिगत समय-सीमा अनुस्मारक सेट करने के लिए कृपया साइन इन करें।"
-          : "Please sign in to set personal deadline reminders.",
+        pick(
+          "Please sign in to set personal deadline reminders.",
+          "व्यक्तिगत समय-सीमा अनुस्मारक सेट करने के लिए कृपया साइन इन करें।",
+          "ব্যক্তিগত সময়সীমা রিমাইন্ডার সেট করতে অনুগ্রহ করে সাইন ইন করুন।"
+        ),
         "info"
       );
       return;
@@ -177,24 +199,37 @@ export function SchemeDetailActions({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           scheme_id: schemeId,
-          title: hi
-            ? `${schemeName} के पोर्टल और अंतिम तिथि की जांच करें`
-            : `Check portal & deadline for ${schemeName}`,
-          message: hi
-            ? "आधिकारिक पोर्टल पर वर्तमान आवेदन अवधि की जांच करें और अपनी दस्तावेज सूची सत्यापित करें।"
-            : "Verify current application window on the official portal and review your document checklist.",
+          title: pick(
+            `Check portal & deadline for ${schemeName}`,
+            `${schemeName} के पोर्टल और अंतिम तिथि की जांच करें`,
+            `${schemeName}-এর পোর্টাল ও শেষ তারিখ যাচাই করুন`
+          ),
+          message: pick(
+            "Verify current application window on the official portal and review your document checklist.",
+            "आधिकारिक पोर्टल पर वर्तमान आवेदन अवधि की जांच करें और अपनी दस्तावेज सूची सत्यापित करें।",
+            "সরকারি পোর্টালে বর্তমান আবেদনের সময়সীমা যাচাই করুন এবং আপনার নথির তালিকা দেখুন।"
+          ),
           due_date: due,
         }),
       });
       if (res.ok) {
         notify(
-          hi
-            ? "सूचनाएं एवं अनुस्मारक में रिमाइंडर जोड़ा गया।"
-            : "Reminder added to Notifications & Reminders.",
+          pick(
+            "Reminder added to Notifications & Reminders.",
+            "सूचनाएं एवं अनुस्मारक में रिमाइंडर जोड़ा गया।",
+            "বিজ্ঞপ্তি ও রিমাইন্ডারে রিমাইন্ডার যোগ করা হয়েছে।"
+          ),
           "success"
         );
       } else {
-        notify(hi ? "रिमाइंडर जोड़ा नहीं जा सका।" : "Unable to add reminder.", "error");
+        notify(
+          pick(
+            "Unable to add reminder.",
+            "रिमाइंडर जोड़ा नहीं जा सका।",
+            "রিমাইন্ডার যোগ করা যায়নি।"
+          ),
+          "error"
+        );
       }
     } finally {
       setReminderLoading(false);
@@ -220,7 +255,11 @@ export function SchemeDetailActions({
       if (!res.ok) {
         notify(
           data.error ||
-            (hi ? "सुधार रिपोर्ट सबमिट नहीं हो सकी।" : "Unable to submit correction report."),
+            pick(
+              "Unable to submit correction report.",
+              "सुधार रिपोर्ट सबमिट नहीं हो सकी।",
+              "সংশোধন প্রতিবেদন জমা দেওয়া যায়নি।"
+            ),
           "error"
         );
         return;
@@ -229,9 +268,11 @@ export function SchemeDetailActions({
       setReportDescription("");
       setReportOpen(false);
       notify(
-        hi
-          ? "धन्यवाद। आपकी सुधार रिपोर्ट सत्यापन समीक्षा के लिए भेज दी गई है।"
-          : "Thank you. Your correction report was queued for review.",
+        pick(
+          "Thank you. Your correction report was queued for review.",
+          "धन्यवाद। आपकी सुधार रिपोर्ट सत्यापन समीक्षा के लिए भेज दी गई है।",
+          "ধন্যবাদ। আপনার সংশোধন প্রতিবেদন পর্যালোচনার জন্য পাঠানো হয়েছে।"
+        ),
         "success"
       );
     } finally {
@@ -258,7 +299,9 @@ export function SchemeDetailActions({
             <Bookmark className="h-4 w-4 shrink-0" aria-hidden="true" />
           )}
           <span>
-            {isSaved ? ui.common.saved : hi ? "योजना सहेजें" : "Save Scheme"}
+            {isSaved
+              ? ui.common.saved
+              : pick("Save Scheme", "योजना सहेजें", "প্রকল্প সংরক্ষণ করুন")}
           </span>
         </button>
 
@@ -276,7 +319,9 @@ export function SchemeDetailActions({
             <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           )}
           <span>
-            {copied ? (hi ? "लिंक कॉपी हुआ" : "Link Copied") : hi ? "साझा करें" : "Share"}
+            {copied
+              ? pick("Link Copied", "लिंक कॉपी हुआ", "লিংক কপি হয়েছে")
+              : pick("Share", "साझा करें", "শেয়ার করুন")}
           </span>
         </button>
 
@@ -300,9 +345,11 @@ export function SchemeDetailActions({
             className="min-h-[42px] inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-[#F5F9FF] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#1D4ED8] hover:bg-blue-100/70 transition-colors whitespace-nowrap tabular-nums"
           >
             <span>
-              {hi
-                ? `तुलना खोलें (${compareIds.length}/4)`
-                : `Open Comparison (${compareIds.length}/4)`}
+              {pick(
+                `Open Comparison (${compareIds.length}/4)`,
+                `तुलना खोलें (${compareIds.length}/4)`,
+                `তুলনা দেখুন (${compareIds.length}/4)`
+              )}
             </span>
             <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           </Link>
@@ -318,7 +365,9 @@ export function SchemeDetailActions({
             className="h-4 w-4 text-[#1D4ED8] shrink-0"
             aria-hidden="true"
           />
-          <span>{hi ? "आवेदन ट्रैक करें" : "Track Application"}</span>
+          <span>
+            {pick("Track Application", "आवेदन ट्रैक करें", "আবেদন ট্র্যাক করুন")}
+          </span>
         </button>
 
         <button
@@ -331,14 +380,18 @@ export function SchemeDetailActions({
             className="h-4 w-4 text-[#1D4ED8] shrink-0"
             aria-hidden="true"
           />
-          <span>{hi ? "रिमाइंडर सेट करें" : "Set Reminder"}</span>
+          <span>
+            {pick("Set Reminder", "रिमाइंडर सेट करें", "রিমাইন্ডার সেট করুন")}
+          </span>
         </button>
 
         <Link
           href={`/documents?scheme=${encodeURIComponent(schemeId)}`}
           className="min-h-[42px] inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-[#0F2744] hover:bg-slate-50 transition-colors whitespace-nowrap"
         >
-          <span>{hi ? "दस्तावेज चेकलिस्ट" : "Document Checklist"}</span>
+          <span>
+            {pick("Document Checklist", "दस्तावेज चेकलिस्ट", "নথির চেকলিস্ট")}
+          </span>
         </Link>
 
         <button
@@ -361,20 +414,28 @@ export function SchemeDetailActions({
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-sm font-bold text-[#0F2744]">
-                {hi
-                  ? "पुरानी या गलत योजना जानकारी की रिपोर्ट करें"
-                  : "Report Outdated or Incorrect Scheme Information"}
+                {pick(
+                  "Report Outdated or Incorrect Scheme Information",
+                  "पुरानी या गलत योजना जानकारी की रिपोर्ट करें",
+                  "পুরনো বা ভুল প্রকল্প তথ্যের অভিযোগ জানান"
+                )}
               </p>
               <p className="text-slate-600 mt-0.5">
-                {hi
-                  ? "टूटे हुए आधिकारिक लिंक, अद्यतन लाभ राशि या गलत तिथियों की सत्यापन समीक्षा के लिए रिपोर्ट करें।"
-                  : "Flag broken official URLs, updated benefit amounts, or incorrect dates for verification review."}
+                {pick(
+                  "Flag broken official URLs, updated benefit amounts, or incorrect dates for verification review.",
+                  "टूटे हुए आधिकारिक लिंक, अद्यतन लाभ राशि या गलत तिथियों की सत्यापन समीक्षा के लिए रिपोर्ट करें।",
+                  "অকার্যকর সরকারি লিংক, পরিবর্তিত সুবিধার পরিমাণ বা ভুল তারিখ যাচাইয়ের জন্য জানান।"
+                )}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setReportOpen(false)}
-              aria-label={hi ? "रिपोर्ट फॉर्म बंद करें" : "Close report form"}
+              aria-label={pick(
+                "Close report form",
+                "रिपोर्ट फॉर्म बंद करें",
+                "অভিযোগ ফর্ম বন্ধ করুন"
+              )}
               className="p-1.5 text-slate-500 hover:text-[#0F2744] cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -387,7 +448,7 @@ export function SchemeDetailActions({
                 htmlFor="report-type"
                 className="block font-semibold text-[#0F2744] mb-1"
               >
-                {hi ? "समस्या श्रेणी" : "Issue Category"}
+                {pick("Issue Category", "समस्या श्रेणी", "সমস্যার ধরন")}
               </label>
               <select
                 id="report-type"
@@ -400,12 +461,18 @@ export function SchemeDetailActions({
                 className="w-full min-h-[40px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#0F2744]"
               >
                 <option value="scheme_correction">
-                  {hi
-                    ? "पुरानी पात्रता, राशि या तिथि"
-                    : "Outdated Eligibility, Amount, or Date"}
+                  {pick(
+                    "Outdated Eligibility, Amount, or Date",
+                    "पुरानी पात्रता, राशि या तिथि",
+                    "পুরনো যোগ্যতা, পরিমাণ বা তারিখ"
+                  )}
                 </option>
                 <option value="broken_link">
-                  {hi ? "आधिकारिक पोर्टल लिंक काम नहीं कर रहा" : "Broken Official Portal Link"}
+                  {pick(
+                    "Broken Official Portal Link",
+                    "आधिकारिक पोर्टल लिंक काम नहीं कर रहा",
+                    "সরকারি পোর্টাল লিংক কাজ করছে না"
+                  )}
                 </option>
               </select>
             </div>
@@ -415,7 +482,11 @@ export function SchemeDetailActions({
                 htmlFor="report-email"
                 className="block font-semibold text-[#0F2744] mb-1"
               >
-                {hi ? "संपर्क ईमेल (वैकल्पिक)" : "Contact Email (optional)"}
+                {pick(
+                  "Contact Email (optional)",
+                  "संपर्क ईमेल (वैकल्पिक)",
+                  "যোগাযোগের ইমেল (ঐচ্ছিক)"
+                )}
               </label>
               <input
                 id="report-email"
@@ -433,7 +504,7 @@ export function SchemeDetailActions({
               htmlFor="report-subject"
               className="block font-semibold text-[#0F2744] mb-1"
             >
-              {hi ? "संक्षिप्त सारांश" : "Short Summary"}
+              {pick("Short Summary", "संक्षिप्त सारांश", "সংক্ষিপ্ত সারসংক্ষেপ")}
             </label>
             <input
               id="report-subject"
@@ -443,11 +514,11 @@ export function SchemeDetailActions({
               maxLength={180}
               value={reportSubject}
               onChange={(e) => setReportSubject(e.target.value)}
-              placeholder={
-                hi
-                  ? `उदा. ${schemeName} के लिए अद्यतन परिपत्र`
-                  : `e.g., Updated circular for ${schemeName}`
-              }
+              placeholder={pick(
+                `e.g., Updated circular for ${schemeName}`,
+                `उदा. ${schemeName} के लिए अद्यतन परिपत्र`,
+                `যেমন: ${schemeName}-এর জন্য নতুন বিজ্ঞপ্তি`
+              )}
               className="w-full min-h-[40px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#0F2744]"
             />
           </div>
@@ -457,9 +528,11 @@ export function SchemeDetailActions({
               htmlFor="report-details"
               className="block font-semibold text-[#0F2744] mb-1"
             >
-              {hi
-                ? "विवरण एवं आधिकारिक परिपत्र संदर्भ"
-                : "Details & Official Circular Reference"}
+              {pick(
+                "Details & Official Circular Reference",
+                "विवरण एवं आधिकारिक परिपत्र संदर्भ",
+                "বিস্তারিত ও সরকারি বিজ্ঞপ্তির সূত্র"
+              )}
             </label>
             <textarea
               id="report-details"
@@ -469,11 +542,11 @@ export function SchemeDetailActions({
               rows={3}
               value={reportDescription}
               onChange={(e) => setReportDescription(e.target.value)}
-              placeholder={
-                hi
-                  ? "बताएं कि क्या सुधार आवश्यक है और यदि उपलब्ध हो तो आधिकारिक .gov.in संदर्भ साझा करें..."
-                  : "Describe what needs correction and share an official .gov.in circular reference if available..."
-              }
+              placeholder={pick(
+                "Describe what needs correction and share an official .gov.in circular reference if available...",
+                "बताएं कि क्या सुधार आवश्यक है और यदि उपलब्ध हो तो आधिकारिक .gov.in संदर्भ साझा करें...",
+                "কী সংশোধন প্রয়োজন তা বর্ণনা করুন এবং সম্ভব হলে সরকারি .gov.in সূত্র শেয়ার করুন..."
+              )}
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#0F2744]"
             />
           </div>
@@ -483,9 +556,11 @@ export function SchemeDetailActions({
               href={`/support?scheme=${encodeURIComponent(schemeId)}`}
               className="font-semibold text-[#1D4ED8] hover:underline"
             >
-              {hi
-                ? "पूर्ण सहायता और सुधार कतार खोलें →"
-                : "Open Full Support & Correction Queue →"}
+              {pick(
+                "Open Full Support & Correction Queue →",
+                "पूर्ण सहायता और सुधार कतार खोलें →",
+                "সম্পূর্ণ সহায়তা ও সংশোধন তালিকা দেখুন →"
+              )}
             </Link>
             <button
               type="submit"
@@ -495,12 +570,8 @@ export function SchemeDetailActions({
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
                 {reportSubmitting
-                  ? hi
-                    ? "भेजा जा रहा है..."
-                    : "Submitting..."
-                  : hi
-                  ? "रिपोर्ट सबमिट करें"
-                  : "Submit Report"}
+                  ? pick("Submitting...", "भेजा जा रहा है...", "জমা দেওয়া হচ্ছে...")
+                  : pick("Submit Report", "रिपोर्ट सबमिट करें", "রিপোর্ট জমা দিন")}
               </span>
             </button>
           </div>

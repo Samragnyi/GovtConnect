@@ -89,6 +89,8 @@ export function SchemeDetailClient({
   initialDetails,
 }: SchemeDetailClientProps) {
   const { language, ui } = useApp();
+  const pick = (en: string, hi: string, bn: string) =>
+    language === "hi" ? hi : language === "bn" ? bn : en;
 
   const scheme = useMemo(
     () => localizeScheme(initialScheme, language),
@@ -114,18 +116,22 @@ export function SchemeDetailClient({
   const catTitle = localizeOption("categoryTitle", cat?.slug || scheme.category, language);
   const catShortTitle = localizeOption("categoryShort", cat?.slug || scheme.category, language);
 
-  const verification = getVerificationDisplay(scheme);
-  const availability = getApplicationAvailability(scheme);
+  const verification = getVerificationDisplay(scheme, language);
+  const availability = getApplicationAvailability(scheme, language);
   const details = useMemo(
     () => localizeSchemeSupplemental(scheme, initialDetails, language),
     [scheme, initialDetails, language]
   );
 
   const schemeStatusLabel: Record<typeof scheme.status, string> = {
-    active: language === "hi" ? "सक्रिय योजना रिकॉर्ड" : "Active Scheme Record",
-    upcoming: language === "hi" ? "आगामी विंडो" : "Upcoming Window",
-    closed: language === "hi" ? "बंद / समाप्त" : "Closed / Discontinued",
-    under_review: language === "hi" ? "सत्यापन समीक्षाधीन" : "Under Verification Review",
+    active: pick("Active Scheme Record", "सक्रिय योजना रिकॉर्ड", "সক্রিয় প্রকল্প নথি"),
+    upcoming: pick("Upcoming Window", "आगामी विंडो", "আসন্ন আবেদন সময়সীমা"),
+    closed: pick("Closed / Discontinued", "बंद / समाप्त", "বন্ধ / সমাপ্ত"),
+    under_review: pick(
+      "Under Verification Review",
+      "सत्यापन समीक्षाधीन",
+      "যাচাইকরণ পর্যালোচনাধীন"
+    ),
   };
 
   const schemeStatusTextClass: Record<typeof scheme.status, string> = {
@@ -138,9 +144,7 @@ export function SchemeDetailClient({
   const dispStateCoverage = localizeStateName(scheme.state_coverage, language);
   const dispDistrictCoverage =
     scheme.district_coverage === "All Districts"
-      ? language === "hi"
-        ? "सभी जिले"
-        : "All Districts"
+      ? pick("All Districts", "सभी जिले", "সকল জেলা")
       : localizeDistrictName(scheme.district_coverage, language);
 
   return (
@@ -172,7 +176,7 @@ export function SchemeDetailClient({
         </div>
 
         <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-          {language === "hi" ? "संदर्भ आईडी" : "Ref ID"}: {scheme.scheme_id}
+          {pick("Ref ID", "संदर्भ आईडी", "রেফারেন্স আইডি")}: {scheme.scheme_id}
         </span>
       </nav>
 
@@ -182,8 +186,9 @@ export function SchemeDetailClient({
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 pb-4 border-b border-slate-100">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="font-semibold text-[#0F2744]">
-              {localizeOption("governmentLevel", scheme.government_level, language)}{" "}
-              {language === "hi" ? "सरकार" : "Government"}
+              {language === "en"
+                ? `${scheme.government_level} ${ui.common.govtSuffix}`
+                : localizeOption("governmentLevel", scheme.government_level, language)}
             </span>
             <span aria-hidden="true" className="text-slate-300">
               ·
@@ -207,7 +212,8 @@ export function SchemeDetailClient({
             </span>
             <span className="font-mono text-[11px] text-slate-600 tabular-nums">
               {ui.schemeDetail.lastVerified}:{" "}
-              {scheme.last_verified_date || (language === "hi" ? "सत्यापन लंबित" : "Pending verification")}
+              {scheme.last_verified_date ||
+                pick("Pending verification", "सत्यापन लंबित", "যাচাই অপেক্ষমাণ")}
             </span>
           </div>
         </div>
@@ -226,7 +232,7 @@ export function SchemeDetailClient({
                 />
                 <span>
                   <strong className="text-[#0F2744]">
-                    {language === "hi" ? "विभाग:" : "Department:"}
+                    {pick("Department:", "विभाग:", "দপ্তর:")}
                   </strong>{" "}
                   {scheme.department}
                 </span>
@@ -239,7 +245,7 @@ export function SchemeDetailClient({
                 />
                 <span>
                   <strong className="text-[#0F2744]">
-                    {language === "hi" ? "सूचना स्रोत:" : "Information Source:"}
+                    {pick("Information Source:", "सूचना स्रोत:", "তথ্যের উৎস:")}
                   </strong>{" "}
                   {scheme.official_source}
                 </span>
@@ -261,9 +267,11 @@ export function SchemeDetailClient({
                 className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
               >
                 <span>
-                  {language === "hi"
-                    ? "आधिकारिक आवेदन पोर्टल खोलें"
-                    : "Visit Official Application Portal"}
+                  {pick(
+                    "Visit Official Application Portal",
+                    "आधिकारिक आवेदन पोर्टल खोलें",
+                    "সরকারি আবেদন পোর্টাল খুলুন"
+                  )}
                 </span>
                 <ExternalLink className="h-4 w-4 shrink-0" aria-hidden="true" />
               </a>
@@ -273,9 +281,11 @@ export function SchemeDetailClient({
                 className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-5 py-3 text-sm font-semibold text-amber-900 hover:bg-amber-100 transition-colors whitespace-nowrap"
               >
                 <span>
-                  {language === "hi"
-                    ? "नजदीकी सुविधा केंद्र खोजें"
-                    : "Find Local Facilitation Office"}
+                  {pick(
+                    "Find Local Facilitation Office",
+                    "नजदीकी सुविधा केंद्र खोजें",
+                    "নিকটবর্তী সহায়তা কেন্দ্র খুঁজুন"
+                  )}
                 </span>
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </Link>
@@ -299,13 +309,17 @@ export function SchemeDetailClient({
             />
             <div>
               <strong>
-                {language === "hi"
-                  ? "असत्यापित रिकॉर्ड सूचना:"
-                  : "Unverified Record Notice:"}
+                {pick(
+                  "Unverified Record Notice:",
+                  "असत्यापित रिकॉर्ड सूचना:",
+                  "অযাচাইকৃত তথ্যের বিজ্ঞপ্তি:"
+                )}
               </strong>{" "}
-              {language === "hi"
-                ? "इस प्रविष्टि के लिए लाभ राशि, तिथियां और पोर्टल लिंक अभी किसी सक्रिय आधिकारिक परिपत्र के साथ पूर्णतः सत्यापित नहीं हैं। आवेदन करने से पहले सीधे संबंधित प्रखंड, नगरपालिका या जिला कार्यालय से पुष्टि करें।"
-                : "Benefit amounts, dates, and portal links for this entry have not yet been verified against an active official circular. Confirm directly with your nearest Municipal, Block, or District office before applying."}
+              {pick(
+                "Benefit amounts, dates, and portal links for this entry have not yet been verified against an active official circular. Confirm directly with your nearest Municipal, Block, or District office before applying.",
+                "इस प्रविष्टि के लिए लाभ राशि, तिथियां और पोर्टल लिंक अभी किसी सक्रिय आधिकारिक परिपत्र के साथ पूर्णतः सत्यापित नहीं हैं। आवेदन करने से पहले सीधे संबंधित प्रखंड, नगरपालिका या जिला कार्यालय से पुष्टि करें।",
+                "এই নথির সুবিধার পরিমাণ, তারিখ এবং পোর্টাল লিংক এখনো সক্রিয় সরকারি বিজ্ঞপ্তির সাথে সম্পূর্ণরূপে যাচাই করা হয়নি। আবেদন করার আগে সরাসরি আপনার নিকটবর্তী পৌরসভা, ব্লক বা জেলা দপ্তরে নিশ্চিত করুন।"
+              )}
             </div>
           </div>
         )}
@@ -324,14 +338,18 @@ export function SchemeDetailClient({
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
           <div>
             <p className="text-xs font-semibold text-[#1D4ED8]">
-              {language === "hi"
-                ? "भाग 1 · आधिकारिक स्रोतों से जानकारी"
-                : "Part 1 · Information from Official Sources"}
+              {pick(
+                "Part 1 · Information from Official Sources",
+                "भाग 1 · आधिकारिक स्रोतों से जानकारी",
+                "অংশ ১ · সরকারি উৎস থেকে প্রাপ্ত তথ্য"
+              )}
             </p>
             <p className="text-xs text-slate-600 mt-0.5">
-              {language === "hi"
-                ? `${scheme.official_source} के परिपत्रों से संकलित। सरकारी पोर्टल पर अंतिम नियमों की पुष्टि करें।`
-                : `Structured from ${scheme.official_source}. Confirm final terms on the linked government portal.`}
+              {pick(
+                `Structured from ${scheme.official_source}. Confirm final terms on the linked government portal.`,
+                `${scheme.official_source} के परिपत्रों से संकलित। सरकारी पोर्टल पर अंतिम नियमों की पुष्टि करें।`,
+                `${scheme.official_source} থেকে সংকলিত। যুক্ত সরকারি পোর্টালে চূড়ান্ত শর্তাবলি নিশ্চিত করুন।`
+              )}
             </p>
           </div>
           {scheme.official_url && (
@@ -342,7 +360,11 @@ export function SchemeDetailClient({
               className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
             >
               <span>
-                {language === "hi" ? "आधिकारिक स्रोत पोर्टल" : "Official Source Portal"}
+                {pick(
+                  "Official Source Portal",
+                  "आधिकारिक स्रोत पोर्टल",
+                  "সরকারি উৎস পোর্টাল"
+                )}
               </span>
               <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </a>
@@ -360,7 +382,7 @@ export function SchemeDetailClient({
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100 text-xs sm:text-sm">
               <div>
                 <dt className="text-slate-500 font-medium">
-                  {language === "hi" ? "वित्तीय सहायता" : "Financial Assistance"}
+                  {pick("Financial Assistance", "वित्तीय सहायता", "আর্থিক সহায়তা")}
                 </dt>
                 <dd className="mt-1 font-semibold text-[#0F2744] leading-snug">
                   {scheme.financial_assistance}
@@ -371,7 +393,7 @@ export function SchemeDetailClient({
                   {ui.schemeDetail.benefitFrequencyLabel}
                 </dt>
                 <dd className="mt-1 font-semibold text-[#0F2744]">
-                  {details.benefitFrequency.type}
+                  {localizeOption("benefitFrequencyType", details.benefitFrequency.type, language)}
                 </dd>
                 <p className="mt-0.5 text-xs text-slate-600">
                   {details.benefitFrequency.summary}
@@ -381,7 +403,7 @@ export function SchemeDetailClient({
 
             <div className="pt-3 border-t border-slate-100 space-y-2">
               <p className="text-xs font-semibold text-slate-500">
-                {language === "hi" ? "योजना के मुख्य लाभ" : "What the Scheme Offers"}
+                {pick("What the Scheme Offers", "योजना के मुख्य लाभ", "প্রকল্পের মূল সুবিধা")}
               </p>
               <ul className="space-y-2 text-sm text-slate-700">
                 {scheme.benefits.map((b, idx) => (
@@ -420,7 +442,7 @@ export function SchemeDetailClient({
           {/* Important Dates & Official Application Portal Card */}
           <section className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-6 space-y-5">
             <h2 className="font-display text-lg sm:text-xl font-bold text-[#0F2744]">
-              {language === "hi" ? "महत्वपूर्ण तिथियां व स्थिति" : "Important Dates & Status"}
+              {pick("Important Dates & Status", "महत्वपूर्ण तिथियां व स्थिति", "গুরুত্বপূর্ণ তারিখ ও অবস্থা")}
             </h2>
 
             <dl className="space-y-3.5 text-xs sm:text-sm pt-2 border-t border-slate-100">
@@ -431,7 +453,7 @@ export function SchemeDetailClient({
                 />
                 <div className="min-w-0">
                   <dt className="text-slate-500 font-medium">
-                    {language === "hi" ? "वर्तमान योजना स्थिति" : "Current Scheme Status"}
+                    {pick("Current Scheme Status", "वर्तमान योजना स्थिति", "বর্তমান প্রকল্প অবস্থা")}
                   </dt>
                   <dd
                     className={`mt-0.5 font-semibold ${schemeStatusTextClass[scheme.status]}`}
@@ -512,9 +534,11 @@ export function SchemeDetailClient({
                     className="min-h-[46px] inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-3 text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors"
                   >
                     <span>
-                      {language === "hi"
-                        ? "आधिकारिक आवेदन पोर्टल खोलें"
-                        : "Visit Official Application Portal"}
+                      {pick(
+                        "Visit Official Application Portal",
+                        "आधिकारिक आवेदन पोर्टल खोलें",
+                        "সরকারি আবেদন পোর্টাল খুলুন"
+                      )}
                     </span>
                     <ExternalLink
                       className="h-4 w-4 shrink-0"
@@ -522,26 +546,32 @@ export function SchemeDetailClient({
                     />
                   </a>
                   <p className="text-[11px] text-slate-500 leading-snug">
-                    {language === "hi"
-                      ? `आधिकारिक बाहरी डोमेन (${scheme.official_url}) नए टैब में खोलता है। GovtConnect कभी आवेदन शुल्क या ओटीपी नहीं मांगता।`
-                      : `Opens official external domain (${scheme.official_url}) in a new tab. GovtConnect never charges application fees or asks for OTPs.`}
+                    {pick(
+                      `Opens official external domain (${scheme.official_url}) in a new tab. GovtConnect never charges application fees or asks for OTPs.`,
+                      `आधिकारिक बाहरी डोमेन (${scheme.official_url}) नए टैब में खोलता है। GovtConnect कभी आवेदन शुल्क या ओटीपी नहीं मांगता।`,
+                      `নতুন ট্যাবে সরকারি বহিরাগত ডোমেইন (${scheme.official_url}) খুলবে। GovtConnect কখনো আবেদন ফি বা ওটিপি চায় না।`
+                    )}
                   </p>
                 </>
               ) : (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-2">
                   <p>
-                    {language === "hi"
-                      ? "इस योजना के लिए कोई सत्यापित ऑनलाइन आवेदन यूआरएल उपलब्ध नहीं है। सक्रिय विंडो की पुष्टि अपने नगरपालिका, प्रखंड या बांग्ला सहायता केंद्र कार्यालय में करें।"
-                      : "No verified online application URL is currently available for this scheme. Confirm active windows at your Municipal, Block, or Bangla Sahayata Kendra office."}
+                    {pick(
+                      "No verified online application URL is currently available for this scheme. Confirm active windows at your Municipal, Block, or Bangla Sahayata Kendra office.",
+                      "इस योजना के लिए कोई सत्यापित ऑनलाइन आवेदन यूआरएल उपलब्ध नहीं है। सक्रिय विंडो की पुष्टि अपने नगरपालिका, प्रखंड या बांग्ला सहायता केंद्र कार्यालय में करें।",
+                      "এই প্রকল্পের জন্য বর্তমানে কোনো যাচাইকৃত অনলাইন আবেদন লিংক নেই। আপনার পৌরসভা, ব্লক বা বাংলা সহায়তা কেন্দ্রে সক্রিয় সময়সীমা নিশ্চিত করুন।"
+                    )}
                   </p>
                   <Link
                     href="/services"
                     className="inline-flex items-center gap-1 font-semibold text-[#1D4ED8] hover:underline"
                   >
                     <span>
-                      {language === "hi"
-                        ? "सरकारी सेवा केंद्र खोजें"
-                        : "Explore Government Service Centres"}
+                      {pick(
+                        "Explore Government Service Centres",
+                        "सरकारी सेवा केंद्र खोजें",
+                        "সরকারি সহায়তা কেন্দ্র দেখুন"
+                      )}
                     </span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
@@ -561,9 +591,11 @@ export function SchemeDetailClient({
               href={`/eligibility?category=${encodeURIComponent(scheme.category)}`}
               className="text-xs font-semibold text-[#1D4ED8] hover:underline"
             >
-              {language === "hi"
-                ? "चरणबद्ध पात्रता आकलन चलाएं →"
-                : "Run Step-by-Step Eligibility Assessment →"}
+              {pick(
+                "Run Step-by-Step Eligibility Assessment →",
+                "चरणबद्ध पात्रता आकलन चलाएं →",
+                "ধাপে ধাপে যোগ্যতা যাচাই করুন →"
+              )}
             </Link>
           </div>
 
@@ -571,9 +603,9 @@ export function SchemeDetailClient({
             <div className="flex justify-between gap-4 border-b border-slate-100 pb-2.5">
               <dt className="text-slate-500">{ui.schemeDetail.ageReqLabel}</dt>
               <dd className="text-right font-semibold text-[#0F2744] tabular-nums">
-                {scheme.min_age ?? (language === "hi" ? "कोई न्यूनतम नहीं" : "No minimum")} –{" "}
-                {scheme.max_age ?? (language === "hi" ? "कोई अधिकतम नहीं" : "No maximum")}{" "}
-                {language === "hi" ? "वर्ष" : "years"}
+                {scheme.min_age ?? pick("No minimum", "कोई न्यूनतम नहीं", "ন্যূনতম সীমা নেই")} –{" "}
+                {scheme.max_age ?? pick("No maximum", "कोई अधिकतम नहीं", "সর্বোচ্চ সীমা নেই")}{" "}
+                {pick("years", "वर्ष", "বছর")}
               </dd>
             </div>
             <div className="flex justify-between gap-4 border-b border-slate-100 pb-2.5">
@@ -652,7 +684,7 @@ export function SchemeDetailClient({
                 href={`/documents?scheme=${encodeURIComponent(scheme.scheme_id)}`}
                 className="text-xs font-semibold text-[#1D4ED8] hover:underline"
               >
-                {language === "hi" ? "इंटरैक्टिव चेकलिस्ट →" : "Interactive Checklist →"}
+                {pick("Interactive Checklist →", "इंटरैक्टिव चेकलिस्ट →", "ইন্টারেক্টিভ চেকলিস্ট →")}
               </Link>
             </div>
 
@@ -669,12 +701,8 @@ export function SchemeDetailClient({
                       }`}
                     >
                       {doc.mandatory
-                        ? language === "hi"
-                          ? "अनिवार्य"
-                          : "Mandatory"
-                        : language === "hi"
-                        ? "लागू होने पर"
-                        : "If applicable"}
+                        ? pick("Mandatory", "अनिवार्य", "আবশ্যিক")
+                        : pick("If applicable", "लागू होने पर", "প্রযোজ্য হলে")}
                     </span>
                   </div>
                   <p className="text-xs text-slate-600">
@@ -720,9 +748,11 @@ export function SchemeDetailClient({
                     className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] hover:underline"
                   >
                     <span>
-                      {language === "hi"
-                        ? "आधिकारिक आवेदन पोर्टल खोलें"
-                        : "Visit Official Application Portal"}
+                      {pick(
+                        "Visit Official Application Portal",
+                        "आधिकारिक आवेदन पोर्टल खोलें",
+                        "সরকারি আবেদন পোর্টাল খুলুন"
+                      )}
                     </span>
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
@@ -746,9 +776,11 @@ export function SchemeDetailClient({
                 </ul>
               ) : (
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  {language === "hi"
-                    ? `इस रिकॉर्ड में अभी कोई आधिकारिक अस्वीकृति बुलेटिन दर्ज नहीं है। सटीक आधारों की पुष्टि सीधे ${scheme.official_source} से करें।`
-                    : `No official rejection bulletin has been documented in this record yet. Confirm exact rejection grounds directly with ${scheme.official_source}.`}
+                  {pick(
+                    `No official rejection bulletin has been documented in this record yet. Confirm exact rejection grounds directly with ${scheme.official_source}.`,
+                    `इस रिकॉर्ड में अभी कोई आधिकारिक अस्वीकृति बुलेटिन दर्ज नहीं है। सटीक आधारों की पुष्टि सीधे ${scheme.official_source} से करें।`,
+                    `এই নথিতে এখনো কোনো সরকারি বাতিল বুলেটিন যুক্ত হয়নি। সঠিক কারণ সম্পর্কে সরাসরি ${scheme.official_source}-এর সাথে যাচাই করুন।`
+                  )}
                 </p>
               )}
             </section>
@@ -761,21 +793,29 @@ export function SchemeDetailClient({
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
           <div>
             <p className="text-xs font-semibold text-[#0F2744]">
-              {language === "hi"
-                ? "भाग 2 · GovtConnect द्वारा नागरिक मार्गदर्शन व व्याख्याएं"
-                : "Part 2 · Explanations & Citizen Guidance by GovtConnect"}
+              {pick(
+                "Part 2 · Explanations & Citizen Guidance by GovtConnect",
+                "भाग 2 · GovtConnect द्वारा नागरिक मार्गदर्शन व व्याख्याएं",
+                "অংশ ২ · GovtConnect-এর নাগরিক নির্দেশিকা ও ব্যাখ্যা"
+              )}
             </p>
             <p className="text-xs text-slate-600 mt-0.5">
-              {language === "hi"
-                ? "आपको तैयारी में सहायता के लिए GovtConnect द्वारा तैयार सरल भाषा सारांश। आधिकारिक विभागीय परिपत्र सदैव मान्य होंगे।"
-                : "Plain-language summaries authored by GovtConnect to help you prepare. Official department circulars always supersede this guide."}
+              {pick(
+                "Plain-language summaries authored by GovtConnect to help you prepare. Official department circulars always supersede this guide.",
+                "आपको तैयारी में सहायता के लिए GovtConnect द्वारा तैयार सरल भाषा सारांश। आधिकारिक विभागीय परिपत्र सदैव मान्य होंगे।",
+                "আবেদনের প্রস্তুতিতে সহায়তার জন্য GovtConnect-এর সহজ ভাষার সারসংক্ষেপ। সরকারি দপ্তরের বিজ্ঞপ্তি সর্বদা চূড়ান্ত বলে গণ্য হবে।"
+              )}
             </p>
           </div>
           <Link
             href="/disclaimer"
             className="text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
           >
-            {language === "hi" ? "संपादकीय अस्वीकरण पढ़ें →" : "Read Editorial Disclaimer →"}
+            {pick(
+              "Read Editorial Disclaimer →",
+              "संपादकीय अस्वीकरण पढ़ें →",
+              "সম্পাদকীয় দাবিত্যাগ পড়ুন →"
+            )}
           </Link>
         </div>
 
@@ -793,17 +833,21 @@ export function SchemeDetailClient({
                 href="/assistant"
                 className="font-semibold text-[#1D4ED8] hover:underline"
               >
-                {language === "hi"
-                  ? "GovtConnect सहायक से पूछें →"
-                  : "Ask GovtConnect Assistant →"}
+                {pick(
+                  "Ask GovtConnect Assistant →",
+                  "GovtConnect सहायक से पूछें →",
+                  "GovtConnect সহায়কের কাছে জিজ্ঞাসা করুন →"
+                )}
               </Link>
               <Link
                 href="/services"
                 className="font-semibold text-[#0F2744] hover:text-[#1D4ED8]"
               >
-                {language === "hi"
-                  ? "नजदीकी सेवा केंद्र खोजें →"
-                  : "Locate Nearby Service Centre →"}
+                {pick(
+                  "Locate Nearby Service Centre →",
+                  "नजदीकी सेवा केंद्र खोजें →",
+                  "নিকটবর্তী সেবা কেন্দ্র খুঁজুন →"
+                )}
               </Link>
             </div>
           </section>
@@ -862,17 +906,17 @@ export function SchemeDetailClient({
                 href={assistedGuidance.checklistHref}
                 className="text-[#1D4ED8] hover:underline"
               >
-                {language === "hi"
-                  ? "दस्तावेज चेकलिस्ट तैयार करें →"
-                  : "Prepare Document Checklist →"}
+                {pick(
+                  "Prepare Document Checklist →",
+                  "दस्तावेज चेकलिस्ट तैयार करें →",
+                  "নথির চেকলিস্ট প্রস্তুত করুন →"
+                )}
               </Link>
               <Link
                 href="/services"
                 className="text-[#0F2744] hover:text-[#1D4ED8]"
               >
-                {language === "hi"
-                  ? "सभी सेवा केंद्र →"
-                  : "All Service Centres →"}
+                {pick("All Service Centres →", "सभी सेवा केंद्र →", "সকল সহায়তা কেন্দ্র →")}
               </Link>
             </div>
           </div>
@@ -884,7 +928,7 @@ export function SchemeDetailClient({
                 className="rounded-xl border border-slate-200 bg-[#F8FBFF] p-4 space-y-1.5"
               >
                 <p className="font-mono text-[11px] font-bold text-[#1D4ED8] tabular-nums">
-                  {language === "hi" ? `चरण 0${st.stepNumber}` : `STEP 0${st.stepNumber}`}
+                  {pick(`STEP 0${st.stepNumber}`, `चरण 0${st.stepNumber}`, `ধাপ ০${st.stepNumber}`)}
                 </p>
                 <p className="text-sm font-bold text-[#0F2744]">{st.title}</p>
                 <p className="text-xs text-slate-600 leading-relaxed">
@@ -897,9 +941,11 @@ export function SchemeDetailClient({
           {assistedGuidance.recommendedCenters.length > 0 && (
             <div className="pt-3 border-t border-slate-100 space-y-3">
               <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                {language === "hi"
-                  ? `सत्यापित नागरिक सहायता केंद्र (${assistedGuidance.recommendedCenters.length})`
-                  : `Verified Citizen Assistance Centres (${assistedGuidance.recommendedCenters.length})`}
+                {pick(
+                  `Verified Citizen Assistance Centres (${assistedGuidance.recommendedCenters.length})`,
+                  `सत्यापित नागरिक सहायता केंद्र (${assistedGuidance.recommendedCenters.length})`,
+                  `যাচাইকৃত নাগরিক সহায়তা কেন্দ্র (${assistedGuidance.recommendedCenters.length})`
+                )}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                 {assistedGuidance.recommendedCenters.map((center) => (
@@ -931,8 +977,10 @@ export function SchemeDetailClient({
                     </p>
                     <p className="text-[11px] text-slate-500 pt-1">
                       {localizeOption("governmentLevel", center.government_level, language)}{" "}
-                      {language === "hi" ? "सुविधा" : "Facility"}
-                      {center.helpline ? ` · ${language === "hi" ? "हेल्पलाइन" : "Helpline"}: ${center.helpline}` : ""}
+                      {pick("Facility", "सुविधा", "কেন্দ্র")}
+                      {center.helpline
+                        ? ` · ${pick("Helpline", "हेल्पलाइन", "হেল্পলাইন")}: ${center.helpline}`
+                        : ""}
                     </p>
                   </div>
                 ))}
@@ -950,9 +998,11 @@ export function SchemeDetailClient({
                   {ui.schemeDetail.relatedHeading}
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  {language === "hi"
-                    ? `${catShortTitle} या ${dispStateCoverage} में संबंधित योजनाएं देखें, या उनकी साथ-साथ तुलना करें।`
-                    : `Explore related schemes in ${catShortTitle} or ${dispStateCoverage}, or compare them side by side.`}
+                  {pick(
+                    `Explore related schemes in ${catShortTitle} or ${dispStateCoverage}, or compare them side by side.`,
+                    `${catShortTitle} या ${dispStateCoverage} में संबंधित योजनाएं देखें, या उनकी साथ-साथ तुलना करें।`,
+                    `${catShortTitle} বা ${dispStateCoverage}-এ সম্পর্কিত প্রকল্পগুলি দেখুন, অথবা পাশাপাশি তুলনা করুন।`
+                  )}
                 </p>
               </div>
               <Link
@@ -960,13 +1010,13 @@ export function SchemeDetailClient({
                 className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-[#F5F9FF] px-3.5 py-2 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100/70 whitespace-nowrap"
               >
                 <GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{language === "hi" ? "योजनाओं की तुलना करें" : "Compare Schemes"}</span>
+                <span>{pick("Compare Schemes", "योजनाओं की तुलना करें", "প্রকল্প তুলনা করুন")}</span>
               </Link>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
               {relatedSchemes.map((rel) => {
-                const relVer = getVerificationDisplay(rel);
+                const relVer = getVerificationDisplay(rel, language);
                 return (
                   <article
                     key={rel.scheme_id}
@@ -1001,7 +1051,11 @@ export function SchemeDetailClient({
                       className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
                     >
                       <span>
-                        {language === "hi" ? "योजना विवरण देखें" : "View Scheme Details"}
+                        {pick(
+                          "View Scheme Details",
+                          "योजना विवरण देखें",
+                          "প্রকল্পের বিবরণ দেখুন"
+                        )}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
@@ -1023,30 +1077,40 @@ export function SchemeDetailClient({
                 id="verification-history-heading"
                 className="font-display text-sm font-bold text-[#0F2744]"
               >
-                {language === "hi"
-                  ? "पारदर्शी सत्यापन इतिहास एवं आधिकारिक स्रोत रिकॉर्ड"
-                  : "Transparent Verification History & Official Source Record"}
+                {pick(
+                  "Transparent Verification History & Official Source Record",
+                  "पारदर्शी सत्यापन इतिहास एवं आधिकारिक स्रोत रिकॉर्ड",
+                  "স্বচ্ছ যাচাইকরণ ইতিহাস ও সরকারি উৎস নথি"
+                )}
               </h2>
               <p className="tabular-nums">
-                {language === "hi" ? "अंतिम सत्यापन तारीख:" : "Record last verified:"}{" "}
+                {pick(
+                  "Record last verified:",
+                  "अंतिम सत्यापन तारीख:",
+                  "সর্বশেষ যাচাইয়ের তারিখ:"
+                )}{" "}
                 <strong className="text-[#0F2744]">
                   {scheme.last_verified_date ||
-                    (language === "hi" ? "असत्यापित / समीक्षा लंबित" : "Unverified / Pending review")}
+                    pick(
+                      "Unverified / Pending review",
+                      "असत्यापित / समीक्षा लंबित",
+                      "অযাচাইকৃত / পর্যালোচনা অপেক্ষমাণ"
+                    )}
                 </strong>{" "}
-                · {language === "hi" ? "कैटलॉग अपडेट:" : "Catalog updated:"}{" "}
+                · {pick("Catalog updated:", "कैटलॉग अपडेट:", "তালিকা হালনাগাদ:")}{" "}
                 <span className="font-mono">
                   {scheme.updated_at.slice(0, 10)}
                 </span>
                 {latestLog && (
                   <>
                     {" "}
-                    · {language === "hi" ? "नवीनतम ऑडिट" : "Latest audit"} ({latestLog.verified_at.slice(0, 10)}):{" "}
-                    {latestLog.notes}
+                    · {pick("Latest audit", "नवीनतम ऑडिट", "সর্বশেষ অডিট")} (
+                    {latestLog.verified_at.slice(0, 10)}): {latestLog.notes}
                   </>
                 )}
               </p>
               <p>
-                {language === "hi" ? "प्राथमिक स्रोत:" : "Primary Source:"}{" "}
+                {pick("Primary Source:", "प्राथमिक स्रोत:", "প্রাথমিক উৎস:")}{" "}
                 <strong className="text-[#0F2744]">
                   {scheme.official_source}
                 </strong>
@@ -1072,22 +1136,24 @@ export function SchemeDetailClient({
                 href="/sources"
                 className="font-semibold text-[#0F2744] hover:text-[#1D4ED8] whitespace-nowrap"
               >
-                {language === "hi" ? "सत्यापन नीति" : "Verification Policy"}
+                {pick("Verification Policy", "सत्यापन नीति", "যাচাইকরণ নীতি")}
               </Link>
               <Link
                 href={`/support?scheme=${encodeURIComponent(scheme.scheme_id)}`}
                 className="font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
               >
-                {language === "hi" ? "सुधार रिपोर्ट करें" : "Report Correction"}
+                {pick("Report Correction", "सुधार रिपोर्ट करें", "সংশোধন জানান")}
               </Link>
             </div>
           </div>
 
           <div className="border-t border-slate-200 pt-3">
             <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500 mb-2">
-              {language === "hi"
-                ? `ऑडिट लॉग समयरेखा (${verificationLogs.length})`
-                : `Audit Log Timeline (${verificationLogs.length})`}
+              {pick(
+                `Audit Log Timeline (${verificationLogs.length})`,
+                `ऑडिट लॉग समयरेखा (${verificationLogs.length})`,
+                `অডিট লগ সময়রেখা (${verificationLogs.length})`
+              )}
             </p>
             {verificationLogs.length === 0 ? (
               <p className="text-xs text-slate-600">
@@ -1095,6 +1161,11 @@ export function SchemeDetailClient({
                   <>
                     प्रारंभिक कैटलॉग स्नैपशॉट स्थिति <strong>{verification.label}</strong> के तहत{" "}
                     <span className="font-mono tabular-nums">{scheme.updated_at.slice(0, 10)}</span> को रिकॉर्ड किया गया।
+                  </>
+                ) : language === "bn" ? (
+                  <>
+                    প্রাথমিক তালিকা স্ন্যাপশট <strong>{verification.label}</strong> অবস্থায়{" "}
+                    <span className="font-mono tabular-nums">{scheme.updated_at.slice(0, 10)}</span> তারিখে নথিভুক্ত হয়েছে।
                   </>
                 ) : (
                   <>
@@ -1111,10 +1182,10 @@ export function SchemeDetailClient({
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-1.5 pr-3 font-semibold">{language === "hi" ? "दिनांक" : "Date"}</th>
-                      <th className="py-1.5 pr-3 font-semibold">{language === "hi" ? "समीक्षक" : "Reviewer"}</th>
-                      <th className="py-1.5 pr-3 font-semibold">{language === "hi" ? "स्थिति" : "Status"}</th>
-                      <th className="py-1.5 font-semibold">{language === "hi" ? "ऑडिट विवरण" : "Audit Notes"}</th>
+                      <th className="py-1.5 pr-3 font-semibold">{pick("Date", "दिनांक", "তারিখ")}</th>
+                      <th className="py-1.5 pr-3 font-semibold">{pick("Reviewer", "समीक्षक", "পর্যালোচক")}</th>
+                      <th className="py-1.5 pr-3 font-semibold">{pick("Status", "स्थिति", "অবস্থা")}</th>
+                      <th className="py-1.5 font-semibold">{pick("Audit Notes", "ऑडिट विवरण", "অডিট মন্তব্য")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200/70">
@@ -1124,7 +1195,8 @@ export function SchemeDetailClient({
                           {log.verified_at.slice(0, 10)}
                         </td>
                         <td className="py-2 pr-3 whitespace-nowrap">
-                          {log.verifier_name || (language === "hi" ? "सत्यापन दल" : "Verification Team")}
+                          {log.verifier_name ||
+                            pick("Verification Team", "सत्यापन दल", "যাচাইকরণ দল")}
                         </td>
                         <td className="py-2 pr-3 whitespace-nowrap font-semibold text-[#0F2744]">
                           {log.new_status}

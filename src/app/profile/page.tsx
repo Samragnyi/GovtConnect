@@ -102,7 +102,7 @@ function ProfileEditor({
   profile: UserProfile | null;
 }) {
   const router = useRouter();
-  const { refreshAuth, notify, setLanguage } = useApp();
+  const { language, refreshAuth, notify, setLanguage } = useApp();
 
   const [age, setAge] = useState(
     profile?.age !== null && profile?.age !== undefined ? String(profile.age) : ""
@@ -150,9 +150,14 @@ function ProfileEditor({
   );
 
   // Account & Consent preferences
-  const [preferredLanguage, setPreferredLanguage] = useState<SupportedLanguage>(
-    user.preferred_language || "en"
-  );
+  const [languageDraft, setLanguageDraft] = useState<{
+    base: SupportedLanguage;
+    chosen: SupportedLanguage;
+  } | null>(null);
+  const preferredLanguage =
+    languageDraft && languageDraft.base === language
+      ? languageDraft.chosen
+      : language;
   const [optionalDataConsent, setOptionalDataConsent] = useState(
     Boolean(user.optional_data_consent)
   );
@@ -596,7 +601,10 @@ function ProfileEditor({
               id="prof-language"
               value={preferredLanguage}
               onChange={(e) =>
-                setPreferredLanguage(e.target.value as SupportedLanguage)
+                setLanguageDraft({
+                  base: language,
+                  chosen: e.target.value as SupportedLanguage,
+                })
               }
               className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >

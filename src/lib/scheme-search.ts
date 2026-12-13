@@ -188,21 +188,25 @@ export function deriveBenefitTypes(
     keys.add("cash_transfer");
   }
 
+  const pick = (en: string, hi: string, bn: string) =>
+    lang === "hi" ? hi : lang === "bn" ? bn : en;
+
   const ordered = Array.from(keys);
   const labelMap: Record<BenefitTypeFilter, string> = {
-    All: lang === "hi" ? "सामान्य लाभ" : "General Benefit",
-    cash_transfer: lang === "hi" ? "सीधी नकद / पेंशन" : "Direct Cash / Pension",
-    scholarship: lang === "hi" ? "छात्रवृत्ति / शैक्षिक सहायता" : "Scholarship / Academic Aid",
-    loan_credit: lang === "hi" ? "रियायती ऋण / क्रेडिट" : "Subsidized Credit / Loan",
-    health_cover: lang === "hi" ? "कैशलेस स्वास्थ्य बीमा" : "Cashless Health Cover",
-    housing_subsidy: lang === "hi" ? "आवास अनुदान / सब्सिडी" : "Housing Grant / Subsidy",
-    skill_training: lang === "hi" ? "कौशल प्रशिक्षण एवं आजीविका" : "Skill Training & Livelihood",
-    assistive_aid: lang === "hi" ? "सहायक उपकरण एवं दिव्यांग सहायता" : "Assistive Devices & PwD Aid",
+    All: pick("General Benefit", "सामान्य लाभ", "সাধারণ সুবিধা"),
+    cash_transfer: pick("Direct Cash / Pension", "सीधी नकद / पेंशन", "সরাসরি নগদ / পেনশন"),
+    scholarship: pick("Scholarship / Academic Aid", "छात्रवृत्ति / शैक्षिक सहायता", "বৃত্তি / শিক্ষাগত সহায়তা"),
+    loan_credit: pick("Subsidized Credit / Loan", "रियायती ऋण / क्रेडिट", "ভর্তুকিযুক্ত ঋণ / ক্রেডিট"),
+    health_cover: pick("Cashless Health Cover", "कैशलेस स्वास्थ्य बीमा", "নগদবিহীন স্বাস্থ্য সুরক্ষা"),
+    housing_subsidy: pick("Housing Grant / Subsidy", "आवास अनुदान / सब्सिडी", "আবাসন অনুদান / ভর্তুকি"),
+    skill_training: pick("Skill Training & Livelihood", "कौशल प्रशिक्षण एवं आजीविका", "দক্ষতা প্রশিক্ষণ ও জীবিকা"),
+    assistive_aid: pick("Assistive Devices & PwD Aid", "सहायक उपकरण एवं दिव्यांग सहायता", "সহায়ক সরঞ্জাম ও প্রতিবন্ধী সহায়তা"),
   };
 
   return {
     keys: ordered,
-    primaryLabel: labelMap[ordered[0]] || (lang === "hi" ? "नागरिक लाभ" : "Citizen Benefit"),
+    primaryLabel:
+      labelMap[ordered[0]] || pick("Citizen Benefit", "नागरिक लाभ", "নাগরিক সুবিধা"),
   };
 }
 
@@ -217,6 +221,8 @@ export function getApplicationAvailability(
   scheme: Scheme,
   lang: SupportedLanguage = "en"
 ): ApplicationAvailabilityInfo {
+  const pick = (en: string, hi: string, bn: string) =>
+    lang === "hi" ? hi : lang === "bn" ? bn : en;
   const locScheme = localizeScheme(scheme, lang);
   const openingLower = (scheme.opening_date || "").toLowerCase();
   const deadlineLower = (scheme.deadline || "").toLowerCase();
@@ -227,10 +233,14 @@ export function getApplicationAvailability(
   if (scheme.status === "closed") {
     return {
       verifiedOpen: false,
-      label: lang === "hi" ? "आवेदन बंद" : "Applications Closed",
+      label: pick("Applications Closed", "आवेदन बंद", "আবেদন বন্ধ"),
       detail:
         locScheme.deadline ||
-        (lang === "hi" ? "अब आवेदन स्वीकार नहीं किए जा रहे" : "No longer accepting applications"),
+        pick(
+          "No longer accepting applications",
+          "अब आवेदन स्वीकार नहीं किए जा रहे",
+          "আর আবেদন গ্রহণ করা হচ্ছে না"
+        ),
       tone: "closed",
     };
   }
@@ -238,12 +248,14 @@ export function getApplicationAvailability(
   if (scheme.status === "upcoming") {
     return {
       verifiedOpen: false,
-      label: lang === "hi" ? "आगामी आवेदन अवधि" : "Upcoming Window",
+      label: pick("Upcoming Window", "आगामी आवेदन अवधि", "আসন্ন আবেদন সময়সীমা"),
       detail:
         locScheme.opening_date ||
-        (lang === "hi"
-          ? "खुलने की तिथि हेतु आधिकारिक पोर्टल देखें"
-          : "Check official portal for opening date"),
+        pick(
+          "Check official portal for opening date",
+          "खुलने की तिथि हेतु आधिकारिक पोर्टल देखें",
+          "শুরুর তারিখের জন্য সরকারি পোর্টাল দেখুন"
+        ),
       tone: "upcoming",
     };
   }
@@ -256,18 +268,23 @@ export function getApplicationAvailability(
   ) {
     return {
       verifiedOpen: false,
-      label:
-        lang === "hi"
-          ? "उपलब्धता असत्यापित — कार्यालय से पुष्टि करें"
-          : "Availability unverified — confirm with official office",
+      label: pick(
+        "Availability unverified — confirm with official office",
+        "उपलब्धता असत्यापित — कार्यालय से पुष्टि करें",
+        "উপলব্ধতা যাচাই হয়নি — সরকারি দপ্তরে নিশ্চিত করুন"
+      ),
       detail:
         locScheme.deadline && !deadlineLower.includes("unavailable")
-          ? lang === "hi"
-            ? `दर्ज टिप्पणी: ${locScheme.deadline}`
-            : `Recorded note: ${locScheme.deadline}`
-          : lang === "hi"
-          ? "खुलने और अंतिम तिथियों का सत्यापन लंबित"
-          : "Opening and closing dates pending verification",
+          ? pick(
+              `Recorded note: ${locScheme.deadline}`,
+              `दर्ज टिप्पणी: ${locScheme.deadline}`,
+              `নথিভুক্ত তথ্য: ${locScheme.deadline}`
+            )
+          : pick(
+              "Opening and closing dates pending verification",
+              "खुलने और अंतिम तिथियों का सत्यापन लंबित",
+              "শুরু ও শেষের তারিখ যাচাই অপেক্ষমাণ"
+            ),
       tone: "unverified",
     };
   }
@@ -279,33 +296,46 @@ export function getApplicationAvailability(
   ) {
     return {
       verifiedOpen: true,
-      label: lang === "hi" ? "सत्यापित आवेदन अवधि" : "Verified Application Window",
+      label: pick(
+        "Verified Application Window",
+        "सत्यापित आवेदन अवधि",
+        "যাচাইকৃত আবেদন সময়সীমা"
+      ),
       detail:
         locScheme.deadline && !deadlineLower.includes("unavailable")
-          ? lang === "hi"
-            ? `अंतिम तिथि: ${locScheme.deadline}`
-            : `Deadline: ${locScheme.deadline}`
-          : lang === "hi"
-          ? `प्रारंभ: ${locScheme.opening_date}`
-          : `Opened: ${locScheme.opening_date}`,
+          ? pick(
+              `Deadline: ${locScheme.deadline}`,
+              `अंतिम तिथि: ${locScheme.deadline}`,
+              `শেষ তারিখ: ${locScheme.deadline}`
+            )
+          : pick(
+              `Opened: ${locScheme.opening_date}`,
+              `प्रारंभ: ${locScheme.opening_date}`,
+              `শুরু হয়েছে: ${locScheme.opening_date}`
+            ),
       tone: "verified_open",
     };
   }
 
   return {
     verifiedOpen: false,
-    label:
-      lang === "hi"
-        ? "आधिकारिक पोर्टल पर लाइव स्थिति जांचें"
-        : "Confirm live window on official portal",
+    label: pick(
+      "Confirm live window on official portal",
+      "आधिकारिक पोर्टल पर लाइव स्थिति जांचें",
+      "সরকারি পোর্টালে লাইভ অবস্থা যাচাই করুন"
+    ),
     detail:
       locScheme.deadline && !deadlineLower.includes("unavailable")
-        ? lang === "hi"
-          ? `संदर्भ चक्र: ${locScheme.deadline}`
-          : `Reference cycle: ${locScheme.deadline}`
-        : lang === "hi"
-        ? `संदर्भ चक्र: ${locScheme.opening_date}`
-        : `Reference cycle: ${locScheme.opening_date}`,
+        ? pick(
+            `Reference cycle: ${locScheme.deadline}`,
+            `संदर्भ चक्र: ${locScheme.deadline}`,
+            `রেফারেন্স চক্র: ${locScheme.deadline}`
+          )
+        : pick(
+            `Reference cycle: ${locScheme.opening_date}`,
+            `संदर्भ चक्र: ${locScheme.opening_date}`,
+            `রেফারেন্স চক্র: ${locScheme.opening_date}`
+          ),
     tone: "reference_only",
   };
 }
@@ -317,26 +347,32 @@ export function getVerificationDisplay(
   label: string;
   tone: "verified" | "demo" | "review" | "unverified";
 } {
+  const pick = (en: string, hi: string, bn: string) =>
+    lang === "hi" ? hi : lang === "bn" ? bn : en;
   if (scheme.verification_status === "verified_official" && !scheme.is_demonstration_data) {
     return {
-      label: lang === "hi" ? "सत्यापित आधिकारिक" : "Verified Official",
+      label: pick("Verified Official", "सत्यापित आधिकारिक", "যাচাইকৃত সরকারি"),
       tone: "verified",
     };
   }
   if (scheme.verification_status === "unverified") {
     return {
-      label: lang === "hi" ? "असत्यापित — स्थानीय जांच आवश्यक" : "Unverified — Confirm Locally",
+      label: pick(
+        "Unverified — Confirm Locally",
+        "असत्यापित — स्थानीय जांच आवश्यक",
+        "অযাচাইকৃত — স্থানীয়ভাবে নিশ্চিত করুন"
+      ),
       tone: "unverified",
     };
   }
   if (scheme.verification_status === "needs_review") {
     return {
-      label: lang === "hi" ? "समीक्षा आवश्यक" : "Needs Review",
+      label: pick("Needs Review", "समीक्षा आवश्यक", "পর্যালোচনা প্রয়োজন"),
       tone: "review",
     };
   }
   return {
-    label: lang === "hi" ? "प्रदर्शन नमूना" : "Demonstration Sample",
+    label: pick("Demonstration Sample", "प्रदर्शन नमूना", "নমুনা তথ্য"),
     tone: "demo",
   };
 }
