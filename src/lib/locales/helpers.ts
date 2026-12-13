@@ -71,6 +71,7 @@ import {
 } from "@/lib/locales/shared-bn";
 import { patchSchemeForBengali } from "@/lib/locales/catalog-schemes-bn";
 import { DISCOVERY_CATEGORIES_BN } from "@/lib/locales/catalog-categories-bn";
+import { SUPPLEMENTAL_BN } from "@/lib/locales/supplemental-bn";
 
 export function localizeScheme(scheme: Scheme, lang: SupportedLanguage): Scheme {
   if (lang === "hi") return patchSchemeForLanguage(scheme);
@@ -78,40 +79,71 @@ export function localizeScheme(scheme: Scheme, lang: SupportedLanguage): Scheme 
   return scheme;
 }
 
+
 export function localizeSchemeSupplemental(
   scheme: Scheme,
   base: SchemeSupplementalDetails,
   lang: SupportedLanguage
 ): SchemeSupplementalDetails {
-  if (lang !== "hi") return base;
-  const exact = SUPPLEMENTAL_HI[scheme.scheme_id];
-  if (exact) return exact;
-
-  const isUnverified = scheme.verification_status === "unverified";
-  return {
-    benefitFrequency: {
-      type: base.benefitFrequency.type,
-      summary: isUnverified
-        ? "लाभ चक्र और वितरण कार्यक्रम असत्यापित हैं; कृपया सीधे संबंधित विभाग से पुष्टि करें।"
-        : "सटीक वितरण समय-सारणी और नवीनीकरण नियमों के लिए आधिकारिक योजना परिपत्र देखें।",
-    },
-    importantLimitations:
-      scheme.other_eligibility.length > 0
-        ? localizeScheme(scheme, lang).other_eligibility
-        : ["आधिकारिक पोर्टल पर वर्तमान विभागीय अपवर्जन और आय/दस्तावेज मानदंड सत्यापित करें।"],
-    renewalDeadline:
-      "असत्यापित — नवीन व नवीनीकरण तिथियों की पुष्टि सीधे संबंधित विभाग से करें।",
-    commonRejectionReasons: [],
-    govtConnectOverview:
-      "आधिकारिक सरकारी पोर्टल खोलने से पहले पात्रता शर्तों और आवश्यक दस्तावेजों की समीक्षा करने में नागरिकों की सहायता के लिए यह सारांश GovtConnect द्वारा तैयार किया गया है।",
-    faqs: [
-      {
-        question: "वर्तमान अंतिम तिथियां और सटीक लाभ राशि कहां से सत्यापित करें?",
-        answer:
-          "अंतिम तिथियों, स्लैब और परिपत्रों की पुष्टि हमेशा इस पृष्ठ पर दिए गए आधिकारिक विभाग स्रोत से ही करें।",
+  if (lang === "hi") {
+    const exact = SUPPLEMENTAL_HI[scheme.scheme_id];
+    if (exact) return exact;
+    const isUnverified = scheme.verification_status === "unverified";
+    return {
+      benefitFrequency: {
+        type: base.benefitFrequency.type,
+        summary: isUnverified
+          ? "लाभ चक्र और वितरण कार्यक्रम असत्यापित हैं; कृपया सीधे संबंधित विभाग से पुष्टि करें।"
+          : "सटीक वितरण समय-सारणी और नवीनीकरण नियमों के लिए आधिकारिक योजना परिपत्र देखें。",
       },
-    ],
-  };
+      importantLimitations:
+        scheme.other_eligibility.length > 0
+          ? localizeScheme(scheme, lang).other_eligibility
+          : ["आधिकारिक पोर्टल पर वर्तमान विभागीय अपवर्जन और आय/दस्तावेज मानदंड सत्यापित करें।"],
+      renewalDeadline:
+        "असत्यापित — नवीन व नवीनीकरण तिथियों की पुष्टि सीधे संबंधित विभाग से करें。",
+      commonRejectionReasons: [],
+      govtConnectOverview:
+        "आधिकारिक सरकारी पोर्टल खोलने से पहले पात्रता शर्तों और आवश्यक दस्तावेजों की समीक्षा करने में नागरिकों की सहायता के लिए यह सारांश GovtConnect द्वारा तैयार किया गया है。",
+      faqs: [
+        {
+          question: "वर्तमान अंतिम तिथियां और सटीक लाभ राशि कहां से सत्यापित करें?",
+          answer:
+            "अंतिम तिथियों, स्लैब और परिपत्रों की पुष्टि हमेशा इस पृष्ठ पर दिए गए आधिकारिक विभाग स्रोत से ही करें。",
+        },
+      ],
+    };
+  }
+  if (lang === "bn") {
+    const exact = SUPPLEMENTAL_BN[scheme.scheme_id];
+    if (exact) return exact;
+    const isUnverified = scheme.verification_status === "unverified";
+    return {
+      benefitFrequency: {
+        type: base.benefitFrequency.type,
+        summary: isUnverified
+          ? "সুবিধার চক্র এবং বিতরণের সময়সূচি এখনো যাচাই করা হয়নি; দয়া করে সরাসরি সংশ্লিষ্ট দপ্তরে নিশ্চিত করুন।"
+          : "সঠিক বিতরণের সময়সূচি এবং নবীকরণের নিয়মের জন্য অফিশিয়াল প্রকল্পের বিজ্ঞপ্তি দেখুন।",
+      },
+      importantLimitations:
+        scheme.other_eligibility.length > 0
+          ? localizeScheme(scheme, lang).other_eligibility
+          : ["অফিশিয়াল পোর্টালে বর্তমান বিভাগীয় বর্জন এবং আয়/নথিপত্র শর্তাবলি যাচাই করুন।"],
+      renewalDeadline:
+        "যাচাইকরণ অপেক্ষমাণ — নবীকরণ ও আবেদনের তারিখ সরাসরি সংশ্লিষ্ট দপ্তর থেকে নিশ্চিত করুন।",
+      commonRejectionReasons: [],
+      govtConnectOverview:
+        "অফিশিয়াল সরকারি পোর্টাল খোলার পূর্বে যোগ্যতা ও প্রয়োজনীয় নথিপত্র পর্যালোচনা করতে नागरिकों-কে সহায়তা করার জন্য এই সারসংক্ষেপ GovtConnect দ্বারা তৈরি করা হয়েছে।",
+      faqs: [
+        {
+          question: "বর্তমান শেষ তারিখ এবং সঠিক সুবিধার পরিমাণ কোথায় যাচাই করবেন?",
+          answer:
+            "শেষ তারিখ, স্ল্যাব এবং নির্দেশিকার সত্যতা সর্বদা এই পৃষ্ঠায় প্রদত্ত সরকারি দপ্তরের উৎস থেকে নিশ্চিত করুন।",
+        },
+      ],
+    };
+  }
+  return base;
 }
 
 export function localizeDocumentAssistantData(
