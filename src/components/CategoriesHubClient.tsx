@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Search, Sparkles, X } from "lucide-react";
-import type { DiscoveryCategory } from "@/lib/types";
+import type { DiscoveryCategory, Scheme } from "@/lib/types";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { useApp } from "@/components/AppProvider";
 import { localizeDiscoveryCategory, localizeScheme } from "@/lib/locales/helpers";
@@ -74,7 +74,11 @@ export function CategoriesHubClient({
       matchedCount,
       previewSchemes: previewSchemes.map((s) => ({
         ...s,
-        name: localizeScheme(s as any, language).name || s.name,
+        name:
+          localizeScheme(
+            { scheme_id: s.scheme_id, slug: s.slug, name: s.name } as Scheme,
+            language
+          ).name || s.name,
       })),
     }));
   }, [items, language]);
