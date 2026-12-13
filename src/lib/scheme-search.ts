@@ -648,6 +648,44 @@ const DEFAULT_POPULAR_SUGGESTIONS_HI: SearchSuggestionItem[] = [
   },
 ];
 
+const DEFAULT_POPULAR_SUGGESTIONS_BN: SearchSuggestionItem[] = [
+  {
+    id: "pop-scholarship",
+    kind: "Benefit",
+    label: "বৃত্তি ও শিক্ষার্থী সহায়তা",
+    sublabel: "শিক্ষা অনুদান ও স্টুডেন্ট ক্রেডিট ফিল্টার করুন",
+    queryValue: "Scholarship",
+  },
+  {
+    id: "pop-farmers",
+    kind: "Audience",
+    label: "কৃষক ও কৃষি সহায়তা",
+    sublabel: "কৃষক বন্ধু, PM-KISAN ও ফসল সহায়তা",
+    queryValue: "Farmer",
+  },
+  {
+    id: "pop-health",
+    kind: "Benefit",
+    label: "ক্যাশলেস স্বাস্থ্য বীমা",
+    sublabel: "স্বাস্থ্য সাথী ও আয়ুষ্মান ভারত",
+    queryValue: "Health",
+  },
+  {
+    id: "pop-wb",
+    kind: "Location",
+    label: "পশ্চিমবঙ্গের প্রকল্পসমূহ",
+    sublabel: "রাজ্য ও কলকাতা / হাওড়া প্রকল্প",
+    queryValue: "West Bengal",
+  },
+  {
+    id: "pop-women",
+    kind: "Audience",
+    label: "নারী ও কন্যাশিশু কল্যাণ",
+    sublabel: "কন্যাশ্রী, লক্ষ্মীর ভাণ্ডার ও রূপশ্রী",
+    queryValue: "Women",
+  },
+];
+
 export function buildSearchSuggestions(
   schemes: Scheme[],
   rawQuery: string,
@@ -656,10 +694,13 @@ export function buildSearchSuggestions(
 ): SearchSuggestionItem[] {
   const q = rawQuery.trim();
   if (!q) {
-    return (lang === "hi" ? DEFAULT_POPULAR_SUGGESTIONS_HI : DEFAULT_POPULAR_SUGGESTIONS).slice(
-      0,
-      limit
-    );
+    const popList =
+      lang === "hi"
+        ? DEFAULT_POPULAR_SUGGESTIONS_HI
+        : lang === "bn"
+        ? DEFAULT_POPULAR_SUGGESTIONS_BN
+        : DEFAULT_POPULAR_SUGGESTIONS;
+    return popList.slice(0, limit);
   }
 
   const results: Array<{ item: SearchSuggestionItem; score: number }> = [];
@@ -705,7 +746,12 @@ export function buildSearchSuggestions(
             id: key,
             kind: "Department",
             label: loc.department,
-            sublabel: lang === "hi" ? "सरकारी विभाग से खोजें" : "Search by government department",
+            sublabel:
+              lang === "hi"
+                ? "सरकारी विभाग से खोजें"
+                : lang === "bn"
+                ? "সরকারি দপ্তর অনুযায়ী খুঁজুন"
+                : "Search by government department",
             queryValue: loc.department,
           },
         });
@@ -716,9 +762,11 @@ export function buildSearchSuggestions(
   // 3. Locations (States & Districts)
   for (const st of INDIAN_STATES_AND_UTS) {
     const hiStName = localizeStateName(st.name, "hi");
+    const bnStName = localizeStateName(st.name, "bn");
     if (
       normalizeSearchText(st.name).includes(qNorm) ||
-      normalizeSearchText(hiStName).includes(qNorm)
+      normalizeSearchText(hiStName).includes(qNorm) ||
+      normalizeSearchText(bnStName).includes(qNorm)
     ) {
       const key = `loc:${st.name}`;
       if (!seenLabels.has(key)) {
@@ -730,7 +778,12 @@ export function buildSearchSuggestions(
             id: key,
             kind: "Location",
             label: dispSt,
-            sublabel: lang === "hi" ? "राज्य / केंद्र शासित प्रदेश योजनाएं" : "State / UT scheme coverage",
+            sublabel:
+              lang === "hi"
+                ? "राज्य / केंद्र शासित प्रदेश योजनाएं"
+                : lang === "bn"
+                ? "রাজ্য / কেন্দ্রশাসিত অঞ্চল ভিত্তিক প্রকল্প"
+                : "State / UT scheme coverage",
             queryValue: st.name,
           },
         });
@@ -738,9 +791,11 @@ export function buildSearchSuggestions(
     }
     for (const dist of st.districts) {
       const hiDist = localizeDistrictName(dist, "hi");
+      const bnDist = localizeDistrictName(dist, "bn");
       if (
         normalizeSearchText(dist).includes(qNorm) ||
-        normalizeSearchText(hiDist).includes(qNorm)
+        normalizeSearchText(hiDist).includes(qNorm) ||
+        normalizeSearchText(bnDist).includes(qNorm)
       ) {
         const key = `dist:${dist}`;
         if (!seenLabels.has(key)) {
@@ -753,7 +808,12 @@ export function buildSearchSuggestions(
               id: key,
               kind: "Location",
               label: `${dispDist} (${dispSt})`,
-              sublabel: lang === "hi" ? "जिला कवरेज खोजें" : "Search district coverage",
+              sublabel:
+                lang === "hi"
+                  ? "जिला कवरेज खोजें"
+                  : lang === "bn"
+                  ? "জেলা ভিত্তিক প্রকল্প খুঁজুন"
+                  : "Search district coverage",
               queryValue: dist,
             },
           });
@@ -780,7 +840,12 @@ export function buildSearchSuggestions(
               id: key,
               kind: "Audience",
               label: locAud,
-              sublabel: lang === "hi" ? "लक्षित लाभार्थी समूह" : "Target beneficiary group",
+              sublabel:
+                lang === "hi"
+                  ? "लक्षित लाभार्थी समूह"
+                  : lang === "bn"
+                  ? "লক্ষ্যভুক্ত উপভোক্তা গোষ্ঠী"
+                  : "Target beneficiary group",
               queryValue: locAud,
             },
           });

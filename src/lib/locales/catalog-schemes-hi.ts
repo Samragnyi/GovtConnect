@@ -1343,6 +1343,8 @@ export const CATEGORY_AUDIENCE_HI: Record<string, string> = {
 };
 
 export const OCCUPATION_OPTIONS_HI: Record<string, string> = {
+  Any: "कोई भी व्यवसाय",
+  All: "सभी व्यवसाय",
   Student: "विद्यार्थी / छात्र",
   "Farmer / Agricultural Worker": "किसान / कृषि श्रमिक",
   "Unemployed / Job Seeker": "बेरोजगार / नौकरी के इच्छुक",
@@ -1355,6 +1357,8 @@ export const OCCUPATION_OPTIONS_HI: Record<string, string> = {
 };
 
 export const EDUCATION_OPTIONS_HI: Record<string, string> = {
+  Any: "कोई भी शिक्षा स्तर",
+  All: "सभी शिक्षा स्तर",
   "No Formal Schooling": "कोई औपचारिक स्कूली शिक्षा नहीं",
   "Primary (Class 1-5)": "प्राथमिक (कक्षा 1–5)",
   "Middle / Secondary (Class 6-10)": "माध्यमिक (कक्षा 6–10)",
@@ -1366,12 +1370,21 @@ export const EDUCATION_OPTIONS_HI: Record<string, string> = {
 };
 
 export const SOCIAL_CATEGORY_HI: Record<string, string> = {
+  All: "सभी सामाजिक श्रेणियां",
   General: "सामान्य (General)",
+  "General (All Categories)": "सामान्य (सभी श्रेणियां)",
+  "All (SC/ST/OBC priority where applicable)":
+    "सभी (जहां लागू हो SC/ST/OBC प्राथमिकता)",
+  SC: "अनुसूचित जाति (SC)",
   "SC (Scheduled Caste)": "अनुसूचित जाति (SC)",
+  ST: "अनुसूचित जनजाति (ST)",
   "ST (Scheduled Tribe)": "अनुसूचित जनजाति (ST)",
+  OBC: "अन्य पिछड़ा वर्ग (OBC)",
   "OBC (Other Backward Class)": "अन्य पिछड़ा वर्ग (OBC)",
+  EWS: "आर्थिक रूप से कमजोर वर्ग (EWS)",
   "EWS (Economically Weaker Section)": "आर्थिक रूप से कमजोर वर्ग (EWS)",
   Minority: "अल्पसंख्यक (Minority)",
+  PwD: "दिव्यांगजन (PwD)",
   "Prefer not to specify": "बताना नहीं चाहते",
 };
 
@@ -1432,6 +1445,13 @@ export const BENEFIT_TYPES_HI: Record<string, string> = {
   Healthcare: "स्वास्थ्य / बीमा",
   Skill: "कौशल / प्रशिक्षण",
   Housing: "आवास / ऋण",
+  cash_transfer: "प्रत्यक्ष नकद सहायता व पेंशन",
+  scholarship: "छात्रवृत्ति एवं शैक्षणिक वृत्ति",
+  loan_credit: "रियायती ऋण एवं क्रेडिट",
+  health_cover: "कैशलेस स्वास्थ्य बीमा",
+  housing_subsidy: "आवास अनुदान व सब्सिडी",
+  skill_training: "कौशल प्रशिक्षण व आजीविका",
+  assistive_aid: "सहायक उपकरण व दिव्यांग सहायता",
 };
 
 export const TARGET_BENEFICIARY_FILTERS_HI: Record<string, string> = {
@@ -1442,6 +1462,14 @@ export const TARGET_BENEFICIARY_FILTERS_HI: Record<string, string> = {
   "Senior Citizen": "वरिष्ठ नागरिक (60+)",
   "Persons with Disability": "दिव्यांगजन (PwD)",
   Entrepreneur: "उद्यमी / स्वयं सहायता समूह",
+  students: "विद्यार्थी / छात्र",
+  women_girls: "महिलाएं एवं बालिकाएं",
+  farmers: "किसान एवं कृषि परिवार",
+  senior_citizens: "वरिष्ठ नागरिक (60+)",
+  youth_jobseekers: "युवा एवं रोजगार चाहने वाले",
+  pwd: "दिव्यांगजन (PwD)",
+  entrepreneurs_shg: "उद्यमी एवं स्वयं सहायता समूह (SHG)",
+  low_income_housing: "कम आय वाले / आवास इच्छुक परिवार",
 };
 
 export const VERIFICATION_STATUS_HI: Record<string, string> = {
@@ -1461,6 +1489,7 @@ export const LIFECYCLE_STATUS_HI: Record<string, string> = {
 export const GOVERNMENT_LEVEL_HI: Record<string, string> = {
   Central: "केंद्र सरकार",
   State: "राज्य सरकार",
+  District: "जिला प्रशासन",
   Local: "स्थानीय प्रशासन",
 };
 

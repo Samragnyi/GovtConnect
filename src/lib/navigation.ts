@@ -126,28 +126,28 @@ export function writeEntryUiStateMap(
 
 export function getFallbackDestination(pathname: string): {
   href: string;
-  label: string;
+  labelKey: string;
 } {
   if (pathname.startsWith("/schemes/")) {
-    return { href: "/schemes", label: "Explore Schemes" };
+    return { href: "/schemes", labelKey: "navigation.exploreSchemes" };
   }
   if (pathname.startsWith("/categories/")) {
-    return { href: "/categories", label: "Categories" };
+    return { href: "/categories", labelKey: "navigation.categories" };
   }
   if (pathname.startsWith("/states/")) {
-    return { href: "/states", label: "State Explorer" };
+    return { href: "/states", labelKey: "navigation.stateExplorer" };
   }
   if (pathname.startsWith("/services/")) {
-    return { href: "/services", label: "Government Services" };
+    return { href: "/services", labelKey: "navigation.services" };
   }
   if (pathname.startsWith("/admin/")) {
-    return { href: "/admin", label: "Admin Dashboard" };
+    return { href: "/admin", labelKey: "navigation.adminAndReview" };
   }
   if (pathname.startsWith("/eligibility/")) {
-    return { href: "/eligibility", label: "Eligibility Checker" };
+    return { href: "/eligibility", labelKey: "navigation.eligibilityChecker" };
   }
   if (pathname.startsWith("/onboarding")) {
-    return { href: "/dashboard", label: "Dashboard" };
+    return { href: "/dashboard", labelKey: "navigation.dashboard" };
   }
-  return { href: "/", label: "Homepage" };
+  return { href: "/", labelKey: "navigation.home" };
 }

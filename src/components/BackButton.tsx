@@ -29,7 +29,9 @@ export function BackButton({
 
   const ariaLabel = canGoBackInternal
     ? ui.common.backToPrev
-    : translate("common.backToDestination", { destination: fallback.label });
+    : translate("common.backToDestination", {
+        destination: translate(fallback.labelKey),
+      });
 
   return (
     <button

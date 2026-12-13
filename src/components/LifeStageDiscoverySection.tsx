@@ -28,7 +28,7 @@ export function LifeStageDiscoverySection({
   initialResidence?: string;
   compact?: boolean;
 }) {
-  const { language, t } = useApp();
+  const { language, t, ui } = useApp();
   const [ageInput, setAgeInput] = useState<string>(
     initialAge !== null && !Number.isNaN(initialAge) ? String(initialAge) : ""
   );
@@ -78,67 +78,37 @@ export function LifeStageDiscoverySection({
   const circumstanceToggles = [
     {
       id: "student",
-      label:
-        language === "hi"
-          ? "छात्र / विद्यार्थी"
-          : language === "bn"
-          ? "ছাত্র / ছাত্রী"
-          : "Student",
+      label: ui.homepage.lifeStageStudent,
       active: isStudent,
       toggle: () => setIsStudent((v) => !v),
     },
     {
       id: "woman",
-      label:
-        language === "hi"
-          ? "महिला / परिवार"
-          : language === "bn"
-          ? "নারী / পরিবার"
-          : "Woman / Family",
+      label: ui.homepage.lifeStageWoman,
       active: isWoman,
       toggle: () => setIsWoman((v) => !v),
     },
     {
       id: "farmer",
-      label:
-        language === "hi"
-          ? "किसान"
-          : language === "bn"
-          ? "কৃষক"
-          : "Farmer",
+      label: ui.homepage.lifeStageFarmer,
       active: isFarmer,
       toggle: () => setIsFarmer((v) => !v),
     },
     {
       id: "entrepreneur",
-      label:
-        language === "hi"
-          ? "स्वरोजगार / व्यवसाय"
-          : language === "bn"
-          ? "উদ্যোক্তা / স্বনির্ভর"
-          : "Self-Employed / SHG",
+      label: ui.homepage.lifeStageEntrepreneur,
       active: isEntrepreneur,
       toggle: () => setIsEntrepreneur((v) => !v),
     },
     {
       id: "rural",
-      label:
-        language === "hi"
-          ? "ग्रामीण निवासी"
-          : language === "bn"
-          ? "গ্রামীণ বাসিন্দা"
-          : "Rural Resident",
+      label: ui.homepage.lifeStageRural,
       active: isRural,
       toggle: () => setIsRural((v) => !v),
     },
     {
       id: "disability",
-      label:
-        language === "hi"
-          ? "दिव्यांगजन"
-          : language === "bn"
-          ? "বিশেষভাবে সক্ষম"
-          : "Person with Disability",
+      label: ui.homepage.lifeStageDisability,
       active: hasDisability,
       toggle: () => setHasDisability((v) => !v),
     },
@@ -157,9 +127,7 @@ export function LifeStageDiscoverySection({
         <div className="space-y-1.5 max-w-3xl">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8]">
             <Compass className="h-4 w-4" aria-hidden="true" />
-            <span>
-              {language === "hi" ? "जीवन-चरण खोज" : "Life-Stage Discovery"}
-            </span>
+            <span>{ui.homepage.lifeStageKicker}</span>
           </div>
           <h2
             id="life-stage-discovery-heading"
@@ -272,7 +240,7 @@ export function LifeStageDiscoverySection({
                 href={rec.eligibilityHref}
                 className="text-xs font-medium text-slate-600 hover:text-[#0F2744]"
               >
-                {language === "hi" ? "पात्रता नियम" : "Check Rules"}
+                {ui.homepage.lifeStageCheckRules}
               </Link>
             </div>
           </article>

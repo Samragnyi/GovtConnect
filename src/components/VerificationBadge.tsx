@@ -72,24 +72,22 @@ export function LevelBadge({ level }: { level: GovernmentLevel }) {
 }
 
 export function SchemeStatusBadge({ status }: { status: SchemeStatus }) {
-  const { language } = useApp();
-  const pick = (en: string, hi: string, bn: string) =>
-    language === "hi" ? hi : language === "bn" ? bn : en;
+  const { ui } = useApp();
   const map: Record<SchemeStatus, { label: string; cls: string }> = {
     active: {
-      label: pick("Active", "सक्रिय", "সক্রিয়"),
+      label: ui.schemes.statusActive,
       cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
     },
     upcoming: {
-      label: pick("Upcoming", "आगामी", "আসন্ন"),
+      label: ui.schemes.statusUpcoming,
       cls: "bg-blue-50 text-blue-700 border-blue-200",
     },
     closed: {
-      label: pick("Closed", "बंद", "বন্ধ"),
+      label: ui.schemes.statusClosed,
       cls: "bg-slate-100 text-slate-600 border-slate-200",
     },
     under_review: {
-      label: pick("Under Review", "समीक्षाधीन", "পর্যালোচনাধীন"),
+      label: ui.schemes.statusUnderReview,
       cls: "bg-amber-50 text-amber-800 border-amber-200",
     },
   };

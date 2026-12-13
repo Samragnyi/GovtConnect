@@ -62,8 +62,13 @@ import {
 } from "@/lib/locales/places-hi";
 import {
   DISTRICT_NAMES_BN,
+  FACILITY_TYPE_LABELS_BN,
   OPTION_MAPS_BN,
+  PILOT_STATUS_BN,
+  REGION_NAMES_BN,
   STATE_NAMES_BN,
+  STATE_OVERVIEW_CAPITAL_BN,
+  STATE_TYPE_BN,
 } from "@/lib/locales/shared-bn";
 
 export function localizeScheme(scheme: Scheme, lang: SupportedLanguage): Scheme {
@@ -363,6 +368,26 @@ export function localizeStateProfile(
   meta: StateExplorerMeta,
   lang: SupportedLanguage
 ): StateExplorerMeta {
+  if (lang === "bn") {
+    const bnName = STATE_NAMES_BN[meta.name] || meta.name;
+    const bnType = STATE_TYPE_BN[meta.type] || meta.type;
+    const bnRegion = REGION_NAMES_BN[meta.region] || meta.region;
+    const bnPilot = PILOT_STATUS_BN[meta.pilotStatus] || meta.pilotStatus;
+    const bnCapital = STATE_OVERVIEW_CAPITAL_BN[meta.slug] || meta.capital;
+    return {
+      ...meta,
+      name: bnName,
+      type: bnType as StateExplorerMeta["type"],
+      region: bnRegion as StateExplorerMeta["region"],
+      capital: bnCapital,
+      pilotStatus: bnPilot as StateExplorerMeta["pilotStatus"],
+      officialPortalLabel: `${bnName} সরকারি পোর্টাল`,
+      overview:
+        meta.slug === "west-bengal"
+          ? "পশ্চিমবঙ্গের ২৩টি জেলা, বাংলা সহায়তা কেন্দ্র (BSK) এবং রাজ্য-নির্দিষ্ট সামাজিক সুরক্ষা, শিক্ষা ও স্বাস্থ্য প্রকল্পের পূর্ণাঙ্গ তালিকা।"
+          : `${bnName}-এ প্রযোজ্য সর্বভারতীয় কেন্দ্রীয় প্রকল্প এবং রাজ্য স্তরের প্রধান সরকারি পোর্টাল ও সহায়তাকেন্দ্র দেখুন।`,
+    };
+  }
   if (lang !== "hi") return meta;
   const hiMeta = STATE_OVERVIEW_HI[meta.slug];
   return {
@@ -441,8 +466,9 @@ export function localizeFacilityTypeLabel(
   fallback: string,
   lang: SupportedLanguage
 ): string {
-  if (lang !== "hi") return fallback;
-  return FACILITY_TYPE_LABELS_HI[cat] || fallback;
+  if (lang === "hi") return FACILITY_TYPE_LABELS_HI[cat] || fallback;
+  if (lang === "bn") return FACILITY_TYPE_LABELS_BN[cat] || fallback;
+  return fallback;
 }
 
 export function localizeOption(

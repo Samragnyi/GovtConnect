@@ -1,4 +1,7 @@
+"use client";
+
 import React from "react";
+import { useApp } from "@/components/AppProvider";
 
 /**
  * Bespoke clean civic vector illustrations for every category landing page.
@@ -14,13 +17,14 @@ export function CategoryIllustration({
   title: string;
   className?: string;
 }) {
+  const { translate } = useApp();
   const key = (illustrationKey || "civic").toLowerCase();
 
   return (
     <div
       className={`relative overflow-hidden rounded-xl border border-blue-100 bg-[#F5F9FF] flex items-center justify-center p-4 ${className}`}
       role="img"
-      aria-label={`${title} civic illustration`}
+      aria-label={translate("categories.illustrationAlt", { title })}
     >
       <svg
         viewBox="0 0 320 180"

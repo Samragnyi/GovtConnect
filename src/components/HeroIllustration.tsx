@@ -3,8 +3,10 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import heroCitizenImg from "@/assets/images/hero_citizen_benefits_1796748441287.jpg";
+import { useApp } from "@/components/AppProvider";
 
 export function HeroIllustration() {
+  const { ui } = useApp();
   const [failed, setFailed] = useState(false);
 
   if (failed) {
@@ -14,7 +16,7 @@ export function HeroIllustration() {
           viewBox="0 0 360 220"
           className="w-full max-w-sm h-auto"
           role="img"
-          aria-label="Illustration of Indian citizens connecting with verified government schemes"
+          aria-label={ui.homepage.heroFallbackIllustrationLabel}
         >
           <rect x="20" y="30" width="110" height="150" rx="12" fill="#FFFFFF" stroke="#BFDBFE" strokeWidth="1.5" />
           <circle cx="75" cy="70" r="18" fill="#DBEAFE" />
@@ -40,7 +42,7 @@ export function HeroIllustration() {
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-[#EFF6FF] lg:h-full">
       <Image
         src={heroCitizenImg}
-        alt="Diverse Indian citizens—a student, farmer, senior citizen, and mother with child—connecting to verified government portals and benefits"
+        alt={ui.homepage.heroImageAlt}
         priority
         onError={() => setFailed(true)}
         className="h-full w-full object-cover aspect-[4/3]"

@@ -38,8 +38,7 @@ interface ChatTurn {
 }
 
 export function FloatingAssistant() {
-  const { language, isClientHydrated, t, ui, notify } = useApp();
-  const hi = language === "hi";
+  const { language, isClientHydrated, t, ui, notify, translate } = useApp();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -93,7 +92,7 @@ export function FloatingAssistant() {
           text:
             data.reply ||
             data.error ||
-            (hi ? "अभी उत्तर उपलब्ध नहीं हो सका।" : "Unable to respond right now."),
+            ui.chatbot.fallbackErrorReply,
           speechSummary: data.speechSummary,
           language: data.language || language,
           schemes: data.matchedSchemes,
@@ -193,12 +192,12 @@ export function FloatingAssistant() {
               <MessageSquareText className="h-4 w-4 text-sky-300" aria-hidden="true" />
               <div>
                 <p className="text-sm font-semibold leading-none">
-                  {hi ? "GovtConnect वॉयस AI" : "GovtConnect Voice AI"}
+                  {ui.chatbot.widgetTitle}
                 </p>
                 <p className="text-[11px] text-sky-200 mt-0.5">
-                  {hi
-                    ? "HI · सत्यापित योजना सूची पर आधारित"
-                    : `${language.toUpperCase()} · Grounded in scheme catalog`}
+                  {translate("chatbot.groundedSubtitle", {
+                    lang: language.toUpperCase(),
+                  })}
                 </p>
               </div>
             </div>
@@ -209,7 +208,7 @@ export function FloatingAssistant() {
                 title={ui.chatbot.openFullAssistant}
                 className="text-xs text-sky-200 hover:text-white inline-flex items-center gap-1"
               >
-                {hi ? "पूर्ण पृष्ठ" : language === "bn" ? "সম্পূর্ণ" : "Full"}
+                {ui.chatbot.fullPageLink}
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </Link>
               <button

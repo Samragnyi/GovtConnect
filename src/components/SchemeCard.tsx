@@ -78,11 +78,17 @@ export function SchemeCard({
   };
   view?: "grid" | "list";
 }) {
-  const { savedIds, compareIds, toggleSave, toggleCompare, notify, language, ui } =
-    useApp();
+  const {
+    savedIds,
+    compareIds,
+    toggleSave,
+    toggleCompare,
+    notify,
+    language,
+    ui,
+    translate,
+  } = useApp();
   const [copied, setCopied] = useState(false);
-  const pick = (en: string, hiText: string, bnText: string) =>
-    language === "hi" ? hiText : language === "bn" ? bnText : en;
 
   const locScheme = useMemo(
     () => localizeScheme(scheme, language),
@@ -165,16 +171,10 @@ export function SchemeCard({
     setTimeout(() => setCopied(false), 2000);
     notify(
       copiedOk
-        ? pick(
-            `Share link copied for ${locScheme.name}.`,
-            `${locScheme.name} का लिंक कॉपी हो गया।`,
-            `${locScheme.name}-এর লিংক কপি হয়েছে।`
-          )
-        : pick(
-            `Ready to share: ${shareUrl}`,
-            `साझा करने के लिए तैयार: ${shareUrl}`,
-            `শেয়ার করার জন্য প্রস্তুত: ${shareUrl}`
-          ),
+        ? translate("notifications.shareLinkCopiedFor", {
+            name: locScheme.name,
+          })
+        : translate("notifications.readyToShareUrl", { url: shareUrl }),
       "success"
     );
   }
@@ -189,18 +189,16 @@ export function SchemeCard({
       : "text-amber-800";
 
   const labels = {
-    mainBenefit: pick(
-      `Main Benefit (${benefitInfo.primaryLabel})`,
-      `मुख्य लाभ (${benefitInfo.primaryLabel})`,
-      `মূল সুবিধা (${benefitInfo.primaryLabel})`
-    ),
+    mainBenefit: translate("schemes.mainBenefitWithType", {
+      type: benefitInfo.primaryLabel,
+    }),
     targetBeneficiaries: ui.schemes.targetBeneficiaries,
-    locationCoverage: pick("Location Coverage", "क्षेत्रीय कवरेज", "এলাকাভিত্তিক পরিধি"),
-    coveragePrefix: pick("Coverage:", "क्षेत्र:", "পরিধি:"),
-    appAvailability: pick("Application Availability", "आवेदन उपलब्धता", "আবেদনের প্রাপ্যতা"),
-    added: pick("Added", "शामिल", "যুক্ত হয়েছে"),
-    share: pick("Share", "साझा करें", "শেয়ার করুন"),
-    copied: pick("Copied", "कॉपी हुआ", "কপি হয়েছে"),
+    locationCoverage: ui.schemes.locationCoverage,
+    coveragePrefix: ui.schemes.coveragePrefix,
+    appAvailability: ui.schemes.appAvailability,
+    added: ui.schemes.added,
+    share: ui.schemes.share,
+    copied: ui.schemes.copied,
   };
 
   if (view === "list") {
@@ -357,7 +355,9 @@ export function SchemeCard({
                 <button
                   type="button"
                   onClick={handleShare}
-                  aria-label={`${labels.share} ${locScheme.name}`}
+                  aria-label={translate("schemes.shareSchemeAria", {
+                    name: locScheme.name,
+                  })}
                   className="min-h-[36px] inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   {copied ? (
@@ -486,7 +486,11 @@ export function SchemeCard({
             type="button"
             onClick={() => toggleSave(scheme.scheme_id)}
             aria-pressed={isSaved}
-            aria-label={isSaved ? `${ui.common.saved} ${locScheme.name}` : `${ui.common.save} ${locScheme.name}`}
+            aria-label={
+              isSaved
+                ? translate("schemes.savedSchemeAria", { name: locScheme.name })
+                : translate("schemes.saveSchemeAria", { name: locScheme.name })
+            }
             className={`min-h-[36px] inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               isSaved
                 ? "border-blue-200 bg-[#F5F9FF] text-[#1D4ED8]"
@@ -505,7 +509,9 @@ export function SchemeCard({
             type="button"
             onClick={() => toggleCompare(scheme.scheme_id)}
             aria-pressed={isCompared}
-            aria-label={`${ui.common.compare} ${locScheme.name}`}
+            aria-label={translate("schemes.compareSchemeAria", {
+              name: locScheme.name,
+            })}
             className={`min-h-[36px] inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               isCompared
                 ? "border-blue-200 bg-[#F5F9FF] text-[#1D4ED8]"
@@ -519,7 +525,9 @@ export function SchemeCard({
           <button
             type="button"
             onClick={handleShare}
-            aria-label={`${labels.share} ${locScheme.name}`}
+            aria-label={translate("schemes.shareSchemeAria", {
+              name: locScheme.name,
+            })}
             className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap cursor-pointer"
           >
             {copied ? (
@@ -537,7 +545,9 @@ export function SchemeCard({
               href={scheme.official_url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label={`${ui.common.sourceLabel}: ${locScheme.name}`}
+              aria-label={translate("schemes.sourceLinkAria", {
+                name: locScheme.name,
+              })}
               className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-[#1D4ED8] whitespace-nowrap"
             >
               <span>{ui.common.sourceLabel}</span>

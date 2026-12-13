@@ -65,6 +65,8 @@ export function StateDiscoverySection({
 }) {
   const {
     language,
+    ui,
+    translate,
     isClientHydrated,
     currentNavId,
     getEntryPageState,
@@ -141,9 +143,7 @@ export function StateDiscoverySection({
           href="/states"
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
         >
-          {language === "hi"
-            ? "पूर्ण राज्य एवं जिला एक्सप्लोरर खोलें"
-            : "Open full State & District Explorer"}
+          <span>{ui.homepage.stateDiscoveryOpenExplorer}</span>
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </div>
@@ -153,14 +153,10 @@ export function StateDiscoverySection({
         <div className="lg:col-span-6 rounded-xl border border-slate-200 bg-white p-5 sm:p-6 flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              {language === "hi"
-                ? "इंटरैक्टिव भारत राज्य मानचित्र"
-                : "Interactive India State Map"}
+              {ui.homepage.stateDiscoveryMapTitle}
             </span>
             <span className="text-xs text-slate-500">
-              {language === "hi"
-                ? "मानचित्र में किसी राज्य पर क्लिक करें या सूची से चुनें"
-                : "Click any state tile or choose from the list"}
+              {ui.homepage.stateDiscoveryMapHint}
             </span>
           </div>
 
@@ -169,14 +165,14 @@ export function StateDiscoverySection({
               viewBox="0 0 390 385"
               className="w-full h-auto max-h-[380px] mx-auto"
               role="group"
-              aria-label={
-                language === "hi"
-                  ? "भारतीय राज्यों और केंद्र शासित प्रदेशों का इंटरैक्टिव मानचित्र"
-                  : "Interactive map of Indian States and Union Territories"
-              }
+              aria-label={ui.homepage.stateDiscoveryMapAria}
             >
               {INDIA_MAP_NODES.map((node) => {
                 const active = selectedState === node.state;
+                const localizedNodeState = localizeStateName(
+                  node.state,
+                  language
+                );
                 return (
                   <g
                     key={node.state}
@@ -189,7 +185,9 @@ export function StateDiscoverySection({
                     }}
                     role="button"
                     tabIndex={0}
-                    aria-label={`Select ${localizeStateName(node.state, language)}`}
+                    aria-label={translate("homepage.stateDiscoverySelectAria", {
+                      state: localizedNodeState,
+                    })}
                     aria-pressed={active}
                     className="cursor-pointer focus:outline-none"
                   >
@@ -234,19 +232,15 @@ export function StateDiscoverySection({
           <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-slate-600">
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-3 w-3 rounded bg-[#1D4ED8]" aria-hidden="true" />
-              {language === "hi" ? "चयनित राज्य" : "Selected State"}
+              {ui.homepage.stateDiscoverySelectedState}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-3 w-3 rounded bg-[#DBEAFE] border border-[#2563EB]" aria-hidden="true" />
-              {language === "hi"
-                ? "पश्चिम बंगाल पायलट (गहन कवरेज)"
-                : "West Bengal Pilot (Deep Coverage)"}
+              {ui.homepage.stateDiscoveryPilotLabel}
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="inline-block h-3 w-3 rounded bg-white border border-slate-300" aria-hidden="true" />
-              {language === "hi"
-                ? "केंद्रीय + राज्य कवरेज विस्तार"
-                : "Central + Expanding State Coverage"}
+              {ui.homepage.stateDiscoveryExpandingLabel}
             </span>
           </div>
         </div>
@@ -259,9 +253,7 @@ export function StateDiscoverySection({
                 htmlFor="home-state-selector"
                 className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2"
               >
-                {language === "hi"
-                  ? "राज्य या केंद्र शासित प्रदेश चुनें (सभी 28 राज्य + 8 केंद्र शासित प्रदेश)"
-                  : "Select State or Union Territory (All 28 States + 8 UTs)"}
+                {ui.homepage.stateDiscoverySelectPrompt}
               </label>
               <select
                 id="home-state-selector"
@@ -273,12 +265,8 @@ export function StateDiscoverySection({
                   <option key={s.code} value={s.name}>
                     {localizeStateName(s.name, language)} (
                     {s.type === "Union Territory"
-                      ? language === "hi"
-                        ? "केंद्र शासित प्रदेश"
-                        : "UT"
-                      : language === "hi"
-                      ? "राज्य"
-                      : "State"}
+                      ? ui.common.utShort
+                      : ui.common.stateShort}
                     )
                   </option>
                 ))}
@@ -310,20 +298,20 @@ export function StateDiscoverySection({
                 </h3>
                 <span className="text-xs font-medium text-slate-500 tabular-nums">
                   {matchingSchemes.stateSpecific.length}{" "}
-                  {language === "hi" ? "राज्य/जिला" : "State/District"} ·{" "}
+                  {ui.homepage.stateDiscoveryStateDistrictLabel} ·{" "}
                   {matchingSchemes.central.length}{" "}
-                  {language === "hi" ? "केंद्रीय योजनाएं" : "Central Schemes"}
+                  {ui.homepage.stateDiscoveryCentralSchemesLabel}
                 </span>
               </div>
 
               <p className="text-xs text-slate-600 mb-4">
                 {stateInfo?.pilotStatus === "Pilot Region (Deep Coverage)"
-                  ? language === "hi"
-                    ? `पश्चिम बंगाल के सभी ${stateInfo.districts.length} जिलों में गहन पायलट कवरेज सक्रिय है, जिसमें बांग्ला सहायता केंद्र (BSK) और राज्य कल्याणकारी योजनाएं शामिल हैं।`
-                    : `Deep pilot coverage active across all ${stateInfo.districts.length} districts of West Bengal, including Bangla Sahayata Kendras (BSK) and state welfare programs.`
-                  : language === "hi"
-                  ? `${localizedSelectedStateName} में लागू केंद्रीय सरकारी योजनाएं प्रदर्शित की जा रही हैं। ${localizedSelectedStateName} के लिए राज्य-विशिष्ट योजना निर्देशिका विस्तारित की जा रही है।`
-                  : `Showing Central Government schemes applicable in ${selectedState}. State-specific scheme directory for ${selectedState} is expanding.`}
+                  ? translate("homepage.stateDiscoveryWbDeepText", {
+                      count: stateInfo.districts.length,
+                    })
+                  : translate("homepage.stateDiscoveryOtherStateText", {
+                      state: localizedSelectedStateName,
+                    })}
               </p>
 
               <ul className="divide-y divide-slate-100 border-t border-b border-slate-100">
@@ -348,7 +336,10 @@ export function StateDiscoverySection({
                             href={s.official_url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            aria-label={`Official portal for ${s.name}`}
+                            aria-label={translate(
+                              "homepage.stateDiscoveryPortalAria",
+                              { name: s.name }
+                            )}
                             className="text-slate-400 hover:text-[#1D4ED8] p-1"
                           >
                             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -358,7 +349,7 @@ export function StateDiscoverySection({
                           href={`/schemes/${s.slug}`}
                           className="text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap"
                         >
-                          {language === "hi" ? "विवरण →" : "Details →"}
+                          {ui.homepage.stateDiscoveryDetailsArrow}
                         </Link>
                       </div>
                     </li>
@@ -373,22 +364,22 @@ export function StateDiscoverySection({
               href={`/states/${selectedState.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`}
               className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
             >
-              {language === "hi"
-                ? `${localizedSelectedStateName} पृष्ठ खोलें`
-                : `Open ${selectedState} Page`}
+              {translate("homepage.stateDiscoveryOpenStatePage", {
+                state: localizedSelectedStateName,
+              })}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
               href={`/schemes?state=${encodeURIComponent(selectedState)}`}
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-[#0F2744] hover:bg-slate-50 transition-colors whitespace-nowrap"
             >
-              {language === "hi" ? "योजनाएं देखें" : "Browse Schemes"}
+              {ui.homepage.stateDiscoveryBrowseSchemes}
             </Link>
             <Link
               href={`/eligibility?state=${encodeURIComponent(selectedState)}`}
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-[#0F2744] hover:bg-slate-50 transition-colors whitespace-nowrap"
             >
-              {language === "hi" ? "पात्रता जांचें" : "Check Eligibility"}
+              {ui.homepage.stateDiscoveryCheckEligibility}
             </Link>
           </div>
         </div>
