@@ -6,13 +6,13 @@ import { Accessibility, CheckCircle2, Eye, Mic, Search, Sparkles } from "lucide-
 import { useApp } from "@/components/AppProvider";
 
 export function SimplifiedModeBar() {
-  const { simplifiedMode, setSimplifiedMode, t } = useApp();
+  const { simplifiedMode, setSimplifiedMode, t, ui } = useApp();
 
   if (!simplifiedMode) return null;
 
   return (
     <section
-      aria-label="Simplified Accessibility Navigation Bar"
+      aria-label={ui.common.simplifiedNavBarLabel}
       className="border-b-2 border-[#0F2744] bg-[#EFF6FF] text-[#0F2744]"
     >
       <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8 flex flex-col lg:flex-row lg:items-center justify-between gap-3">

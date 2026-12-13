@@ -1,8 +1,57 @@
-import { UI_EN, type FullUiDictionary } from "@/lib/locales/ui-en";
-import { UI_HI } from "@/lib/locales/ui-hi";
+import {
+  DEFAULT_LANGUAGE,
+  LANGUAGE_COOKIE_NAME,
+  LANGUAGE_LOCALE_MAP,
+  LANGUAGE_STORAGE_KEY,
+  SUPPORTED_LANGUAGES,
+  UI_DICTIONARIES,
+  createTranslator,
+  formatCurrencyInr,
+  formatDate,
+  formatNumber,
+  getDictionary,
+  getLocaleTag,
+  isSupportedLanguage,
+  normalizeLanguage,
+  translate,
+  translatePlural,
+  type BoundTranslator,
+  type DictionaryMap,
+  type FullUiDictionary,
+  type PluralForms,
+  type SupportedLanguage,
+  type TranslationKey,
+  type TranslationVars,
+} from "@/lib/locales";
 
-export type SupportedLanguage = "en" | "hi" | "bn";
-export type { FullUiDictionary };
+export type {
+  BoundTranslator,
+  DictionaryMap,
+  FullUiDictionary,
+  PluralForms,
+  SupportedLanguage,
+  TranslationKey,
+  TranslationVars,
+};
+
+export {
+  DEFAULT_LANGUAGE,
+  LANGUAGE_COOKIE_NAME,
+  LANGUAGE_LOCALE_MAP,
+  LANGUAGE_STORAGE_KEY,
+  SUPPORTED_LANGUAGES,
+  UI_DICTIONARIES,
+  createTranslator,
+  formatCurrencyInr,
+  formatDate,
+  formatNumber,
+  getDictionary,
+  getLocaleTag,
+  isSupportedLanguage,
+  normalizeLanguage,
+  translate,
+  translatePlural,
+};
 
 export const LANGUAGE_OPTIONS: Array<{
   code: SupportedLanguage;
@@ -20,7 +69,7 @@ export function getSpeechLocale(lang: SupportedLanguage): string {
 }
 
 export function getUi(lang: SupportedLanguage): FullUiDictionary {
-  return lang === "hi" ? UI_HI : UI_EN;
+  return getDictionary(lang);
 }
 
 export interface HomeTranslations {

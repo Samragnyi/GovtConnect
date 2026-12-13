@@ -4,6 +4,7 @@ import {
   Public_Sans,
   JetBrains_Mono,
   Noto_Sans_Devanagari,
+  Noto_Sans_Bengali,
 } from "next/font/google";
 import "./globals.css";
 import { AppProvider } from "@/components/AppProvider";
@@ -14,6 +15,7 @@ import { BackBar } from "@/components/BackButton";
 import { SimplifiedModeBar } from "@/components/SimplifiedModeBar";
 import { TelemetryReporter } from "@/components/TelemetryReporter";
 import { SkipLink } from "@/components/SkipLink";
+import { getServerLanguage } from "@/lib/locales/server";
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-display",
@@ -36,6 +38,12 @@ const jetbrainsMono = JetBrains_Mono({
 const notoDevanagari = Noto_Sans_Devanagari({
   variable: "--font-devanagari",
   subsets: ["devanagari", "latin"],
+  weight: ["400", "500", "600", "700"],
+});
+
+const notoBengali = Noto_Sans_Bengali({
+  variable: "--font-bengali",
+  subsets: ["bengali", "latin"],
   weight: ["400", "500", "600", "700"],
 });
 
@@ -70,18 +78,20 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const initialLanguage = await getServerLanguage();
+
   return (
     <html
-      lang="en"
-      className={`${plusJakarta.variable} ${publicSans.variable} ${jetbrainsMono.variable} ${notoDevanagari.variable} h-full antialiased`}
+      lang={initialLanguage}
+      className={`${plusJakarta.variable} ${publicSans.variable} ${jetbrainsMono.variable} ${notoDevanagari.variable} ${notoBengali.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#F7FAFC] text-[#0F2744]">
-        <AppProvider>
+        <AppProvider initialLanguage={initialLanguage}>
           <SkipLink />
           <Navbar />
           <main id="main-content" className="flex-1">

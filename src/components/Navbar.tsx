@@ -54,8 +54,7 @@ export function Navbar() {
 
   const displayName = user?.full_name?.trim() || ui.nav.citizenFallback;
   const firstName = displayName.split(" ")[0] || displayName;
-  const welcomePrefix =
-    language === "hi" ? "स्वागत है, " : language === "bn" ? "স্বাগতম, " : "Welcome, ";
+  const welcomePrefix = ui.nav.welcomePrefix;
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
@@ -70,14 +69,14 @@ export function Navbar() {
               <ShieldCheck className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="font-display text-lg font-bold tracking-tight text-[#0F2744]">
-              GovtConnect
+              {ui.common.brandName}
             </span>
           </Link>
 
           {/* Zone 2: Clean Single-Line Navigation Links */}
           <nav
             className="hidden xl:flex items-center gap-6"
-            aria-label={language === "hi" ? "मुख्य नेविगेशन" : "Primary Navigation"}
+            aria-label={ui.nav.primaryNavigation}
           >
             {navLinks.map((item) => {
               const active = !item.href.includes("#") && isActive(item.href);
@@ -227,7 +226,7 @@ export function Navbar() {
       {mobileOpen && (
         <nav
           id="mobile-nav-drawer"
-          aria-label={language === "hi" ? "मोबाइल नेविगेशन" : "Mobile Navigation"}
+          aria-label={ui.nav.mobileNavigation}
           className="xl:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3"
         >
           {!authLoading && user && (

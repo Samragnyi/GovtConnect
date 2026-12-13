@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
-import { useApp } from "@/components/AppProvider";
+import { useTranslation } from "@/lib/useTranslation";
 
 export function Footer() {
-  const { ui, language } = useApp();
-  const hi = language === "hi";
+  const { ui } = useTranslation();
 
   return (
     <footer className="mt-auto border-t border-slate-200 bg-white text-slate-600">
@@ -62,7 +61,7 @@ export function Footer() {
 
           <div className="md:col-span-3">
             <h3 className="font-display text-xs font-semibold uppercase tracking-wider text-[#0F2744] mb-3.5">
-              {hi ? "नागरिक कार्यक्षेत्र" : "Citizen Workspace"}
+              {ui.footer.citizenWorkspaceHeading}
             </h3>
             <ul className="space-y-2.5 text-sm">
               <li>
@@ -77,7 +76,7 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/applications" className="hover:text-[#1D4ED8] transition-colors">
-                  {hi ? "आवेदन ट्रैकर" : "Application Tracker"}
+                  {ui.footer.applicationTracker}
                 </Link>
               </li>
               <li>
@@ -100,12 +99,12 @@ export function Footer() {
             <ul className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
               <li>
                 <Link href="/#about-us" className="hover:text-[#1D4ED8] transition-colors">
-                  {hi ? "परिचय" : "About"}
+                  {ui.footer.aboutLink}
                 </Link>
               </li>
               <li>
                 <Link href="/support" className="hover:text-[#1D4ED8] transition-colors">
-                  {hi ? "संपर्क" : "Contact"}
+                  {ui.footer.contactLink}
                 </Link>
               </li>
               <li>

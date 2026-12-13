@@ -13,11 +13,22 @@ import React, {
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { User, UserProfile } from "@/lib/types";
 import {
+  DEFAULT_LANGUAGE,
+  LANGUAGE_COOKIE_NAME,
+  LANGUAGE_STORAGE_KEY,
   TRANSLATIONS,
+  createTranslator,
+  getLocaleTag,
   getUi,
+  isSupportedLanguage,
+  normalizeLanguage,
+  translate as translateKey,
   type FullUiDictionary,
   type HomeTranslations,
+  type PluralForms,
   type SupportedLanguage,
+  type TranslationKey,
+  type TranslationVars,
 } from "@/lib/i18n";
 import {
   type NavEntry,
@@ -50,9 +61,27 @@ interface AppContextValue {
   savedIds: string[];
   compareIds: string[];
   language: SupportedLanguage;
+  locale: string;
   simplifiedMode: boolean;
   t: HomeTranslations;
   ui: FullUiDictionary;
+  translate: (
+    key: TranslationKey | (string & {}),
+    vars?: TranslationVars,
+    fallback?: string
+  ) => string;
+  translatePlural: (
+    keyOrForms: TranslationKey | (string & {}) | PluralForms,
+    count: number,
+    vars?: TranslationVars,
+    fallback?: string
+  ) => string;
+  formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string;
+  formatCurrencyInr: (amount: number) => string;
+  formatDate: (
+    input: string | number | Date | null | undefined,
+    options?: Intl.DateTimeFormatOptions
+  ) => string;
   canGoBackInternal: boolean;
   previousInternalUrl: string | null;
   currentNavId: string | null;
@@ -78,8 +107,31 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 const LOCAL_SAVED_KEY = "gc_guest_saved_schemes";
 const LOCAL_COMPARE_KEY = "gc_compare_schemes";
-const LOCAL_LANG_KEY = "gc_language";
+const LOCAL_LANG_KEY = LANGUAGE_STORAGE_KEY;
 const LOCAL_SIMPLIFIED_KEY = "gc_simplified_mode";
+
+function writeLanguageCookie(lang: SupportedLanguage) {
+  if (typeof document === "undefined") return;
+  try {
+    document.cookie = `${LANGUAGE_COOKIE_NAME}=${lang}; path=/; max-age=31536000; SameSite=Lax`;
+  } catch {
+    // Ignore cookie errors
+  }
+}
+
+function readLanguageCookie(): SupportedLanguage | null {
+  if (typeof document === "undefined") return null;
+  try {
+    const match = document.cookie
+      .split("; ")
+      .find((row) => row.startsWith(`${LANGUAGE_COOKIE_NAME}=`));
+    if (!match) return null;
+    const val = decodeURIComponent(match.split("=").slice(1).join("="));
+    return isSupportedLanguage(val) ? val : null;
+  } catch {
+    return null;
+  }
+}
 
 function readHistoryNavId(): string | null {
   if (typeof window === "undefined") return null;
@@ -115,7 +167,14 @@ function RouteCommitWatcher({
   return null;
 }
 
-export function AppProvider({ children }: { children: React.ReactNode }) {
+export function AppProvider({
+  children,
+  initialLanguage = DEFAULT_LANGUAGE,
+}: {
+  children: React.ReactNode;
+  initialLanguage?: SupportedLanguage;
+}) {
+  const safeInitialLanguage = normalizeLanguage(initialLanguage, DEFAULT_LANGUAGE);
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -123,7 +182,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [compareIds, setCompareIds] = useState<string[]>([]);
-  const [language, setLanguageState] = useState<SupportedLanguage>("en");
+  const [language, setLanguageState] = useState<SupportedLanguage>(safeInitialLanguage);
   const [simplifiedMode, setSimplifiedModeState] = useState<boolean>(false);
   const [previousInternalUrl, setPreviousInternalUrl] = useState<string | null>(
     null
@@ -133,7 +192,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const authSeqRef = useRef(0);
-  const languageRef = useRef<SupportedLanguage>("en");
+  const languageRef = useRef<SupportedLanguage>(safeInitialLanguage);
   const sessionRef = useRef<NavSessionState | null>(null);
   const entryUiStateRef = useRef<Record<string, Record<string, unknown>>>({});
   const isTransitioningRef = useRef(false);
@@ -169,13 +228,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       if (!res.ok) {
         if (seq === authSeqRef.current) {
-          const lang = languageRef.current;
           setAuthError(
-            lang === "hi"
-              ? "अभी आपका सत्र सत्यापित नहीं हो सका। कृपया पुनः प्रयास करें।"
-              : lang === "bn"
-              ? "এই মুহূর্তে আপনার সেশন যাচাই করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
-              : "Unable to verify your session right now. Please retry."
+            translateKey(languageRef.current, "common.sessionVerifyError")
           );
         }
         return { user: null, profile: null, ok: false };
@@ -198,23 +252,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         let hasStoredLang = false;
         try {
           const existing = localStorage.getItem(LOCAL_LANG_KEY);
-          hasStoredLang = existing === "en" || existing === "hi" || existing === "bn";
+          hasStoredLang = isSupportedLanguage(existing) || Boolean(readLanguageCookie());
         } catch {
-          hasStoredLang = false;
+          hasStoredLang = Boolean(readLanguageCookie());
         }
-        if (
-          !hasStoredLang &&
-          (data.user.preferred_language === "en" ||
-            data.user.preferred_language === "hi" ||
-            data.user.preferred_language === "bn")
-        ) {
-          languageRef.current = data.user.preferred_language;
-          setLanguageState(data.user.preferred_language);
+        if (!hasStoredLang && isSupportedLanguage(data.user.preferred_language)) {
+          const nextLang = data.user.preferred_language;
+          languageRef.current = nextLang;
+          setLanguageState(nextLang);
           if (typeof document !== "undefined") {
-            document.documentElement.lang = data.user.preferred_language;
+            document.documentElement.lang = nextLang;
           }
+          writeLanguageCookie(nextLang);
           try {
-            localStorage.setItem(LOCAL_LANG_KEY, data.user.preferred_language);
+            localStorage.setItem(LOCAL_LANG_KEY, nextLang);
           } catch {
             // Ignore
           }
@@ -241,7 +292,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return { user: data.user, profile: data.profile, ok: true };
     } catch {
       if (seq === authSeqRef.current) {
-        setAuthError(getUi(languageRef.current).common.networkError);
+        setAuthError(translateKey(languageRef.current, "common.networkError"));
       }
       return { user: null, profile: null, ok: false };
     } finally {
@@ -262,16 +313,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (rawCompare) {
           setCompareIds(JSON.parse(rawCompare) as string[]);
         }
-        const rawLang = localStorage.getItem(
-          LOCAL_LANG_KEY
-        ) as SupportedLanguage | null;
-        if (
-          rawLang &&
-          (rawLang === "en" || rawLang === "hi" || rawLang === "bn")
-        ) {
-          languageRef.current = rawLang;
-          setLanguageState(rawLang);
-          document.documentElement.lang = rawLang;
+        const rawLang = localStorage.getItem(LOCAL_LANG_KEY);
+        const cookieLang = readLanguageCookie();
+        const resolvedLang = isSupportedLanguage(rawLang)
+          ? rawLang
+          : cookieLang || safeInitialLanguage;
+        if (resolvedLang !== languageRef.current) {
+          languageRef.current = resolvedLang;
+          setLanguageState(resolvedLang);
+        }
+        document.documentElement.lang = resolvedLang;
+        if (!cookieLang || cookieLang !== resolvedLang) {
+          writeLanguageCookie(resolvedLang);
         }
         const rawSimplified = localStorage.getItem(LOCAL_SIMPLIFIED_KEY);
         if (rawSimplified === "true") {
@@ -287,7 +340,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [refreshAuth]);
+  }, [refreshAuth, safeInitialLanguage]);
 
   const stampHistoryNavId = useCallback((navId: string) => {
     if (typeof window === "undefined") return;
@@ -1059,13 +1112,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setLanguage = useCallback(
     (lang: SupportedLanguage) => {
-      languageRef.current = lang;
-      setLanguageState(lang);
+      const nextLang = normalizeLanguage(lang, DEFAULT_LANGUAGE);
+      languageRef.current = nextLang;
+      setLanguageState(nextLang);
       if (typeof document !== "undefined") {
-        document.documentElement.lang = lang;
+        document.documentElement.lang = nextLang;
       }
+      writeLanguageCookie(nextLang);
       try {
-        localStorage.setItem(LOCAL_LANG_KEY, lang);
+        localStorage.setItem(LOCAL_LANG_KEY, nextLang);
       } catch {
         // Ignore
       }
@@ -1073,11 +1128,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         void fetch("/api/account", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ preferred_language: lang }),
+          body: JSON.stringify({ preferred_language: nextLang }),
         }).catch(() => {});
       }
+      router.refresh();
     },
-    [user]
+    [router, user]
   );
 
   const setSimplifiedMode = useCallback((enabled: boolean) => {
@@ -1110,7 +1166,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleSave = useCallback(
     async (schemeId: string) => {
       const lang = languageRef.current;
-      const curUi = getUi(lang);
       if (user) {
         try {
           const res = await fetch("/api/saved", {
@@ -1126,14 +1181,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 : prev.filter((id) => id !== schemeId)
             );
             notify(
-              data.saved ? curUi.common.savedToAccount : curUi.common.removedFromSaved,
+              translateKey(
+                lang,
+                data.saved ? "common.savedToAccount" : "common.removedFromSaved"
+              ),
               "success"
             );
           } else {
-            notify(curUi.common.failedSaveUpdate, "error");
+            notify(translateKey(lang, "common.failedSaveUpdate"), "error");
           }
         } catch {
-          notify(curUi.common.failedSaveNetwork, "error");
+          notify(translateKey(lang, "common.failedSaveNetwork"), "error");
         }
       } else {
         setSavedIds((prev) => {
@@ -1147,13 +1205,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             // Ignore
           }
           notify(
-            exists
-              ? curUi.common.removedFromSaved
-              : lang === "hi"
-              ? "ब्राउज़र में सहेजा गया। सभी डिवाइस पर सिंक करने के लिए साइन इन करें।"
-              : lang === "bn"
-              ? "ব্রাউজারে সংরক্ষিত হয়েছে। সিঙ্ক করতে সাইন ইন করুন।"
-              : "Saved in browser. Sign in to sync across devices.",
+            translateKey(
+              lang,
+              exists ? "common.removedFromSaved" : "common.browserSavedSyncNote"
+            ),
             "success"
           );
           return next;
@@ -1166,16 +1221,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleCompare = useCallback(
     (schemeId: string) => {
       const lang = languageRef.current;
-      const curUi = getUi(lang);
       setCompareIds((prev) => {
         const exists = prev.includes(schemeId);
         if (!exists && prev.length >= 4) {
           notify(
-            lang === "hi"
-              ? "आप एक साथ अधिकतम 4 योजनाओं की तुलना कर सकते हैं।"
-              : lang === "bn"
-              ? "একসাথে সর্বোচ্চ ৪টি প্রকল্প তুলনা করা যাবে।"
-              : "You can compare up to 4 schemes side by side.",
+            translateKey(lang, "common.maxCompareLimit", { count: 4 }),
             "error"
           );
           return prev;
@@ -1189,7 +1239,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           // Ignore
         }
         notify(
-          exists ? curUi.common.removedFromCompare : curUi.common.addedToCompare,
+          translateKey(
+            lang,
+            exists ? "common.removedFromCompare" : "common.addedToCompare"
+          ),
           "info"
         );
         return next;
@@ -1224,18 +1277,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } catch {
         setSavedIds([]);
       }
-      const lang = languageRef.current;
-      notify(
-        lang === "hi"
-          ? "सफलतापूर्वक साइन आउट हो गए।"
-          : lang === "bn"
-          ? "নিরাপদে সাইন আউট সম্পন্ন হয়েছে।"
-          : "Signed out safely.",
-        "info"
-      );
+      notify(translateKey(languageRef.current, "common.signedOutToast"), "info");
       router.refresh();
     }
   }, [notify, router]);
+
+  const boundTranslator = React.useMemo(
+    () => createTranslator(language),
+    [language]
+  );
 
   return (
     <AppContext.Provider
@@ -1247,9 +1297,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         savedIds,
         compareIds,
         language,
+        locale: getLocaleTag(language),
         simplifiedMode,
         t: TRANSLATIONS[language],
         ui: getUi(language),
+        translate: boundTranslator.translate,
+        translatePlural: boundTranslator.translatePlural,
+        formatNumber: boundTranslator.formatNumber,
+        formatCurrencyInr: boundTranslator.formatCurrencyInr,
+        formatDate: boundTranslator.formatDate,
         canGoBackInternal,
         previousInternalUrl,
         currentNavId,
@@ -1307,3 +1363,20 @@ export function useApp() {
   }
   return ctx;
 }
+
+export function useTranslation() {
+  const ctx = useApp();
+  return {
+    language: ctx.language,
+    locale: ctx.locale,
+    setLanguage: ctx.setLanguage,
+    t: ctx.t,
+    ui: ctx.ui,
+    translate: ctx.translate,
+    translatePlural: ctx.translatePlural,
+    formatNumber: ctx.formatNumber,
+    formatCurrencyInr: ctx.formatCurrencyInr,
+    formatDate: ctx.formatDate,
+  };
+}
+

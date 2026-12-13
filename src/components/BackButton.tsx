@@ -14,7 +14,7 @@ export function BackButton({
   fallbackHref?: string;
 }) {
   const pathname = usePathname();
-  const { canGoBackInternal, navigateBack, ui, language } = useApp();
+  const { canGoBackInternal, navigateBack, ui, translate } = useApp();
 
   if (pathname === "/") {
     return null;
@@ -29,9 +29,7 @@ export function BackButton({
 
   const ariaLabel = canGoBackInternal
     ? ui.common.backToPrev
-    : language === "hi"
-    ? "पिछले पृष्ठ पर वापस जाएं"
-    : `Go back to ${fallback.label}`;
+    : translate("common.backToDestination", { destination: fallback.label });
 
   return (
     <button

@@ -41,12 +41,34 @@ export const UI_EN = {
     govtSuffix: "Govt",
     addedToCompare: "Added to comparison.",
     removedFromCompare: "Removed from comparison.",
-    maxCompareToast: "You can compare up to 3 schemes at a time. Remove one before adding another.",
+    maxCompareToast: "You can compare up to {{count}} schemes at a time. Remove one before adding another.",
+    maxCompareLimit: "You can compare up to {{count}} schemes side by side.",
     signInToSave: "Please sign in to save schemes to your account.",
     savedToAccount: "Saved to your account.",
+    browserSavedSyncNote: "Saved in browser. Sign in to sync across devices.",
     removedFromSaved: "Removed from saved schemes.",
     failedSaveUpdate: "Unable to update saved schemes.",
     failedSaveNetwork: "Network error while saving scheme.",
+    signedOutToast: "Signed out safely.",
+    sessionVerifyError: "Unable to verify your session right now. Please retry.",
+    skipToContent: "Skip to main content",
+    backToDestination: "Go back to {{destination}}",
+    simplifiedNavBarLabel: "Simplified Accessibility Navigation Bar",
+    schemeCount: {
+      zero: "0 schemes",
+      one: "{{count}} scheme",
+      other: "{{count}} schemes",
+    },
+    matchCount: {
+      zero: "0 matches",
+      one: "{{count}} match",
+      other: "{{count}} matches",
+    },
+    documentCount: {
+      zero: "0 documents",
+      one: "{{count}} document",
+      other: "{{count}} documents",
+    },
   },
   nav: {
     home: "Home",
@@ -61,6 +83,9 @@ export const UI_EN = {
     assistant: "Voice AI Assistant",
     accessibility: "Accessibility",
     citizenFallback: "Citizen",
+    primaryNavigation: "Primary Navigation",
+    mobileNavigation: "Mobile Navigation",
+    welcomePrefix: "Welcome, ",
     languageSelectorLabel: "Language selector",
     selectLanguageLabel: "Select language",
     loadingAccount: "Loading account...",
@@ -79,16 +104,20 @@ export const UI_EN = {
     antiFraud:
       "GovtConnect never charges fees, never acts as a government agency, and never asks for Aadhaar numbers, OTPs, or banking passwords.",
     discoverHeading: "Discover",
+    citizenWorkspaceHeading: "Citizen Workspace",
     welfareSchemes: "Welfare Schemes",
     browseByCategory: "Browse by Category",
     publicServiceDirectory: "Public Service Directory",
     statesAndDistricts: "States & Districts",
     eligibilityChecker: "Eligibility Checker",
     compareSchemes: "Compare Schemes",
+    applicationTracker: "Application Tracker",
     documentAssistant: "Document Assistant",
     voiceAiAssistant: "Voice AI Assistant",
     accessibilityMode: "Accessibility Mode",
     supportHeading: "Transparency & Support",
+    aboutLink: "About",
+    contactLink: "Contact",
     officialSources: "Official Sources & Data",
     aboutDisclaimer: "About & Disclaimer",
     privacyPolicy: "Privacy Policy",
@@ -749,4 +778,19 @@ export const UI_EN = {
   },
 };
 
-export type FullUiDictionary = typeof UI_EN;
+export interface PluralForms {
+  zero?: string;
+  one: string;
+  other: string;
+}
+
+type WidenDictionary<T> = T extends PluralForms
+  ? PluralForms
+  : T extends string
+  ? string
+  : T extends Record<string, unknown>
+  ? { [K in keyof T]: WidenDictionary<T[K]> }
+  : T;
+
+export type FullUiDictionary = WidenDictionary<typeof UI_EN>;
+
