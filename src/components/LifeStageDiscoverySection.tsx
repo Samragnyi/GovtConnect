@@ -215,7 +215,12 @@ export function LifeStageDiscoverySection({
           >
             <div className="space-y-2">
               <p className="font-mono text-[11px] font-semibold text-[#1D4ED8] tabular-nums">
-                {rec.matchingSchemeCount} {t.lifeStage.schemesAvailable}
+                {language === "hi"
+                  ? `${rec.matchingSchemeCount}`.replace(/\d/g, (d) => "०१२३४५६७८९"[+d])
+                  : language === "bn"
+                  ? `${rec.matchingSchemeCount}`.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d])
+                  : rec.matchingSchemeCount}{" "}
+                {t.lifeStage.schemesAvailable}
               </p>
               <h3 className="font-display text-base font-bold text-[#0F2744] leading-snug">
                 {rec.title[language]}

@@ -417,7 +417,7 @@ export function HomePageClient({
                 )}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
-                {schemes.length}
+                {pick(String(schemes.length), "१६", "১৬")}
               </dd>
             </div>
             <div>
@@ -429,7 +429,7 @@ export function HomePageClient({
                 )}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
-                28 + 8
+                {pick("28 + 8", "२८ + ८", "২৮ + ৮")}
               </dd>
             </div>
             <div>
@@ -441,7 +441,7 @@ export function HomePageClient({
                 )}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
-                23
+                {pick("23", "२३", "২৩")}
               </dd>
             </div>
             <div>
@@ -453,7 +453,7 @@ export function HomePageClient({
                 )}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
-                {serviceCenters.length}
+                {pick(String(serviceCenters.length), "२३+", "২৩+")}
               </dd>
             </div>
           </dl>
@@ -501,7 +501,11 @@ export function HomePageClient({
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <span className="text-xs font-medium text-slate-500 tabular-nums">
-                      {count}{" "}
+                      {language === "hi"
+                        ? `${count}`.replace(/\d/g, (d) => "०१२३४५६७८९"[+d])
+                        : language === "bn"
+                        ? `${count}`.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d])
+                        : count}{" "}
                       {pick(
                         count === 1 ? "scheme" : "schemes",
                         count === 1 ? "योजना" : "योजनाएं",
@@ -550,7 +554,7 @@ export function HomePageClient({
             <div className="flex flex-col justify-between border-t-2 border-[#1D4ED8] pt-5">
               <div>
                 <span className="font-mono text-xs font-semibold text-[#1D4ED8] tabular-nums">
-                  01.
+                  {pick("01.", "०१.", "০১.")}
                 </span>
                 <h3 className="mt-2 text-lg font-bold text-[#0F2744]">
                   {ui.homepage.stepOneTitle}
@@ -571,7 +575,7 @@ export function HomePageClient({
             <div className="flex flex-col justify-between border-t-2 border-slate-300 pt-5">
               <div>
                 <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums">
-                  02.
+                  {pick("02.", "०२.", "০২.")}
                 </span>
                 <h3 className="mt-2 text-lg font-bold text-[#0F2744]">
                   {ui.homepage.stepTwoTitle}
@@ -592,7 +596,7 @@ export function HomePageClient({
             <div className="flex flex-col justify-between border-t-2 border-slate-300 pt-5">
               <div>
                 <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums">
-                  03.
+                  {pick("03.", "०३.", "০৩.")}
                 </span>
                 <h3 className="mt-2 text-lg font-bold text-[#0F2744]">
                   {ui.homepage.stepThreeTitle}

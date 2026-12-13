@@ -35,7 +35,6 @@ import {
   LIFECYCLE_STATUS_HI,
   MARITAL_STATUS_HI,
   OCCUPATION_OPTIONS_HI,
-  SCHEMES_HI,
   SOCIAL_CATEGORY_HI,
   SUPPLEMENTAL_HI,
   TARGET_BENEFICIARY_FILTERS_HI,
@@ -70,10 +69,12 @@ import {
   STATE_OVERVIEW_CAPITAL_BN,
   STATE_TYPE_BN,
 } from "@/lib/locales/shared-bn";
+import { patchSchemeForBengali } from "@/lib/locales/catalog-schemes-bn";
 
 export function localizeScheme(scheme: Scheme, lang: SupportedLanguage): Scheme {
-  if (lang !== "hi") return scheme;
-  return patchSchemeForLanguage(scheme);
+  if (lang === "hi") return patchSchemeForLanguage(scheme);
+  if (lang === "bn") return patchSchemeForBengali(scheme);
+  return scheme;
 }
 
 export function localizeSchemeSupplemental(

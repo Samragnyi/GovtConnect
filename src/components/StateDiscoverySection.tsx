@@ -297,9 +297,17 @@ export function StateDiscoverySection({
                   {localizedSelectedStateName}
                 </h3>
                 <span className="text-xs font-medium text-slate-500 tabular-nums">
-                  {matchingSchemes.stateSpecific.length}{" "}
+                  {language === "hi"
+                    ? `${matchingSchemes.stateSpecific.length}`.replace(/\d/g, (d) => "०१२३४५६७८९"[+d])
+                    : language === "bn"
+                    ? `${matchingSchemes.stateSpecific.length}`.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d])
+                    : matchingSchemes.stateSpecific.length}{" "}
                   {ui.homepage.stateDiscoveryStateDistrictLabel} ·{" "}
-                  {matchingSchemes.central.length}{" "}
+                  {language === "hi"
+                    ? `${matchingSchemes.central.length}`.replace(/\d/g, (d) => "०१२३४५६৭৮৯"[+d])
+                    : language === "bn"
+                    ? `${matchingSchemes.central.length}`.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d])
+                    : matchingSchemes.central.length}{" "}
                   {ui.homepage.stateDiscoveryCentralSchemesLabel}
                 </span>
               </div>

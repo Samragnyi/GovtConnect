@@ -170,8 +170,7 @@ export const FACILITY_TYPE_LABELS_BN: Record<FacilityCategory, string> = {
   service_centre: "সহায়তা কেন্দ্র (BSK / CSC)",
   govt_office: "পৌরসভা / গ্রাম পঞ্চায়েত / বিডিও",
   employment_centre: "কর্মসংস্থান / দক্ষতা কেন্দ্র",
-  banking: "ব্যাংক / ডিবিটি সহায়তা ডেস্ক",
-  pension_helpdesk: "পেনশন ও সামাজিক কল্যাণ",
+  other: "অন্যান্য জনসুবিধা",
 };
 
 export const STATE_OVERVIEW_CAPITAL_BN: Record<string, string> = {
