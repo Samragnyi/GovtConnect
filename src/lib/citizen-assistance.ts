@@ -324,6 +324,7 @@ export function discoverMissedBenefits(
   language: SupportedLanguage = "en"
 ): MissedBenefitItem[] {
   const hi = language === "hi";
+  const bn = language === "bn";
   const exploredIds = new Set<string>([
     ...savedSchemeIds,
     ...applications.map((a) => a.scheme_id),
@@ -340,14 +341,24 @@ export function discoverMissedBenefits(
     const dispState = localizeStateName(evaluation.scheme.state_coverage, language);
     const firstMatched =
       evaluation.matchedRules[0] ||
-      (hi ? `${dispState} के नागरिकों के लिए लागू` : `Covers ${evaluation.scheme.state_coverage} citizens`);
+      (hi
+        ? `${dispState} के नागरिकों के लिए लागू`
+        : bn
+        ? `${dispState}-এর নাগরিকদের জন্য প্রযোজ্য`
+        : `Covers ${evaluation.scheme.state_coverage} citizens`);
     const nextCheck =
       evaluation.status === "eligible"
         ? hi
           ? "दस्तावेज तैयार करें और पोर्टल तिथि जांचें"
+          : bn
+          ? "নথিপত্র প্রস্তুত করুন এবং পোর্টালের সময়সীমা যাচাই করুন"
           : "Prepare documents & verify portal window"
         : evaluation.verifyConditions[0] ||
-          (hi ? "आधिकारिक शर्तों की पुष्टि करें" : "Confirm additional official conditions");
+          (hi
+            ? "आधिकारिक शर्तों की पुष्टि करें"
+            : bn
+            ? "সরকারি শর্তাবলি নিশ্চিত করুন"
+            : "Confirm additional official conditions");
 
     return {
       evaluation: {
@@ -358,9 +369,13 @@ export function discoverMissedBenefits(
         evaluation.status === "eligible"
           ? hi
             ? `उच्च प्रोफ़ाइल मिलान (${evaluation.score}%) — ${firstMatched}`
+            : bn
+            ? `উচ্চ প্রোফাইল সামঞ্জস্য (${evaluation.score}%) — ${firstMatched}`
             : `High profile alignment (${evaluation.score}%) — ${firstMatched}`
           : hi
           ? `अनदेखा संभावित लाभ (${evaluation.score}%) — ${firstMatched}`
+          : bn
+          ? `অন্বেষিত হয়নি এমন সম্ভাব্য সুবিধা (${evaluation.score}%) — ${firstMatched}`
           : `Unexplored potential benefit (${evaluation.score}%) — ${firstMatched}`,
       nextStepLabel: nextCheck,
       checklistHref: `/documents?scheme=${encodeURIComponent(
@@ -381,6 +396,7 @@ export function getAssistedGuidance(
   language: SupportedLanguage = "en"
 ): AssistedGuidancePlan {
   const hi = language === "hi";
+  const bn = language === "bn";
   const locScheme = localizeScheme(scheme, language);
   const dispState = localizeStateName(scheme.state_coverage, language);
   const targetState =
@@ -441,6 +457,34 @@ export function getAssistedGuidance(
             "सरकारी पोर्टल या सुविधा केंद्र पर जमा करने के बाद अपनी आवेदन संदर्भ संख्या नोट करें और उसे GovtConnect में ट्रैक करें।",
         },
       ]
+    : bn
+    ? [
+        {
+          stepNumber: 1,
+          title: "অনুমান ছাড়া সঠিক যোগ্যতা যাচাই করুন",
+          detail: `আবেদন জমা দেওয়ার আগে ${locScheme.name} (${dispState})-এর সরকারি নিয়ম অনুযায়ী আয়, বয়স ও শ্রেণির শর্তাবলি নিশ্চিত করুন।`,
+        },
+        {
+          stepNumber: 2,
+          title: "প্রয়োজনীয় শংসাপত্র আগে থেকেই গুছিয়ে নিন",
+          detail: mandatoryDocs
+            ? `${mandatoryDocs}-এর স্পষ্ট প্রতিলিপি প্রস্তুত রাখুন। কোনো তৃতীয় পক্ষের ওয়েবসাইটে ব্যাঙ্ক পিন বা ওটিপি শেয়ার করবেন না।`
+            : "প্রয়োজনীয় নথির তালিকা পর্যালোচনা করুন এবং কোনো শংসাপত্র নবীকরণ প্রয়োজন কিনা যাচাই করুন।",
+        },
+        {
+          stepNumber: 3,
+          title: "অনলাইন পোর্টাল অথবা সহায়তা ডেস্ক বেছে নিন",
+          detail: scheme.official_url
+            ? `সরাসরি ${locScheme.official_source} (${scheme.official_url})-এর মাধ্যমে আবেদন করুন, অথবা তালিকাভুক্ত BSK / CSC কেন্দ্রে বিনামূল্যে বা নির্ধারিত ফি-তে সহায়তা নিন।`
+            : "যেহেতু কোনো যাচাইকৃত অনলাইন পোর্টাল লিংক যুক্ত নেই, সরকারিভাবে আবেদনের জন্য নিকটবর্তী BSK, পৌরসভা বা ব্লক অফিসে যান।",
+        },
+        {
+          stepNumber: 4,
+          title: "আপনার স্বীকৃতি (Acknowledgement) নম্বর সংরক্ষণ করুন",
+          detail:
+            "সরকারি পোর্টাল বা সহায়তা কেন্দ্রে আবেদন জমা দেওয়ার পর প্রাপ্ত রেফারেন্স নম্বরটি লিখে রাখুন এবং GovtConnect-এ ট্র্যাক করুন।",
+        },
+      ]
     : [
         {
           stepNumber: 1,
@@ -473,6 +517,10 @@ export function getAssistedGuidance(
     ? scheme.state_coverage === "All India"
       ? "नागरिक नजदीकी कॉमन सर्विस सेंटर (CSC), जिला कार्यालय या पश्चिम बंगाल में बांग्ला सहायता केंद्र (BSK) पर निःशुल्क या निर्धारित शुल्क सहायता ले सकते हैं।"
       : `नीचे दिए गए सहायता केंद्र ${dispState} में दस्तावेज स्कैनिंग और आधिकारिक पोर्टल नेविगेशन में नागरिकों की मदद कर सकते हैं।`
+    : bn
+    ? scheme.state_coverage === "All India"
+      ? "নাগরিকরা অনুমোদিত কমন সার্ভিস সেন্টার (CSC), জেলা দপ্তর অথবা পশ্চিমবঙ্গে বাংলা সহায়তা কেন্দ্রে (BSK) সশরীরে ফর্ম পূরণে সহায়তা নিতে পারেন।"
+      : `নিচে তালিকাভুক্ত সহায়তা কেন্দ্রগুলি ${dispState}-এ নথি স্ক্যানিং এবং সরকারি পোর্টাল ব্যবহারে নাগরিকদের সাহায্য করতে পারে।`
     : scheme.state_coverage === "All India"
     ? "Citizens can seek in-person form assistance at authorized Common Service Centres (CSCs), District offices, or Bangla Sahayata Kendras (BSKs) in West Bengal."
     : `Listed facilitation centres below can assist citizens in ${scheme.state_coverage} with document scanning and official portal navigation.`;
@@ -496,6 +544,7 @@ export function buildSuggestedReminders(
   language: SupportedLanguage = "en"
 ): SuggestedReminder[] {
   const hi = language === "hi";
+  const bn = language === "bn";
   const existingKeys = new Set(
     existingReminders.map((r) => `${r.scheme_id || ""}|${r.title.toLowerCase()}`)
   );
@@ -521,6 +570,8 @@ export function buildSuggestedReminders(
     const s = localizeScheme(item.scheme, language);
     const title = hi
       ? `${s.name} — पोर्टल तिथि व दस्तावेज जांचें`
+      : bn
+      ? `${s.name} — পোর্টালের সময়সীমা ও নথি যাচাই করুন`
       : `Verify ${s.name} Portal Window & Documents`;
     const key = `${s.scheme_id}|${title.toLowerCase()}`;
     if (existingKeys.has(key)) continue;
@@ -534,6 +585,10 @@ export function buildSuggestedReminders(
         ? `${s.official_source} (${s.deadline}) पर वर्तमान चक्र जांचें और ${
             s.required_documents[0]?.name || "आवश्यक प्रमाण पत्र"
           } तैयार रखें।`
+        : bn
+        ? `${s.official_source} (${s.deadline})-এ বর্তমান চক্র যাচাই করুন এবং ${
+            s.required_documents[0]?.name || "প্রয়োজনীয় শংসাপত্র"
+          } প্রস্তুত রাখুন।`
         : `Check current cycle status on ${s.official_source} (${s.deadline}) and confirm ${
             s.required_documents[0]?.name || "required certificates"
           }.`,
@@ -541,9 +596,13 @@ export function buildSuggestedReminders(
       reason: savedSchemeIds.includes(s.scheme_id)
         ? hi
           ? "आपकी सहेजी गई योजना से जुड़ा"
+          : bn
+          ? "আপনার সংরক্ষিত প্রকল্পের সাথে যুক্ত"
           : "Linked to your saved scheme"
         : hi
         ? `आपकी प्रोफ़ाइल से मेल खाता है (${item.score}%)`
+        : bn
+        ? `আপনার প্রোফাইলের সাথে সামঞ্জস্যপূর্ণ (${item.score}%)`
         : `Matches your profile (${item.score}%)`,
     });
   }
@@ -551,6 +610,8 @@ export function buildSuggestedReminders(
   if (profile.is_student) {
     const title = hi
       ? "वार्षिक छात्रवृत्ति और बोनाफाइड नवीनीकरण जांच"
+      : bn
+      ? "বার্ষিক বৃত্তি ও বোনাফাইড নবীকরণ যাচাই"
       : "Annual Scholarship & Bonafide Renewal Check";
     const key = `|${title.toLowerCase()}`;
     if (!existingKeys.has(key)) {
@@ -561,9 +622,15 @@ export function buildSuggestedReminders(
         title,
         message: hi
           ? "शैक्षणिक पोर्टल की अंतिम तिथियों से पहले अद्यतन अंकतालिका, संस्थान बोनाफाइड पत्र और आय प्रमाण पत्र तैयार रखें।"
+          : bn
+          ? "শিক্ষাবৃত্তি পোর্টালের শেষ তারিখের আগে হালনাগাদ মার্কশিট, প্রতিষ্ঠানের বোনাফাইড পত্র ও আয়ের শংসাপত্র প্রস্তুত রাখুন।"
           : "Ensure updated marksheets, institutional bonafide letter, and family income certificate are ready before academic portal deadlines.",
         due_date: nextMonth,
-        reason: hi ? "छात्र प्रोफ़ाइल सक्रिय" : "Student profile active",
+        reason: hi
+          ? "छात्र प्रोफ़ाइल सक्रिय"
+          : bn
+          ? "শিক্ষার্থী প্রোফাইল সক্রিয়"
+          : "Student profile active",
       });
     }
   }
@@ -571,6 +638,8 @@ export function buildSuggestedReminders(
   if (profile.is_farmer) {
     const title = hi
       ? "मौसमी किसान किस्त और भूमि अभिलेख जांच"
+      : bn
+      ? "মরসুমি কৃষক কিস্তি ও জমির রেকর্ড যাচাই"
       : "Seasonal Farmer Installment & Land Record Check";
     const key = `|${title.toLowerCase()}`;
     if (!existingKeys.has(key)) {
@@ -581,9 +650,15 @@ export function buildSuggestedReminders(
         title,
         message: hi
           ? "आधिकारिक कृषि पोर्टल पर बैंक सीडिंग और नवीनतम भूमि अभिलेख / कृषक बंधु / पीएम-किसान किस्त स्थिति जांचें।"
+          : bn
+          ? "সরকারি কৃষি পোর্টালে ব্যাঙ্ক সিডিং এবং সর্বশেষ জমির পরচা / কৃষক বন্ধু / PM-KISAN কিস্তির অবস্থা যাচাই করুন।"
           : "Confirm bank seeding and latest RoR / Krishak Bandhu / PM-KISAN installment status on the official agriculture portal.",
         due_date: nextMonth,
-        reason: hi ? "किसान प्रोफ़ाइल सक्रिय" : "Farmer profile active",
+        reason: hi
+          ? "किसान प्रोफ़ाइल सक्रिय"
+          : bn
+          ? "কৃষক প্রোফাইল সক্রিয়"
+          : "Farmer profile active",
       });
     }
   }
@@ -591,6 +666,8 @@ export function buildSuggestedReminders(
   if (profile.age !== null && profile.age >= 60) {
     const title = hi
       ? "वार्षिक वरिष्ठ पेंशन और जीवन प्रमाण पत्र जांच"
+      : bn
+      ? "বার্ষিক প্রবীণ পেনশন ও জীবন শংসাপত্র যাচাই"
       : "Annual Senior Pension & Life Certificate Check";
     const key = `|${title.toLowerCase()}`;
     if (!existingKeys.has(key)) {
@@ -601,9 +678,15 @@ export function buildSuggestedReminders(
         title,
         message: hi
           ? "नगर निगम कार्यालय, बैंक या BSK पर वार्षिक पेंशन निरंतरता / जीवन प्रमाण स्थिति सत्यापित करें।"
+          : bn
+          ? "পৌরসভা দপ্তর, ব্যাঙ্ক বা BSK-তে বার্ষিক পেনশনের ধারাবাহিকতা ও জীবন প্রমাণ শংসাপত্র যাচাই করুন।"
           : "Verify annual pension continuation / Jeevan Pramaan status at your municipal office, bank, or BSK.",
         due_date: nextMonth,
-        reason: hi ? "वरिष्ठ नागरिक मार्गदर्शन" : "Senior citizen guidance",
+        reason: hi
+          ? "वरिष्ठ नागरिक मार्गदर्शन"
+          : bn
+          ? "প্রবীণ নাগরিক নির্দেশিকা"
+          : "Senior citizen guidance",
       });
     }
   }

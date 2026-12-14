@@ -133,7 +133,7 @@ export function localizeSchemeSupplemental(
         "যাচাইকরণ অপেক্ষমাণ — নবীকরণ ও আবেদনের তারিখ সরাসরি সংশ্লিষ্ট দপ্তর থেকে নিশ্চিত করুন।",
       commonRejectionReasons: [],
       govtConnectOverview:
-        "অফিশিয়াল সরকারি পোর্টাল খোলার পূর্বে যোগ্যতা ও প্রয়োজনীয় নথিপত্র পর্যালোচনা করতে नागरिकों-কে সহায়তা করার জন্য এই সারসংক্ষেপ GovtConnect দ্বারা তৈরি করা হয়েছে।",
+        "অফিশিয়াল সরকারি পোর্টাল খোলার পূর্বে যোগ্যতা ও প্রয়োজনীয় নথিপত্র পর্যালোচনা করতে নাগরিকদের সহায়তা করার জন্য এই সারসংক্ষেপ GovtConnect দ্বারা তৈরি করা হয়েছে।",
       faqs: [
         {
           question: "বর্তমান শেষ তারিখ এবং সঠিক সুবিধার পরিমাণ কোথায় যাচাই করবেন?",
@@ -443,24 +443,140 @@ export function localizeStateProfile(
   };
 }
 
+const SEEDED_SERVICE_CENTER_LOC: Record<
+  string,
+  Record<
+    "hi" | "bn",
+    Partial<Pick<ServiceCenter, "name" | "service_type" | "address" | "timings" | "helpline">>
+  >
+> = {
+  "Bangla Sahayata Kendra (BSK) — Kolkata Collectorate Hub": {
+    hi: {
+      name: "बांग्ला सहायता केंद्र (BSK) — कोलकाता समाहरणालय केंद्र",
+      service_type: "नागरिक सेवा एवं योजना सहायता केंद्र (BSK)",
+      address: "कोलकाता जिला समाहरणालय भवन, 11 एन.एस. रोड, डलहौजी, कोलकाता - 700001",
+      timings: "सोमवार–शुक्रवार, सुबह 10:00 बजे – शाम 5:30 बजे (स्थानीय अवकाश सूची जांचें)",
+      helpline: "उपलब्ध नहीं — BSK पोर्टल देखें",
+    },
+    bn: {
+      name: "বাংলা সহায়তা কেন্দ্র (BSK) — কলকাতা কালেক্টরেট হাব",
+      service_type: "নাগরিক পরিষেবা ও প্রকল্প সহায়তা কেন্দ্র (BSK)",
+      address: "কলকাতা জেলা কালেক্টরেট ভবন, ১১ এন.এস. রোড, ডালহৌসি, কলকাতা - ৭০০০০১",
+      timings: "সোমবার–শুক্রবার, সকাল ১০:০০ – বিকাল ৫:৩০ (স্থানীয় ছুটির দিন ব্যতীত)",
+      helpline: "উপলব্ধ নয় — BSK পোর্টাল দেখুন",
+    },
+  },
+  "Bangla Sahayata Kendra (BSK) — Howrah Sadar": {
+    hi: {
+      name: "बांग्ला सहायता केंद्र (BSK) — हावड़ा सदर",
+      service_type: "नागरिक सेवा एवं योजना सहायता केंद्र (BSK)",
+      address: "हावड़ा समाहरणालय एवं डीएम कार्यालय परिसर, 6 ऋषि बंकिम चंद्र रोड, हावड़ा - 711101",
+      timings: "सोमवार–शुक्रवार, सुबह 10:00 बजे – शाम 5:30 बजे",
+      helpline: "उपलब्ध नहीं",
+    },
+    bn: {
+      name: "বাংলা সহায়তা কেন্দ্র (BSK) — হাওড়া সদর",
+      service_type: "নাগরিক পরিষেবা ও প্রকল্প সহায়তা কেন্দ্র (BSK)",
+      address: "হাওড়া কালেক্টরেট ও ডিএম অফিস চত্বর, ৬ ঋষি বঙ্কিমচন্দ্র রোড, হাওড়া - ৭১১১০১",
+      timings: "সোমবার–শুক্রবার, সকাল ১০:০০ – বিকাল ৫:৩০",
+      helpline: "উপলব্ধ নয়",
+    },
+  },
+  "District Social Welfare Office — North 24 Parganas (Barasat)": {
+    hi: {
+      name: "जिला समाज कल्याण कार्यालय — उत्तर 24 परगना (बारासात)",
+      service_type: "समाज कल्याण, दिव्यांगजन एवं वरिष्ठ नागरिक कार्यालय",
+      address: "प्रशासनिक भवन, बारासात जिला मुख्यालय, उत्तर 24 परगना - 700124",
+      timings: "सोमवार–शुक्रवार, सुबह 10:30 बजे – शाम 5:00 बजे",
+      helpline: "उपलब्ध नहीं",
+    },
+    bn: {
+      name: "জেলা সমাজকল্যাণ দপ্তর — উত্তর ২৪ পরগনা (বারাসাত)",
+      service_type: "সমাজকল্যাণ, প্রতিবন্ধী ও প্রবীণ নাগরিক দপ্তর",
+      address: "প্রশাসনিক ভবন, বারাসাত জেলা সদর দপ্তর, উত্তর ২৪ পরগনা - ৭০০১২৪",
+      timings: "সোমবার–শুক্রবার, সকাল ১০:৩০ – বিকাল ৫:০০",
+      helpline: "উপলব্ধ নয়",
+    },
+  },
+  "District Employment Exchange — Darjeeling / Siliguri": {
+    hi: {
+      name: "जिला रोजगार विनिमय कार्यालय — दार्जिलिंग / सिलीगुड़ी",
+      service_type: "रोजगार विनिमय एवं युवा कौशल डेस्क",
+      address: "सिलीगुड़ी / दार्जिलिंग जिला रोजगार विनिमय कार्यालय",
+      timings: "सोमवार–शुक्रवार, सुबह 10:00 बजे – शाम 5:00 बजे",
+      helpline: "उपलब्ध नहीं",
+    },
+    bn: {
+      name: "জেলা কর্মসংস্থান বিনিময় কেন্দ্র — দার্জিলিং / শিলিগুড়ি",
+      service_type: "কর্মসংস্থান ও যুব দক্ষতা সহায়তা ডেস্ক",
+      address: "শিলিগুড়ি / দার্জিলিং জেলা কর্মসংস্থান দপ্তর",
+      timings: "সোমবার–শুক্রবার, সকাল ১০:০০ – বিকাল ৫:০০",
+      helpline: "উপলব্ধ নয়",
+    },
+  },
+  "Purba Bardhaman Krishi Bhawan (Block/District Agriculture Office)": {
+    hi: {
+      name: "पूर्व बर्धमान कृषि भवन (प्रखंड/जिला कृषि कार्यालय)",
+      service_type: "किसान सहायता एवं कृषक बंधु हेल्पडेस्क",
+      address: "जिला कृषि कार्यालय परिसर, पूर्व बर्धमान - 713101",
+      timings: "सोमवार–शुक्रवार, सुबह 10:00 बजे – शाम 5:00 बजे",
+      helpline: "1800-180-1551 (किसान कॉल सेंटर - केंद्रीय)",
+    },
+    bn: {
+      name: "পূর্ব বর্ধমান কৃষি ভবন (ব্লক/জেলা কৃষি দপ্তর)",
+      service_type: "কৃষক সহায়তা ও কৃষক বন্ধু হেল্পডেস্ক",
+      address: "জেলা কৃষি দপ্তর প্রাঙ্গণ, পূর্ব বর্ধমান - ৭১৩১০১",
+      timings: "সোমবার–শুক্রবার, সকাল ১০:০০ – বিকাল ৫:০০",
+      helpline: "১৮০০-১৮০-১৫৫১ (কিষাণ কল সেন্টার - কেন্দ্রীয়)",
+    },
+  },
+  "Common Service Centre (CSC) Digital Seva — National Network": {
+    hi: {
+      name: "कॉमन सर्विस सेंटर (CSC) डिजिटल सेवा — राष्ट्रीय नेटवर्क",
+      service_type: "कॉमन सर्विस सेंटर (CSC) / ई-गवर्नेंस",
+      address: "CSC लोकेटर के माध्यम से नजदीकी अधिकृत ग्राम पंचायत / शहरी CSC खोजें",
+      timings: "सुबह 9:30 बजे – शाम 6:00 बजे (स्थानीय VLE अनुसार)",
+      helpline: "14599 (CSC टोल-फ्री)",
+    },
+    bn: {
+      name: "কমন সার্ভিস সেন্টার (CSC) ডিজিটাল সেবা — জাতীয় নেটওয়ার্ক",
+      service_type: "কমন সার্ভিস সেন্টার (CSC) / ই-গভর্নেন্স",
+      address: "CSC লোকেটরের মাধ্যমে নিকটবর্তী অনুমোদিত গ্রাম পঞ্চায়েত বা শহুরে CSC খুঁজুন",
+      timings: "সকাল ৯:৩০ – সন্ধ্যা ৬:০০ (স্থানীয় VLE অনুযায়ী)",
+      helpline: "১৪৫৯৯ (CSC টোল-ফ্রি)",
+    },
+  },
+};
+
 export function localizeServiceCenter(
   center: ServiceCenter,
   lang: SupportedLanguage
 ): ServiceCenter {
-  if (lang !== "hi") return center;
-  const patch = center.center_id ? SERVICE_CENTERS_HI[center.center_id] : undefined;
+  if (lang === "en") return center;
   const baseState = localizeStateName(center.state, lang);
   const baseDistrict = localizeDistrictName(center.district, lang);
-  if (!patch) {
+  const seededPatch = SEEDED_SERVICE_CENTER_LOC[center.name]?.[lang];
+  if (seededPatch) {
     return {
       ...center,
+      ...seededPatch,
       state: baseState,
       district: baseDistrict,
     };
   }
+  if (lang === "hi") {
+    const patch = center.center_id ? SERVICE_CENTERS_HI[center.center_id] : undefined;
+    if (patch) {
+      return {
+        ...center,
+        ...patch,
+        state: baseState,
+        district: baseDistrict,
+      };
+    }
+  }
   return {
     ...center,
-    ...patch,
     state: baseState,
     district: baseDistrict,
   };

@@ -603,9 +603,13 @@ export function SchemeDetailClient({
             <div className="flex justify-between gap-4 border-b border-slate-100 pb-2.5">
               <dt className="text-slate-500">{ui.schemes.ageReqLabel}</dt>
               <dd className="text-right font-semibold text-[#0F2744] tabular-nums">
-                {scheme.min_age ?? pick("No minimum", "कोई न्यूनतम नहीं", "ন্যূনতম সীমা নেই")} –{" "}
-                {scheme.max_age ?? pick("No maximum", "कोई अधिकतम नहीं", "সর্বোচ্চ সীমা নেই")}{" "}
-                {pick("years", "वर्ष", "বছর")}
+                {scheme.min_age === null && scheme.max_age === null
+                  ? pick("All ages (no age bar)", "सभी आयु वर्ग (कोई आयु सीमा नहीं)", "সকল বয়স (বয়সের কোনো সীমা নেই)")
+                  : scheme.min_age !== null && scheme.max_age === null
+                  ? `${scheme.min_age}+ ${pick("years", "वर्ष", "বছর")}`
+                  : scheme.min_age === null && scheme.max_age !== null
+                  ? `${pick("Up to", "अधिकतम", "সর্বোচ্চ")} ${scheme.max_age} ${pick("years", "वर्ष", "বছর")}`
+                  : `${scheme.min_age} – ${scheme.max_age} ${pick("years", "वर्ष", "বছর")}`}
               </dd>
             </div>
             <div className="flex justify-between gap-4 border-b border-slate-100 pb-2.5">
@@ -1105,7 +1109,15 @@ export function SchemeDetailClient({
                   <>
                     {" "}
                     · {pick("Latest audit", "नवीनतम ऑडिट", "সর্বশেষ অডিট")} (
-                    {latestLog.verified_at.slice(0, 10)}): {latestLog.notes}
+                    {latestLog.verified_at.slice(0, 10)}):{" "}
+                    {latestLog.notes ===
+                    "Structured reference seeded from official department overview; marked demonstration sample until live API integration."
+                      ? pick(
+                          latestLog.notes,
+                          "आधिकारिक विभागीय विवरण से संकलित संदर्भ रिकॉर्ड; लाइव API एकीकरण तक प्रदर्शन नमूना के रूप में चिह्नित।",
+                          "সরকারি দপ্তরের তথ্যসূত্র থেকে সংকলিত নথি; লাইভ API সংযুক্ত না হওয়া পর্যন্ত নমুনা তথ্য হিসেবে চিহ্নিত।"
+                        )
+                      : latestLog.notes}
                   </>
                 )}
               </p>
@@ -1195,13 +1207,30 @@ export function SchemeDetailClient({
                           {log.verified_at.slice(0, 10)}
                         </td>
                         <td className="py-2 pr-3 whitespace-nowrap">
-                          {log.verifier_name ||
-                            pick("Verification Team", "सत्यापन दल", "যাচাইকরণ দল")}
+                          {log.verifier_name === "Subhajit Roy (Content Verifier)"
+                            ? pick(
+                                log.verifier_name,
+                                "सुभजीत रॉय (सामग्री समीक्षक)",
+                                "শুভজিৎ রায় (তথ্য পর্যালোচক)"
+                              )
+                            : log.verifier_name === "System"
+                            ? pick("System", "सिस्टम", "সিস্টেম")
+                            : log.verifier_name ||
+                              pick("Verification Team", "सत्यापन दल", "যাচাইকরণ দল")}
                         </td>
                         <td className="py-2 pr-3 whitespace-nowrap font-semibold text-[#0F2744]">
-                          {log.new_status}
+                          {localizeOption("verificationStatus", log.new_status, language)}
                         </td>
-                        <td className="py-2 text-slate-700">{log.notes}</td>
+                        <td className="py-2 text-slate-700">
+                          {log.notes ===
+                          "Structured reference seeded from official department overview; marked demonstration sample until live API integration."
+                            ? pick(
+                                log.notes,
+                                "आधिकारिक विभागीय विवरण से संकलित संदर्भ रिकॉर्ड; लाइव API एकीकरण तक प्रदर्शन नमूना के रूप में चिह्नित।",
+                                "সরকারি দপ্তরের তথ্যসূত্র থেকে সংকলিত নথি; লাইভ API সংযুক্ত না হওয়া পর্যন্ত নমুনা তথ্য হিসেবে চিহ্নিত।"
+                              )
+                            : log.notes}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
