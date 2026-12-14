@@ -50,9 +50,9 @@ interface QuickCategoryCard {
 const QUICK_CATEGORIES: QuickCategoryCard[] = [
   {
     id: "students",
-    label: "Students",
-    labelHi: "छात्र एवं छात्राएं",
-    labelBn: "ছাত্র ও ছাত্রী",
+    label: "Students and Education",
+    labelHi: "विद्यार्थी एवं शिक्षा",
+    labelBn: "শিক্ষার্থী ও শিক্ষা",
     description: "Scholarships, student credit cards, and academic stipends",
     descriptionHi: "छात्रवृत्ति, छात्र क्रेडिट कार्ड और शैक्षिक सहायता",
     descriptionBn: "বৃত্তি, স্টুডেন্ট ক্রেডিট কার্ড এবং শিক্ষামূলক অনুদান",
@@ -95,7 +95,7 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   },
   {
     id: "farmers",
-    label: "Farmers",
+    label: "Farmers and Agriculture",
     labelHi: "किसान एवं कृषि",
     labelBn: "কৃষক ও কৃষি",
     description: "Crop-cycle financial support and agricultural assurance",
