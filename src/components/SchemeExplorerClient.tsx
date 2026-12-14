@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowDown,
   ArrowRight,
   ChevronDown,
   ChevronLeft,
@@ -273,10 +272,9 @@ export function SchemeExplorerClient({
   const [canScrollMobileUp, setCanScrollMobileUp] = useState(false);
   const [canScrollMobileDown, setCanScrollMobileDown] = useState(false);
   const searchWrapperRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const resultsTopRef = useRef<HTMLDivElement | null>(null);
-  const desktopFiltersAsideRef = useRef<HTMLElement | null>(null);
   const desktopFiltersScrollRef = useRef<HTMLDivElement | null>(null);
-  const mobileFiltersDrawerRef = useRef<HTMLDivElement | null>(null);
   const mobileFiltersScrollRef = useRef<HTMLDivElement | null>(null);
   const searchSyncedRef = useRef(isClientHydrated);
 
@@ -764,22 +762,16 @@ export function SchemeExplorerClient({
     el.scrollBy({ top: delta, behavior: "smooth" });
   }
 
-  function scrollToFiltersSection() {
-    if (typeof window === "undefined") return;
-    if (window.innerWidth >= 1024) {
-      desktopFiltersAsideRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSuggestionsOpen(false);
+    setActiveSuggestionIdx(-1);
+    setCurrentPage(1);
+    if (!q.trim()) {
+      searchInputRef.current?.focus();
       return;
     }
-    setMobileFiltersOpen(true);
-    window.requestAnimationFrame(() => {
-      mobileFiltersDrawerRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    });
+    resultsTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function handleSuggestionPick(queryVal: string) {
@@ -1261,13 +1253,14 @@ export function SchemeExplorerClient({
             }
           }}
         >
-          <div className="flex flex-col sm:flex-row gap-2.5">
+          <form onSubmit={handleSearchSubmit} className="flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1">
               <Search
                 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none"
                 aria-hidden="true"
               />
               <input
+                ref={searchInputRef}
                 type="search"
                 role="combobox"
                 aria-expanded={suggestionsOpen}
@@ -1302,6 +1295,14 @@ export function SchemeExplorerClient({
             </div>
 
             <button
+              type="submit"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer whitespace-nowrap"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+              <span>{ui.common.search}</span>
+            </button>
+
+            <button
               type="button"
               onClick={() => setMobileFiltersOpen((v) => !v)}
               aria-expanded={mobileFiltersOpen}
@@ -1316,23 +1317,7 @@ export function SchemeExplorerClient({
                   : ""}
               </span>
             </button>
-
-            <button
-              type="button"
-              onClick={scrollToFiltersSection}
-              aria-controls="desktop-explorer-filters"
-              className="hidden lg:inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-[#0F2744] hover:border-blue-300 hover:bg-[#F5F9FF] cursor-pointer whitespace-nowrap"
-            >
-              <SlidersHorizontal className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
-              <span>
-                {ui.schemes.scrollToFilters}
-                {activeFilterChips.length > 0
-                  ? ` (${activeFilterChips.length})`
-                  : ""}
-              </span>
-              <ArrowDown className="h-3.5 w-3.5 text-[#1D4ED8]" aria-hidden="true" />
-            </button>
-          </div>
+          </form>
 
           {/* Search Autocomplete Dropdown */}
           {suggestionsOpen && suggestions.length > 0 && (
@@ -1432,7 +1417,6 @@ export function SchemeExplorerClient({
       {mobileFiltersOpen && (
         <div
           id="mobile-explorer-filters"
-          ref={mobileFiltersDrawerRef}
           className="lg:hidden rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col max-h-[72vh] scroll-mt-24"
         >
           <div className="px-4 pt-4">{filterPanelHeader}</div>
@@ -1509,7 +1493,6 @@ export function SchemeExplorerClient({
         {/* Desktop Sidebar Filters */}
         <aside
           id="desktop-explorer-filters"
-          ref={desktopFiltersAsideRef}
           aria-label={ui.schemes.filtersHeading}
           className="hidden lg:flex lg:flex-col w-72 shrink-0 rounded-xl border border-slate-200 bg-white lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] scroll-mt-24 overflow-hidden"
         >
@@ -1686,22 +1669,12 @@ export function SchemeExplorerClient({
               aria-label={ui.schemes.paginationAria}
               className="rounded-xl border border-slate-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3"
             >
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="text-xs text-slate-600 tabular-nums">
-                  {ui.common.pageOf}{" "}
-                  <strong className="text-[#0F2744]">{safePage}</strong>{" "}
-                  {ui.common.of}{" "}
-                  <strong className="text-[#0F2744]">{totalPages}</strong>
-                </p>
-                <button
-                  type="button"
-                  onClick={scrollToFiltersSection}
-                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-[#0F2744] hover:border-blue-300 hover:bg-[#F5F9FF] cursor-pointer"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#1D4ED8]" aria-hidden="true" />
-                  <span>{ui.schemes.scrollToFilters}</span>
-                </button>
-              </div>
+              <p className="text-xs text-slate-600 tabular-nums">
+                {ui.common.pageOf}{" "}
+                <strong className="text-[#0F2744]">{safePage}</strong>{" "}
+                {ui.common.of}{" "}
+                <strong className="text-[#0F2744]">{totalPages}</strong>
+              </p>
 
               <div className="flex items-center gap-1.5">
                 <button
