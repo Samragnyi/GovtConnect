@@ -498,10 +498,6 @@ export function SchemeExplorerClient({
     return filteredSchemes.slice(start, start + pageSize);
   }, [filteredSchemes, safePage, pageSize]);
 
-  const startIdx =
-    filteredSchemes.length === 0 ? 0 : (safePage - 1) * pageSize + 1;
-  const endIdx = Math.min(filteredSchemes.length, safePage * pageSize);
-
   const defaultCat = initialFilters.category || "All";
 
   const activeFilterChips = useMemo(() => {
@@ -1540,9 +1536,7 @@ export function SchemeExplorerClient({
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
               <p className="text-xs sm:text-sm text-slate-600 tabular-nums">
-                {ui.schemes.showingRangePrefix}{" "}
-                <strong className="text-[#0F2744]">{startIdx}–{endIdx}</strong>{" "}
-                {ui.schemes.ofCountWord}{" "}
+                {ui.schemes.totalPrefix}{" "}
                 <strong className="text-[#0F2744]">{filteredSchemes.length}</strong>{" "}
                 {filteredSchemes.length === 1
                   ? ui.schemes.schemeSingular

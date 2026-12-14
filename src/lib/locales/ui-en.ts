@@ -594,6 +594,7 @@ export const UI_EN = {
     activeFiltersLabel: "Active filters:",
     compareTrayCount: "{{count}} of 4 schemes selected for comparison",
     showingRangePrefix: "Showing",
+    totalPrefix: "Total",
     ofCountWord: "of",
     typoTolerantTemplate: "typo-tolerant matches for \"{{query}}\"",
     perPageLabel: "Per page:",

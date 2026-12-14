@@ -601,6 +601,7 @@ export const UI_HI: FullUiDictionary = {
     activeFiltersLabel: "सक्रिय फ़िल्टर:",
     compareTrayCount: "तुलना के लिए 4 में से {{count}} योजनाएं चयनित",
     showingRangePrefix: "प्रदर्शित:",
+    totalPrefix: "कुल",
     ofCountWord: "/",
     typoTolerantTemplate: "\"{{query}}\" के लिए मिलते-जुलते परिणाम",
     perPageLabel: "प्रति पृष्ठ:",

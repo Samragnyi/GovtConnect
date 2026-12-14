@@ -599,6 +599,7 @@ export const UI_BN: FullUiDictionary = {
     activeFiltersLabel: "সক্রিয় ফিল্টার:",
     compareTrayCount: "তুলনার জন্য ৪টির মধ্যে {{count}}টি প্রকল্প নির্বাচিত",
     showingRangePrefix: "দেখানো হচ্ছে:",
+    totalPrefix: "মোট",
     ofCountWord: "/",
     typoTolerantTemplate: "\"{{query}}\"-এর জন্য বানান-সহনশীল মিল",
     perPageLabel: "প্রতি পৃষ্ঠায়:",
