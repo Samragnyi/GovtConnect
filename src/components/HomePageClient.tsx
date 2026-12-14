@@ -144,9 +144,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   },
   {
     id: "housing",
-    label: "Housing",
-    labelHi: "आवास सहायता",
-    labelBn: "আবাসন সহায়তা",
+    label: "Housing and Infrastructure",
+    labelHi: "आवास एवं अवसंरचना",
+    labelBn: "আবাসন ও পরিকাঠামো সহায়তা",
     description: "Urban and rural housing subsidies for families",
     descriptionHi: "परिवारों के लिए शहरी और ग्रामीण पक्का आवास अनुदान",
     descriptionBn: "পরিবারের জন্য শহর ও গ্রামীণ পাকা আবাসন অনুদান",
