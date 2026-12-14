@@ -296,10 +296,11 @@ export function CategoryLandingClient({
             </div>
           </div>
 
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 flex lg:justify-end">
             <CategoryIllustration
               illustrationKey={category.illustration_key}
               title={category.title}
+              className="w-full max-w-[380px]"
             />
           </div>
         </div>
