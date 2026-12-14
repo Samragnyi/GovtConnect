@@ -260,7 +260,7 @@ export function SchemeExplorerClient({
   const [viewMode, setViewMode] = useState<"grid" | "list">(() =>
     isClientHydrated ? initialResolved.view : parseDefaults(initialFilters).view
   );
-  const [pageSize, setPageSize] = useState<number>(6);
+  const pageSize = 6;
   const [currentPage, setCurrentPage] = useState<number>(() =>
     isClientHydrated ? initialResolved.page : parseDefaults(initialFilters).page
   );
@@ -1599,25 +1599,6 @@ export function SchemeExplorerClient({
                         : ui.schemes.sortNewlyAdded}
                     </option>
                   ))}
-                </select>
-              </label>
-
-              <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-                <span className="font-medium whitespace-nowrap">
-                  {ui.schemes.perPageLabel}
-                </span>
-                <select
-                  aria-label={ui.schemes.schemesPerPageAria}
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
-                  className="min-h-[36px] rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none tabular-nums"
-                >
-                  <option value={6}>6</option>
-                  <option value={12}>12</option>
-                  <option value={24}>24</option>
                 </select>
               </label>
 
