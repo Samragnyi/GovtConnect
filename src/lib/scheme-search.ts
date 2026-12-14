@@ -462,20 +462,25 @@ export function evaluateSchemeSearch(
   const hiCatTitle = cat ? localizeOption("categoryTitle", cat.title, "hi") : "";
   const hiCatShort = cat ? localizeOption("categoryShort", cat.shortTitle, "hi") : "";
   const hiState = localizeStateName(scheme.state_coverage, "hi");
+  const bnScheme = localizeScheme(scheme, "bn");
+  const bnBenefitInfo = deriveBenefitTypes(scheme, "bn");
+  const bnCatTitle = cat ? localizeOption("categoryTitle", cat.title, "bn") : "";
+  const bnCatShort = cat ? localizeOption("categoryShort", cat.shortTitle, "bn") : "";
+  const bnState = localizeStateName(scheme.state_coverage, "bn");
 
-  const nameLower = normalizeSearchText(`${scheme.name} ${hiScheme.name}`);
-  const deptLower = normalizeSearchText(`${scheme.department} ${hiScheme.department}`);
+  const nameLower = normalizeSearchText(`${scheme.name} ${hiScheme.name} ${bnScheme.name}`);
+  const deptLower = normalizeSearchText(`${scheme.department} ${hiScheme.department} ${bnScheme.department}`);
   const audienceLower = normalizeSearchText(
-    `${scheme.target_beneficiaries.join(" ")} ${hiScheme.target_beneficiaries.join(" ")}`
+    `${scheme.target_beneficiaries.join(" ")} ${hiScheme.target_beneficiaries.join(" ")} ${bnScheme.target_beneficiaries.join(" ")}`
   );
   const benefitLower = normalizeSearchText(
-    `${scheme.financial_assistance} ${hiScheme.financial_assistance} ${benefitInfo.primaryLabel} ${hiBenefitInfo.primaryLabel} ${scheme.benefits.join(" ")} ${hiScheme.benefits.join(" ")}`
+    `${scheme.financial_assistance} ${hiScheme.financial_assistance} ${bnScheme.financial_assistance} ${benefitInfo.primaryLabel} ${hiBenefitInfo.primaryLabel} ${bnBenefitInfo.primaryLabel} ${scheme.benefits.join(" ")} ${hiScheme.benefits.join(" ")} ${bnScheme.benefits.join(" ")}`
   );
   const locationLower = normalizeSearchText(
-    `${scheme.state_coverage} ${hiState} ${scheme.district_coverage} ${hiScheme.district_coverage}`
+    `${scheme.state_coverage} ${hiState} ${bnState} ${scheme.district_coverage} ${hiScheme.district_coverage} ${bnScheme.district_coverage}`
   );
   const keywordLower = normalizeSearchText(
-    `${scheme.description} ${hiScheme.description} ${scheme.scheme_id} ${cat?.title || ""} ${cat?.shortTitle || ""} ${hiCatTitle} ${hiCatShort} ${scheme.other_eligibility.join(" ")} ${hiScheme.other_eligibility.join(" ")}`
+    `${scheme.description} ${hiScheme.description} ${bnScheme.description} ${scheme.scheme_id} ${cat?.title || ""} ${cat?.shortTitle || ""} ${hiCatTitle} ${hiCatShort} ${bnCatTitle} ${bnCatShort} ${scheme.other_eligibility.join(" ")} ${hiScheme.other_eligibility.join(" ")} ${bnScheme.other_eligibility.join(" ")}`
   );
 
   let exactScore = 0;
@@ -483,7 +488,8 @@ export function evaluateSchemeSearch(
   if (
     nameLower.includes(qNorm) ||
     scheme.name.toLowerCase().includes(rawLower) ||
-    hiScheme.name.toLowerCase().includes(rawLower)
+    hiScheme.name.toLowerCase().includes(rawLower) ||
+    bnScheme.name.toLowerCase().includes(rawLower)
   ) {
     exactScore += 140;
   }

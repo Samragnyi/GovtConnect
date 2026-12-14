@@ -62,9 +62,7 @@ export function CategoriesHubClient({
 }: {
   items: CategoryHubItem[];
 }) {
-  const { language, ui } = useApp();
-  const pick = (en: string, hiText: string, bnText: string) =>
-    language === "hi" ? hiText : language === "bn" ? bnText : en;
+  const { language, ui, translate } = useApp();
   const [query, setQuery] = useState("");
   const [activeGroup, setActiveGroup] = useState<string>("all");
 
@@ -123,11 +121,7 @@ export function CategoriesHubClient({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              aria-label={pick(
-                "Filter benefit categories or subcategories",
-                "श्रेणी या विषय खोजें",
-                "ক্যাটাগরি বা বিষয়বস্তু ফিল্টার করুন"
-              )}
+              aria-label={ui.categories.filterSearchAria}
               placeholder={ui.categories.searchPlaceholder}
               className="w-full min-h-[44px] rounded-lg border border-slate-200 bg-white pl-10 pr-9 py-2 text-sm text-[#0F2744] placeholder:text-slate-400 focus:border-[#1D4ED8] focus:outline-none"
             />
@@ -135,11 +129,7 @@ export function CategoriesHubClient({
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label={pick(
-                  "Clear category search",
-                  "खोज साफ़ करें",
-                  "অনুসন্ধান মুছুন"
-                )}
+                aria-label={ui.categories.clearSearchAria}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -213,11 +203,7 @@ export function CategoriesHubClient({
             {ui.categories.noCategoriesMatch}
           </p>
           <p className="text-sm text-slate-600 max-w-md mx-auto">
-            {pick(
-              "Try clearing your filter or search directly across all government benefits in the Scheme Explorer.",
-              "फ़िल्टर साफ़ करें या योजना एक्सप्लोरर में सीधे खोजें।",
-              "ফিল্টার মুছুন অথবা স্কিম এক্সপ্লোরারে সরাসরি সমস্ত সরকারি প্রকল্প অনুসন্ধান করুন।"
-            )}
+            {ui.categories.emptyFilterBody}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <button
@@ -228,7 +214,7 @@ export function CategoriesHubClient({
               }}
               className="min-h-[40px] rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
             >
-              {pick("Show all categories", "सभी श्रेणियां दिखाएं", "সকল ক্যাটাগরি দেখান")}
+              {ui.categories.showAllCategoriesBtn}
             </button>
             <Link
               href="/schemes"
@@ -296,7 +282,9 @@ export function CategoriesHubClient({
                           href={`/categories/${cat.slug}`}
                           className="rounded-md px-2 py-1 text-[11px] font-semibold text-[#1D4ED8] hover:underline"
                         >
-                          +{cat.subcategories.length - 4} {language === "hi" ? "और" : "more"}
+                          {translate("common.moreCount", {
+                            count: cat.subcategories.length - 4,
+                          })}
                         </Link>
                       )}
                     </div>
@@ -307,7 +295,7 @@ export function CategoriesHubClient({
                 {previewSchemes.length > 0 && (
                   <div className="space-y-1">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                      {language === "hi" ? "प्रमुख योजनाएं" : "Key Programs"}
+                      {ui.categories.keyProgramsLabel}
                     </p>
                     <ul className="space-y-1">
                       {previewSchemes.slice(0, 2).map((s) => (
@@ -331,7 +319,7 @@ export function CategoriesHubClient({
                   className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-[#1D4ED8]"
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  {language === "hi" ? "पात्रता जांचें" : "Check Eligibility"}
+                  {ui.categories.checkEligibilityBtn}
                 </Link>
                 <Link
                   href={`/categories/${cat.slug}`}

@@ -169,6 +169,7 @@ export function SchemeExplorerClient({
   const {
     language,
     ui,
+    translate,
     isClientHydrated,
     currentNavId,
     replaceCurrentTrailUrl,
@@ -464,7 +465,7 @@ export function SchemeExplorerClient({
     if (q.trim()) {
       chips.push({
         key: "q",
-        label: `${language === "hi" ? "खोज" : "Search"}: "${q.trim()}"`,
+        label: `${ui.schemes.chipSearch} "${q.trim()}"`,
         clear: () => {
           setQ("");
           setCurrentPage(1);
@@ -474,7 +475,7 @@ export function SchemeExplorerClient({
     if (level !== "All") {
       chips.push({
         key: "level",
-        label: `${language === "hi" ? "स्तर" : "Level"}: ${localizeOption("governmentLevel", level, language)}`,
+        label: `${ui.schemes.chipLevel} ${localizeOption("governmentLevel", level, language)}`,
         clear: () => {
           setLevel("All");
           setCurrentPage(1);
@@ -484,7 +485,7 @@ export function SchemeExplorerClient({
     if (state !== "All") {
       chips.push({
         key: "state",
-        label: `${language === "hi" ? "राज्य" : "State"}: ${localizeStateName(state, language)}`,
+        label: `${ui.schemes.chipState} ${localizeStateName(state, language)}`,
         clear: () => {
           setState("All");
           setDistrict("All");
@@ -495,7 +496,7 @@ export function SchemeExplorerClient({
     if (district !== "All") {
       chips.push({
         key: "district",
-        label: `${language === "hi" ? "जिला" : "District"}: ${localizeDistrictName(district, language)}`,
+        label: `${ui.schemes.chipDistrict} ${localizeDistrictName(district, language)}`,
         clear: () => {
           setDistrict("All");
           setCurrentPage(1);
@@ -506,7 +507,7 @@ export function SchemeExplorerClient({
       const catObj = SCHEME_CATEGORIES.find((c) => c.slug === category);
       chips.push({
         key: "category",
-        label: `${language === "hi" ? "श्रेणी" : "Category"}: ${localizeOption("categoryShort", catObj?.slug || category, language)}`,
+        label: `${ui.schemes.chipCategory} ${localizeOption("categoryShort", catObj?.slug || category, language)}`,
         clear: () => {
           setCategory(defaultCat);
           setCurrentPage(1);
@@ -516,7 +517,7 @@ export function SchemeExplorerClient({
     if (benefitType !== "All") {
       chips.push({
         key: "benefitType",
-        label: `${language === "hi" ? "लाभ" : "Benefit"}: ${localizeOption("benefitType", benefitType, language)}`,
+        label: `${ui.schemes.chipBenefit} ${localizeOption("benefitType", benefitType, language)}`,
         clear: () => {
           setBenefitType("All");
           setCurrentPage(1);
@@ -525,21 +526,18 @@ export function SchemeExplorerClient({
     }
     if (status !== "All") {
       const sLabel =
-        language === "hi"
-          ? status === "verified_open"
-            ? "सत्यापित खुली"
-            : status === "active"
-            ? "सक्रिय"
-            : status === "upcoming"
-            ? "आगामी"
-            : status === "closed"
-            ? "बंद"
-            : "समीक्षाधीन"
-          : APPLICATION_STATUS_OPTIONS.find((st) => st.value === status)?.label ||
-            status;
+        status === "verified_open"
+          ? ui.schemes.statusOptVerifiedOpen
+          : status === "active"
+          ? ui.schemes.statusOptActive
+          : status === "upcoming"
+          ? ui.schemes.statusOptUpcoming
+          : status === "closed"
+          ? ui.schemes.statusOptClosed
+          : ui.schemes.statusOptUnderReview;
       chips.push({
         key: "status",
-        label: `${language === "hi" ? "स्थिति" : "Status"}: ${sLabel}`,
+        label: `${ui.schemes.chipStatus} ${sLabel}`,
         clear: () => {
           setStatus("All");
           setCurrentPage(1);
@@ -549,7 +547,7 @@ export function SchemeExplorerClient({
     if (verification !== "All") {
       chips.push({
         key: "verification",
-        label: `${language === "hi" ? "सत्यापन" : "Verification"}: ${localizeOption("verificationStatus", verification, language)}`,
+        label: `${ui.schemes.chipVerification} ${localizeOption("verificationStatus", verification, language)}`,
         clear: () => {
           setVerification("All");
           setCurrentPage(1);
@@ -558,18 +556,16 @@ export function SchemeExplorerClient({
     }
     if (ageGroup !== "All") {
       const aLabel =
-        language === "hi"
-          ? ageGroup === "children_teens"
-            ? "बच्चे व किशोर (0–17 वर्ष)"
-            : ageGroup === "young_adults"
-            ? "युवा (18–25 वर्ष)"
-            : ageGroup === "adults"
-            ? "वयस्क (26–59 वर्ष)"
-            : "वरिष्ठ नागरिक (60+ वर्ष)"
-          : AGE_GROUP_OPTIONS.find((a) => a.value === ageGroup)?.label || ageGroup;
+        ageGroup === "children_teens"
+          ? ui.schemes.ageOptChildren
+          : ageGroup === "young_adults"
+          ? ui.schemes.ageOptYouth
+          : ageGroup === "adults"
+          ? ui.schemes.ageOptAdults
+          : ui.schemes.ageOptSeniors;
       chips.push({
         key: "ageGroup",
-        label: aLabel,
+        label: `${ui.schemes.chipAge} ${aLabel}`,
         clear: () => {
           setAgeGroup("All");
           setCurrentPage(1);
@@ -579,7 +575,7 @@ export function SchemeExplorerClient({
     if (age.trim()) {
       chips.push({
         key: "age",
-        label: `${language === "hi" ? "आयु" : "Age"}: ${age} ${language === "hi" ? "वर्ष" : "yrs"}`,
+        label: `${ui.schemes.chipAge} ${age} ${ui.common.yrsShort}`,
         clear: () => {
           setAge("");
           setCurrentPage(1);
@@ -589,7 +585,7 @@ export function SchemeExplorerClient({
     if (gender !== "All") {
       chips.push({
         key: "gender",
-        label: `${language === "hi" ? "लिंग" : "Gender"}: ${localizeOption("gender", gender, language)}`,
+        label: `${ui.schemes.chipGender} ${localizeOption("gender", gender, language)}`,
         clear: () => {
           setGender("All");
           setCurrentPage(1);
@@ -599,7 +595,7 @@ export function SchemeExplorerClient({
     if (occupation !== "All") {
       chips.push({
         key: "occupation",
-        label: `${language === "hi" ? "व्यवसाय" : "Occupation"}: ${localizeOption("occupation", occupation, language)}`,
+        label: `${ui.schemes.chipOccupation} ${localizeOption("occupation", occupation, language)}`,
         clear: () => {
           setOccupation("All");
           setCurrentPage(1);
@@ -609,7 +605,7 @@ export function SchemeExplorerClient({
     if (education !== "All") {
       chips.push({
         key: "education",
-        label: `${language === "hi" ? "शिक्षा" : "Education"}: ${localizeOption("education", education, language)}`,
+        label: `${ui.schemes.chipEducation} ${localizeOption("education", education, language)}`,
         clear: () => {
           setEducation("All");
           setCurrentPage(1);
@@ -618,21 +614,18 @@ export function SchemeExplorerClient({
     }
     if (incomeBracket !== "All") {
       const iLabel =
-        language === "hi"
-          ? incomeBracket === "up_to_1l"
-            ? "₹1,00,000 / वर्ष तक"
-            : incomeBracket === "up_to_2_5l"
-            ? "₹2,50,000 / वर्ष तक"
-            : incomeBracket === "up_to_5l"
-            ? "₹5,00,000 / वर्ष तक"
-            : incomeBracket === "up_to_8l"
-            ? "₹8,00,000 / वर्ष तक"
-            : "₹8,00,000 / वर्ष से अधिक"
-          : INCOME_BRACKET_OPTIONS.find((i) => i.value === incomeBracket)?.label ||
-            incomeBracket;
+        incomeBracket === "up_to_1l"
+          ? ui.schemes.incomeOpt1L
+          : incomeBracket === "up_to_2_5l"
+          ? ui.schemes.incomeOpt2_5L
+          : incomeBracket === "up_to_5l"
+          ? ui.schemes.incomeOpt5L
+          : incomeBracket === "up_to_8l"
+          ? ui.schemes.incomeOpt8L
+          : ui.schemes.incomeOptAbove8L;
       chips.push({
         key: "incomeBracket",
-        label: iLabel,
+        label: `${ui.schemes.chipIncome} ${iLabel}`,
         clear: () => {
           setIncomeBracket("All");
           setCurrentPage(1);
@@ -642,7 +635,7 @@ export function SchemeExplorerClient({
     if (maxIncome.trim()) {
       chips.push({
         key: "maxIncome",
-        label: `${language === "hi" ? "आय" : "Income"} ≤ ₹${Number(maxIncome).toLocaleString("en-IN")}`,
+        label: `${ui.schemes.chipIncome} ≤ ₹${Number(maxIncome).toLocaleString("en-IN")}`,
         clear: () => {
           setMaxIncome("");
           setCurrentPage(1);
@@ -652,7 +645,7 @@ export function SchemeExplorerClient({
     if (socialCategory !== "All") {
       chips.push({
         key: "socialCategory",
-        label: `${language === "hi" ? "सामाजिक श्रेणी" : "Social Category"}: ${localizeOption("socialCategory", socialCategory, language)}`,
+        label: `${ui.schemes.chipSocialCategory} ${localizeOption("socialCategory", socialCategory, language)}`,
         clear: () => {
           setSocialCategory("All");
           setCurrentPage(1);
@@ -679,6 +672,7 @@ export function SchemeExplorerClient({
     maxIncome,
     socialCategory,
     language,
+    ui,
   ]);
 
   function clearAllFilters() {
@@ -773,7 +767,7 @@ export function SchemeExplorerClient({
           className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
         >
           <RotateCcw className="h-3 w-3" aria-hidden="true" />
-          {language === "hi" ? "सभी फ़िल्टर साफ़ करें" : "Clear all filters"}
+          {ui.common.clearAllFilters}
         </button>
       </div>
 
@@ -816,11 +810,7 @@ export function SchemeExplorerClient({
             onChange={(e) => handleStateChange(e.target.value)}
             className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
           >
-            <option value="All">
-              {language === "hi"
-                ? "सभी राज्य व केंद्र शासित प्रदेश (केंद्रीय सहित)"
-                : "All States & UTs (incl. Central)"}
-            </option>
+            <option value="All">{ui.schemes.allStatesInclCentral}</option>
             {INDIAN_STATES_AND_UTS.map((st) => (
               <option key={st.code} value={st.name}>
                 {localizeStateName(st.name, language)}
@@ -929,19 +919,17 @@ export function SchemeExplorerClient({
           >
             {APPLICATION_STATUS_OPTIONS.map((st) => (
               <option key={st.value} value={st.value}>
-                {language === "hi"
-                  ? st.value === "All"
-                    ? "सभी आवेदन स्थितियां"
-                    : st.value === "verified_open"
-                    ? "सत्यापित खुली केवल"
-                    : st.value === "active"
-                    ? "सक्रिय (पोर्टल तिथियां देखें)"
-                    : st.value === "upcoming"
-                    ? "आगामी"
-                    : st.value === "closed"
-                    ? "बंद"
-                    : "समीक्षाधीन"
-                  : st.label}
+                {st.value === "All"
+                  ? ui.schemes.statusOptAll
+                  : st.value === "verified_open"
+                  ? ui.schemes.statusOptVerifiedOpen
+                  : st.value === "active"
+                  ? ui.schemes.statusOptActive
+                  : st.value === "upcoming"
+                  ? ui.schemes.statusOptUpcoming
+                  : st.value === "closed"
+                  ? ui.schemes.statusOptClosed
+                  : ui.schemes.statusOptUnderReview}
               </option>
             ))}
           </select>
@@ -979,7 +967,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-age-group"
             className="block text-xs font-semibold text-[#0F2744]"
           >
-            {language === "hi" ? "आयु वर्ग" : "Age Group"}
+            {ui.schemes.ageGroupLabel}
           </label>
           <select
             id="filter-age-group"
@@ -992,17 +980,15 @@ export function SchemeExplorerClient({
           >
             {AGE_GROUP_OPTIONS.map((ag) => (
               <option key={ag.value} value={ag.value}>
-                {language === "hi"
-                  ? ag.value === "All"
-                    ? "सभी आयु वर्ग"
-                    : ag.value === "children_teens"
-                    ? "बच्चे व किशोर (0–17 वर्ष)"
-                    : ag.value === "young_adults"
-                    ? "युवा (18–25 वर्ष)"
-                    : ag.value === "adults"
-                    ? "वयस्क (26–59 वर्ष)"
-                    : "वरिष्ठ नागरिक (60+ वर्ष)"
-                  : ag.label}
+                {ag.value === "All"
+                  ? ui.schemes.ageOptAll
+                  : ag.value === "children_teens"
+                  ? ui.schemes.ageOptChildren
+                  : ag.value === "young_adults"
+                  ? ui.schemes.ageOptYouth
+                  : ag.value === "adults"
+                  ? ui.schemes.ageOptAdults
+                  : ui.schemes.ageOptSeniors}
               </option>
             ))}
           </select>
@@ -1013,7 +999,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-exact-age"
             className="block text-[11px] font-medium text-slate-600"
           >
-            {language === "hi" ? "या सटीक आयु (वर्ष)" : "Or exact age (years)"}
+            {ui.schemes.exactAgeLabel}
           </label>
           <input
             id="filter-exact-age"
@@ -1025,7 +1011,7 @@ export function SchemeExplorerClient({
               setAge(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder={language === "hi" ? "जैसे 21" : "e.g. 21"}
+            placeholder={ui.schemes.exactAgePlaceholder}
             className="w-full min-h-[38px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none tabular-nums"
           />
         </div>
@@ -1058,7 +1044,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-occupation"
             className="block text-xs font-semibold text-[#0F2744]"
           >
-            {language === "hi" ? "व्यवसाय" : "Occupation"}
+            {ui.schemes.occupationFilterLabel}
           </label>
           <select
             id="filter-occupation"
@@ -1069,7 +1055,7 @@ export function SchemeExplorerClient({
             }}
             className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
           >
-            <option value="All">{language === "hi" ? "सभी व्यवसाय" : "All Occupations"}</option>
+            <option value="All">{ui.schemes.allOccupations}</option>
             {OCCUPATION_OPTIONS.map((o) => (
               <option key={o} value={o}>
                 {localizeOption("occupation", o, language)}
@@ -1083,7 +1069,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-education"
             className="block text-xs font-semibold text-[#0F2744]"
           >
-            {language === "hi" ? "शिक्षा स्तर" : "Education Level"}
+            {ui.schemes.educationFilterLabel}
           </label>
           <select
             id="filter-education"
@@ -1094,7 +1080,7 @@ export function SchemeExplorerClient({
             }}
             className="w-full min-h-[38px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
           >
-            <option value="All">{language === "hi" ? "सभी शिक्षा स्तर" : "All Education Levels"}</option>
+            <option value="All">{ui.schemes.allEducationLevels}</option>
             {EDUCATION_OPTIONS.map((ed) => (
               <option key={ed} value={ed}>
                 {localizeOption("education", ed, language)}
@@ -1121,19 +1107,17 @@ export function SchemeExplorerClient({
           >
             {INCOME_BRACKET_OPTIONS.map((inc) => (
               <option key={inc.value} value={inc.value}>
-                {language === "hi"
-                  ? inc.value === "All"
-                    ? "कोई भी पारिवारिक आय"
-                    : inc.value === "up_to_1l"
-                    ? "₹1,00,000 / वर्ष तक"
-                    : inc.value === "up_to_2_5l"
-                    ? "₹2,50,000 / वर्ष तक"
-                    : inc.value === "up_to_5l"
-                    ? "₹5,00,000 / वर्ष तक"
-                    : inc.value === "up_to_8l"
-                    ? "₹8,00,000 / वर्ष तक"
-                    : "₹8,00,000 / वर्ष से अधिक"
-                  : inc.label}
+                {inc.value === "All"
+                  ? ui.schemes.incomeOptAll
+                  : inc.value === "up_to_1l"
+                  ? ui.schemes.incomeOpt1L
+                  : inc.value === "up_to_2_5l"
+                  ? ui.schemes.incomeOpt2_5L
+                  : inc.value === "up_to_5l"
+                  ? ui.schemes.incomeOpt5L
+                  : inc.value === "up_to_8l"
+                  ? ui.schemes.incomeOpt8L
+                  : ui.schemes.incomeOptAbove8L}
               </option>
             ))}
           </select>
@@ -1144,7 +1128,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-exact-income"
             className="block text-[11px] font-medium text-slate-600"
           >
-            {language === "hi" ? "या सटीक वार्षिक आय (₹)" : "Or exact annual income (₹)"}
+            {ui.schemes.exactIncomeLabel}
           </label>
           <input
             id="filter-exact-income"
@@ -1156,7 +1140,7 @@ export function SchemeExplorerClient({
               setMaxIncome(e.target.value);
               setCurrentPage(1);
             }}
-            placeholder={language === "hi" ? "जैसे 200000" : "e.g. 200000"}
+            placeholder={ui.schemes.exactIncomePlaceholder}
             className="w-full min-h-[38px] rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none tabular-nums"
           />
         </div>
@@ -1166,7 +1150,7 @@ export function SchemeExplorerClient({
             htmlFor="filter-social-category"
             className="block text-xs font-semibold text-[#0F2744]"
           >
-            {language === "hi" ? "सामाजिक श्रेणी (जब लागू हो)" : "Social Category (when applicable)"}
+            {ui.schemes.socialCatReqLabel}
           </label>
           <select
             id="filter-social-category"
@@ -1184,9 +1168,7 @@ export function SchemeExplorerClient({
             ))}
           </select>
           <p className="text-[11px] text-slate-500 leading-snug">
-            {language === "hi"
-              ? "सार्वभौमिक योजनाएं शामिल हैं और श्रेणी-विशिष्ट प्रावधानों को प्राथमिकता दी जाती है।"
-              : "Includes universal schemes and prioritizes category-specific provisions."}
+            {ui.schemes.socialCatNote}
           </p>
         </div>
       </div>
@@ -1269,51 +1251,59 @@ export function SchemeExplorerClient({
             <div
               id="scheme-search-suggestions"
               role="listbox"
-              aria-label="Search suggestions"
+              aria-label={ui.schemes.searchSuggestionsAria}
               className="absolute left-0 right-0 z-30 mt-1.5 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden"
             >
               <div className="px-3.5 py-2 border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 {q.trim()
-                  ? language === "hi"
-                    ? "संबंधित सुझाव"
-                    : "Matching Suggestions"
-                  : language === "hi"
-                  ? "लोकप्रिय खोजें"
-                  : "Popular Searches"}
+                  ? ui.schemes.matchingSuggestions
+                  : ui.schemes.popularSearches}
               </div>
               <ul className="divide-y divide-slate-100 max-h-72 overflow-y-auto">
-                {suggestions.map((item, idx) => (
-                  <li
-                    key={item.id}
-                    role="option"
-                    aria-selected={activeSuggestionIdx === idx}
-                  >
-                    <button
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        handleSuggestionPick(item.queryValue);
-                      }}
-                      className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                        activeSuggestionIdx === idx
-                          ? "bg-[#F5F9FF]"
-                          : "hover:bg-slate-50"
-                      }`}
+                {suggestions.map((item, idx) => {
+                  const localizedKind =
+                    item.kind === "Scheme"
+                      ? ui.schemes.suggestionKindScheme
+                      : item.kind === "Department"
+                      ? ui.schemes.suggestionKindDepartment
+                      : item.kind === "Benefit"
+                      ? ui.schemes.suggestionKindBenefit
+                      : item.kind === "Audience"
+                      ? ui.schemes.suggestionKindAudience
+                      : ui.schemes.suggestionKindLocation;
+                  return (
+                    <li
+                      key={item.id}
+                      role="option"
+                      aria-selected={activeSuggestionIdx === idx}
                     >
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#0F2744] truncate">
-                          {item.label}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {item.sublabel}
-                        </p>
-                      </div>
-                      <span className="text-[11px] font-medium text-[#1D4ED8] shrink-0">
-                        {item.kind}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                      <button
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          handleSuggestionPick(item.queryValue);
+                        }}
+                        className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                          activeSuggestionIdx === idx
+                            ? "bg-[#F5F9FF]"
+                            : "hover:bg-slate-50"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[#0F2744] truncate">
+                            {item.label}
+                          </p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {item.sublabel}
+                          </p>
+                        </div>
+                        <span className="text-[11px] font-medium text-[#1D4ED8] shrink-0">
+                          {localizedKind}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -1323,14 +1313,16 @@ export function SchemeExplorerClient({
         {activeFilterChips.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <span className="text-[11px] font-semibold text-slate-500">
-              {language === "hi" ? "सक्रिय फ़िल्टर:" : "Active filters:"}
+              {ui.schemes.activeFiltersLabel}
             </span>
             {activeFilterChips.map((chip) => (
               <button
                 key={chip.key}
                 type="button"
                 onClick={chip.clear}
-                aria-label={`Remove ${chip.label}`}
+                aria-label={translate("common.removeFilterAria", {
+                  label: chip.label,
+                })}
                 className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-[#F5F9FF] px-2.5 py-1 text-xs font-medium text-[#0F2744] hover:border-blue-300 cursor-pointer"
               >
                 <span>{chip.label}</span>
@@ -1342,7 +1334,7 @@ export function SchemeExplorerClient({
               onClick={clearAllFilters}
               className="text-xs font-semibold text-[#1D4ED8] hover:underline ml-1 cursor-pointer"
             >
-              {language === "hi" ? "सभी फ़िल्टर साफ़ करें" : "Clear all filters"}
+              {ui.common.clearAllFilters}
             </button>
           </div>
         )}
@@ -1364,9 +1356,9 @@ export function SchemeExplorerClient({
           <div className="flex items-center gap-2 text-xs font-semibold text-[#0F2744]">
             <GitCompareArrows className="h-4 w-4 text-[#1D4ED8]" aria-hidden="true" />
             <span className="tabular-nums">
-              {language === "hi"
-                ? `${compareIds.length}/4 योजनाएं तुलना के लिए चुनी गईं`
-                : `${compareIds.length} of 4 schemes selected for side-by-side comparison`}
+              {translate("schemes.compareTrayCount", {
+                count: compareIds.length,
+              })}
             </span>
           </div>
           <div className="flex items-center gap-2.5">
@@ -1404,24 +1396,19 @@ export function SchemeExplorerClient({
           <div className="rounded-xl border border-slate-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3">
             <div className="space-y-0.5">
               <p className="text-xs sm:text-sm text-slate-600 tabular-nums">
-                {language === "hi" ? (
-                  <>
-                    कुल <strong className="text-[#0F2744]">{filteredSchemes.length}</strong> में से{" "}
-                    <strong className="text-[#0F2744]">{startIdx}–{endIdx}</strong> योजनाएं प्रदर्शित
-                  </>
-                ) : (
-                  <>
-                    Showing <strong className="text-[#0F2744]">{startIdx}–{endIdx}</strong> of{" "}
-                    <strong className="text-[#0F2744]">{filteredSchemes.length}</strong>{" "}
-                    {filteredSchemes.length === 1 ? "scheme" : "schemes"}
-                  </>
-                )}
+                {ui.schemes.showingRangePrefix}{" "}
+                <strong className="text-[#0F2744]">{startIdx}–{endIdx}</strong>{" "}
+                {ui.schemes.ofCountWord}{" "}
+                <strong className="text-[#0F2744]">{filteredSchemes.length}</strong>{" "}
+                {filteredSchemes.length === 1
+                  ? ui.schemes.schemeSingular
+                  : ui.schemes.schemePlural}
               </p>
               {usedFuzzyFallback && (
                 <p className="text-xs font-medium text-[#1D4ED8]">
-                  {language === "hi"
-                    ? `"${q.trim()}" के लिए संबंधित परिणाम प्रदर्शित`
-                    : `Showing typo-tolerant matches for "${q.trim()}"`}
+                  {translate("schemes.typoTolerantTemplate", {
+                    query: q.trim(),
+                  })}
                 </p>
               )}
             </div>
@@ -1440,17 +1427,15 @@ export function SchemeExplorerClient({
                 >
                   {SORT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
-                      {language === "hi"
-                        ? opt.value === "most_relevant"
-                          ? "सबसे प्रासंगिक"
-                          : opt.value === "recently_verified"
-                          ? "हाल ही में सत्यापित"
-                          : opt.value === "alphabetical"
-                          ? "वर्णानुक्रम (A–Z)"
-                          : opt.value === "deadline"
-                          ? "आवेदन अंतिम तिथि"
-                          : "हाल ही में जोड़ी गई"
-                        : opt.label}
+                      {opt.value === "most_relevant"
+                        ? ui.schemes.sortMostRelevant
+                        : opt.value === "recently_verified"
+                        ? ui.schemes.sortRecentlyVerified
+                        : opt.value === "alphabetical"
+                        ? ui.schemes.sortAlphabetical
+                        : opt.value === "deadline"
+                        ? ui.schemes.sortDeadline
+                        : ui.schemes.sortNewlyAdded}
                     </option>
                   ))}
                 </select>
@@ -1458,10 +1443,10 @@ export function SchemeExplorerClient({
 
               <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
                 <span className="font-medium whitespace-nowrap">
-                  {language === "hi" ? "प्रति पृष्ठ:" : "Per page:"}
+                  {ui.schemes.perPageLabel}
                 </span>
                 <select
-                  aria-label="Schemes per page"
+                  aria-label={ui.schemes.schemesPerPageAria}
                   value={pageSize}
                   onChange={(e) => {
                     setPageSize(Number(e.target.value));
@@ -1477,14 +1462,14 @@ export function SchemeExplorerClient({
 
               <div
                 role="group"
-                aria-label="View mode"
+                aria-label={ui.schemes.viewModeAria}
                 className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
               >
                 <button
                   type="button"
                   onClick={() => setViewMode("grid")}
                   aria-pressed={viewMode === "grid"}
-                  aria-label="Grid view"
+                  aria-label={ui.schemes.gridView}
                   className={`min-h-[32px] inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                     viewMode === "grid"
                       ? "bg-white text-[#1D4ED8] shadow-xs"
@@ -1492,13 +1477,13 @@ export function SchemeExplorerClient({
                   }`}
                 >
                   <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{language === "hi" ? "ग्रिड" : "Grid"}</span>
+                  <span>{ui.schemes.gridView}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setViewMode("list")}
                   aria-pressed={viewMode === "list"}
-                  aria-label="List view"
+                  aria-label={ui.schemes.listView}
                   className={`min-h-[32px] inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                     viewMode === "list"
                       ? "bg-white text-[#1D4ED8] shadow-xs"
@@ -1506,7 +1491,7 @@ export function SchemeExplorerClient({
                   }`}
                 >
                   <List className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{language === "hi" ? "सूची" : "List"}</span>
+                  <span>{ui.schemes.listView}</span>
                 </button>
               </div>
             </div>
@@ -1556,21 +1541,14 @@ export function SchemeExplorerClient({
           {/* Pagination */}
           {filteredSchemes.length > 0 && totalPages > 1 && (
             <nav
-              aria-label="Scheme directory pagination"
+              aria-label={ui.schemes.paginationAria}
               className="rounded-xl border border-slate-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3"
             >
               <p className="text-xs text-slate-600 tabular-nums">
-                {language === "hi" ? (
-                  <>
-                    पृष्ठ <strong className="text-[#0F2744]">{safePage}</strong> /{" "}
-                    <strong className="text-[#0F2744]">{totalPages}</strong>
-                  </>
-                ) : (
-                  <>
-                    Page <strong className="text-[#0F2744]">{safePage}</strong> of{" "}
-                    <strong className="text-[#0F2744]">{totalPages}</strong>
-                  </>
-                )}
+                {ui.common.pageOf}{" "}
+                <strong className="text-[#0F2744]">{safePage}</strong>{" "}
+                {ui.common.of}{" "}
+                <strong className="text-[#0F2744]">{totalPages}</strong>
               </p>
 
               <div className="flex items-center gap-1.5">
