@@ -169,7 +169,7 @@ const LIFE_STAGE_CATALOG: Array<
   {
     id: "entrepreneur_shg",
     categorySlug: "housing-finance",
-    schemesFilterHref: "/schemes?occupation=Self-Employed",
+    schemesFilterHref: "/categories/entrepreneurs-msme",
     eligibilityHref: "/eligibility?category=housing-finance",
     title: {
       en: "Micro-Enterprise, SHG & Housing Aid",

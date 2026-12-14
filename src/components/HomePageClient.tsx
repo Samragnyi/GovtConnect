@@ -162,7 +162,7 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     description: "Collateral-free micro-enterprise loans and SHG support",
     descriptionHi: "बिना गारंटी सूक्ष्म व्यवसाय ऋण और स्वयं सहायता समूह सहायता",
     descriptionBn: "জামানতবিহীন ক্ষুদ্র ব্যবসা ঋণ ও স্বনির্ভর গোষ্ঠী সহায়তা",
-    href: "/schemes?occupation=Self-Employed",
+    href: "/categories/entrepreneurs-msme",
     icon: Building2,
     matchCount: (s) =>
       s.filter(
