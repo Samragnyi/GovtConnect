@@ -120,9 +120,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   },
   {
     id: "healthcare",
-    label: "Healthcare",
-    labelHi: "स्वास्थ्य सेवाएं",
-    labelBn: "স্বাস্থ্যসেবা",
+    label: "Healthcare and Medical Assistance",
+    labelHi: "स्वास्थ्य सेवा एवं चिकित्सा सहायता",
+    labelBn: "স্বাস্থ্যসেবা ও চিকিৎসা সুরক্ষা",
     description: "Cashless hospitalization cover and family health cards",
     descriptionHi: "कैशलेस अस्पताल उपचार और पारिवारिक स्वास्थ्य कार्ड",
     descriptionBn: "নগদবিহীন হাসপাতালে চিকিৎসা ও পারিবারিক স্বাস্থ্য কার্ড",
