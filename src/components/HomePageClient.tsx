@@ -107,9 +107,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   },
   {
     id: "employment",
-    label: "Employment",
-    labelHi: "रोजगार एवं कौशल",
-    labelBn: "কর্মসংস্থান ও দক্ষতা",
+    label: "Youth and Employment",
+    labelHi: "युवा एवं रोजगार",
+    labelBn: "যুবসমাজ ও কর্মসংস্থান",
     description: "Vocational skilling, job training, and placement links",
     descriptionHi: "व्यावसायिक प्रशिक्षण, कौशल विकास और रोजगार सहायता",
     descriptionBn: "বৃত্তিমূলক প্রশিক্ষণ, দক্ষতা উন্নয়ন ও কর্মসংস্থান সহায়তা",
