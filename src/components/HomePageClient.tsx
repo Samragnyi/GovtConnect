@@ -68,7 +68,7 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     description: "Direct transfers, girl-child education, and marriage grants",
     descriptionHi: "प्रत्यक्ष वित्तीय सहायता, बालिका शिक्षा और विवाह अनुदान",
     descriptionBn: "সরাসরি আর্থিক সহায়তা, কন্যাশিশু শিক্ষা ও বিবাহ অনুদান",
-    href: "/schemes?gender=Female",
+    href: "/categories/women-girls",
     icon: HeartHandshake,
     matchCount: (s) =>
       s.filter(
@@ -180,7 +180,7 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     description: "Schoolgirl incentives, family welfare, and maternal aid",
     descriptionHi: "छात्रा प्रोत्साहन, परिवार कल्याण और मातृ सहायता",
     descriptionBn: "ছাত্রী উৎসাহ ভাতা, পরিবার কল্যাণ ও মাতৃত্বকালীন সহায়তা",
-    href: "/categories/women-child",
+    href: "/categories/children-families",
     icon: Baby,
     matchCount: (s) => s.filter((x) => x.category === "women-child").length,
   },
