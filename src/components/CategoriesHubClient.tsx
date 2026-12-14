@@ -118,7 +118,9 @@ export function CategoriesHubClient({
               aria-hidden="true"
             />
             <input
-              type="search"
+              type="text"
+              inputMode="search"
+              enterKeyHint="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label={ui.categories.filterSearchAria}

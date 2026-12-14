@@ -1257,7 +1257,9 @@ export function SchemeExplorerClient({
               />
               <input
                 ref={searchInputRef}
-                type="search"
+                type="text"
+                inputMode="search"
+                enterKeyHint="search"
                 role="combobox"
                 aria-expanded={suggestionsOpen}
                 aria-autocomplete="list"
