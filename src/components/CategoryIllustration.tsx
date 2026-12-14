@@ -6,19 +6,33 @@ import { useApp } from "@/components/AppProvider";
 
 import catStudentsImg from "@/assets/images/cat_students_education_1797265206489.jpg";
 import catWomenImg from "@/assets/images/cat_women_welfare_1797265206435.jpg";
-import catFarmersImg from "@/assets/images/cat_farmers_agriculture_1797265206294.jpg";
+import catMenImg from "@/assets/images/cat_men_welfare_1797269839431.jpg";
 import catSeniorsImg from "@/assets/images/cat_senior_citizens_1797265208866.jpg";
-import catHealthcareImg from "@/assets/images/cat_healthcare_medical_1797265208247.jpg";
+import catFarmersImg from "@/assets/images/cat_farmers_agriculture_1797265206294.jpg";
 import catYouthImg from "@/assets/images/cat_youth_employment_1797265209815.jpg";
+import catHealthcareImg from "@/assets/images/cat_healthcare_medical_1797265208247.jpg";
+import catDisabilityImg from "@/assets/images/cat_disability_support_1797269837735.jpg";
+import catChildrenImg from "@/assets/images/cat_children_families_1797269837690.jpg";
+import catHousingImg from "@/assets/images/cat_housing_urban_1797269838799.jpg";
+import catEntrepreneursImg from "@/assets/images/cat_entrepreneurs_msme_1797269838057.jpg";
+import catRuralImg from "@/assets/images/cat_rural_development_1797269839161.jpg";
 import heroCitizenImg from "@/assets/images/hero_citizen_benefits_1796748441287.jpg";
 
 const CATEGORY_PHOTO_MAP: Record<string, StaticImageData> = {
   students: catStudentsImg,
   women: catWomenImg,
-  farmers: catFarmersImg,
+  men: catMenImg,
   seniors: catSeniorsImg,
-  healthcare: catHealthcareImg,
+  farmers: catFarmersImg,
   youth: catYouthImg,
+  skills: catYouthImg,
+  healthcare: catHealthcareImg,
+  disability: catDisabilityImg,
+  children: catChildrenImg,
+  housing: catHousingImg,
+  entrepreneurs: catEntrepreneursImg,
+  rural: catRuralImg,
+  ews: heroCitizenImg,
   welfare: heroCitizenImg,
   civic: heroCitizenImg,
 };
