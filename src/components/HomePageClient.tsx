@@ -156,9 +156,9 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
   },
   {
     id: "entrepreneurs",
-    label: "Entrepreneurs",
-    labelHi: "उद्यमी एवं स्वरोजगार",
-    labelBn: "উদ্যোক্তা ও স্বনির্ভর",
+    label: "Entrepreneurs and Small Businesses",
+    labelHi: "उद्यमी एवं छोटे व्यवसाय",
+    labelBn: "উদ্যোক্তা ও ক্ষুদ্র ব্যবসা",
     description: "Collateral-free micro-enterprise loans and SHG support",
     descriptionHi: "बिना गारंटी सूक्ष्म व्यवसाय ऋण और स्वयं सहायता समूह सहायता",
     descriptionBn: "জামানতবিহীন ক্ষুদ্র ব্যবসা ঋণ ও স্বনির্ভর গোষ্ঠী সহায়তা",
