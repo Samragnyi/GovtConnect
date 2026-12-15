@@ -9,13 +9,12 @@ import {
   KeyRound,
   Lock,
   LogIn,
-  Smartphone,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { PasswordInput } from "@/components/PasswordInput";
 import { parseAuthIdentifier } from "@/lib/validation";
 
-type LoginMode = "password" | "otp" | "forgot";
+type LoginMode = "password" | "forgot";
 
 function LoginPageContent() {
   const router = useRouter();
@@ -24,7 +23,6 @@ function LoginPageContent() {
 
   const initialModeParam = searchParams.get("mode");
   const initialIdentifierParam = searchParams.get("identifier") || "";
-  const fromRegister = searchParams.get("from") === "register";
   const safeNextParam = (() => {
     const raw = searchParams.get("next") || "";
     return raw.startsWith("/") && !raw.startsWith("//") && !raw.startsWith("/auth")
@@ -33,23 +31,13 @@ function LoginPageContent() {
   })();
 
   const [mode, setMode] = useState<LoginMode>(() =>
-    initialModeParam === "otp" ||
-    initialModeParam === "password" ||
-    initialModeParam === "forgot"
-      ? initialModeParam
-      : "password"
+    initialModeParam === "forgot" ? "forgot" : "password"
   );
   const [identifier, setIdentifier] = useState(() => initialIdentifierParam);
   const [touchedId, setTouchedId] = useState(false);
 
   // Password login state
   const [password, setPassword] = useState("");
-
-  // OTP login state (always start with otpSent=false so Send 6-Digit OTP is shown & pre-filled)
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [otpPreviewCode, setOtpPreviewCode] = useState<string | null>(null);
-  const [otpInfoMsg, setOtpInfoMsg] = useState("");
 
   // Forgot password state
   const [resetSent, setResetSent] = useState(false);
@@ -60,11 +48,7 @@ function LoginPageContent() {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   const [error, setError] = useState("");
-  const [successMsg, setSuccessMsg] = useState(() =>
-    fromRegister && initialModeParam === "otp"
-      ? "Account created! Click 'Send 6-Digit OTP' below to verify your contact and activate your session."
-      : ""
-  );
+  const [successMsg, setSuccessMsg] = useState("");
   const [loading, setLoading] = useState(false);
 
   const parsedIdentifier = useMemo(
@@ -121,9 +105,6 @@ function LoginPageContent() {
     setMode(nextMode);
     setError("");
     setSuccessMsg("");
-    setOtpSent(false);
-    setOtpCode("");
-    setOtpPreviewCode(null);
     setResetSent(false);
     setResetCode("");
     setResetPreviewCode(null);
@@ -158,20 +139,6 @@ function LoginPageContent() {
       });
       const data = await res.json();
       if (!res.ok) {
-        if (res.status === 403 && data.requires_verification) {
-          setMode("otp");
-          setOtpSent(false);
-          setOtpCode("");
-          setOtpPreviewCode(null);
-          if (data.identifier) {
-            setIdentifier(data.identifier);
-          }
-          setSuccessMsg(
-            data.error ||
-              "Verification required. Click 'Send 6-Digit OTP' below to verify your contact and sign in."
-          );
-          return;
-        }
         setError(data.error || "Sign in failed. Please check your credentials.");
         return;
       }
@@ -188,91 +155,6 @@ function LoginPageContent() {
       redirectAfterLogin(authState.user);
     } catch {
       setError("Network error while signing in. Please check your connection and try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function requestLoginOtp(e: React.FormEvent) {
-    e.preventDefault();
-    if (loading) return;
-    setTouchedId(true);
-    setError("");
-    setSuccessMsg("");
-
-    if (!parsedIdentifier.valid) {
-      setError("Please enter a valid email address or 10-digit mobile number.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const res = await fetch("/api/auth/otp/request", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ identifier: parsedIdentifier.normalized }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Unable to send verification code.");
-        return;
-      }
-      setOtpSent(true);
-      setOtpCode("");
-      setOtpPreviewCode(data.previewCode || null);
-      setOtpInfoMsg(data.message || "Verification code issued.");
-    } catch {
-      setError("Network error while requesting OTP. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function verifyLoginOtp(e: React.FormEvent) {
-    e.preventDefault();
-    if (loading) return;
-    setError("");
-    setSuccessMsg("");
-
-    if (!parsedIdentifier.valid) {
-      setError("Please enter a valid email address or 10-digit mobile number.");
-      return;
-    }
-
-    if (!/^\d{6}$/.test(otpCode.trim())) {
-      setError("Please enter the 6-digit numeric verification code.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const res = await fetch("/api/auth/otp/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({
-          identifier: parsedIdentifier.normalized,
-          code: otpCode.trim(),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Invalid verification code.");
-        return;
-      }
-      const authState = await refreshAuth();
-      if (!authState.ok || !authState.user) {
-        setError(
-          "Verification succeeded, but your browser did not retain the session cookie. Please refresh and try again."
-        );
-        return;
-      }
-      notify("Verified and signed in.", "success");
-      router.refresh();
-      redirectAfterLogin(authState.user);
-    } catch {
-      setError("Network error while verifying OTP. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -377,9 +259,7 @@ function LoginPageContent() {
       <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6">
         <div className="text-center space-y-1.5">
           <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-[#1D4ED8] mb-3">
-            {mode === "otp" ? (
-              <Smartphone className="h-5 w-5" aria-hidden="true" />
-            ) : mode === "forgot" ? (
+            {mode === "forgot" ? (
               <KeyRound className="h-5 w-5" aria-hidden="true" />
             ) : (
               <Lock className="h-5 w-5" aria-hidden="true" />
@@ -397,41 +277,7 @@ function LoginPageContent() {
           </p>
         </div>
 
-        {/* Mode Switcher */}
-        {mode !== "forgot" ? (
-          <div
-            role="tablist"
-            aria-label="Sign in method"
-            className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "password"}
-              onClick={() => switchMode("password")}
-              className={`min-h-[40px] rounded-md px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                mode === "password"
-                  ? "bg-white text-[#0F2744] border border-slate-200"
-                  : "text-slate-600 hover:text-[#0F2744]"
-              }`}
-            >
-              Password Login
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "otp"}
-              onClick={() => switchMode("otp")}
-              className={`min-h-[40px] rounded-md px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                mode === "otp"
-                  ? "bg-white text-[#0F2744] border border-slate-200"
-                  : "text-slate-600 hover:text-[#0F2744]"
-              }`}
-            >
-              OTP Verification
-            </button>
-          </div>
-        ) : (
+        {mode === "forgot" && (
           <button
             type="button"
             onClick={() => switchMode("password")}
@@ -527,140 +373,6 @@ function LoginPageContent() {
               {loading ? "Signing in..." : "Sign In"}
             </button>
           </form>
-        )}
-
-        {/* OTP VERIFICATION LOGIN */}
-        {mode === "otp" && (
-          <div className="space-y-4">
-            {!otpSent ? (
-              <form onSubmit={requestLoginOtp} noValidate className="space-y-4">
-                <div>
-                  <label
-                    htmlFor="otp-identifier"
-                    className="block text-xs font-semibold text-[#0F2744] mb-1.5"
-                  >
-                    Registered Email Address or Mobile Number
-                  </label>
-                  <input
-                    id="otp-identifier"
-                    type="text"
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    onBlur={() => setTouchedId(true)}
-                    placeholder="you@example.com or 9830000001"
-                    className="w-full min-h-[44px] rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
-                  />
-                  {identifierHint && (
-                    <p
-                      className={`mt-1 text-[11px] ${
-                        parsedIdentifier.valid
-                          ? "text-emerald-700"
-                          : "text-red-700"
-                      }`}
-                    >
-                      {identifierHint}
-                    </p>
-                  )}
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
-                >
-                  <Smartphone className="h-4 w-4" aria-hidden="true" />
-                  {loading ? "Generating OTP..." : "Send 6-Digit OTP"}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={verifyLoginOtp} noValidate className="space-y-4">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span>
-                      Target:{" "}
-                      <strong className="text-[#0F2744]">
-                        {parsedIdentifier.type === "mobile"
-                          ? parsedIdentifier.display
-                          : parsedIdentifier.normalized}
-                      </strong>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOtpSent(false);
-                        setOtpPreviewCode(null);
-                      }}
-                      className="font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
-                    >
-                      Change
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-slate-600">{otpInfoMsg}</p>
-                </div>
-
-                {otpPreviewCode && (
-                  <div className="rounded-lg border border-blue-200 bg-[#F5F9FF] px-3.5 py-2.5 text-xs text-[#0F2744] flex items-center justify-between gap-3">
-                    <div>
-                      <p className="font-semibold">Local Preview Verification Code</p>
-                      <p className="font-mono text-base font-bold tracking-widest text-[#1D4ED8] mt-0.5 tabular-nums">
-                        {otpPreviewCode}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setOtpCode(otpPreviewCode)}
-                      className="rounded-md border border-blue-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#1D4ED8] hover:bg-blue-50 whitespace-nowrap cursor-pointer"
-                    >
-                      Fill Code
-                    </button>
-                  </div>
-                )}
-
-                <div>
-                  <label
-                    htmlFor="otp-code"
-                    className="block text-xs font-semibold text-[#0F2744] mb-1.5"
-                  >
-                    Enter 6-Digit Verification Code
-                  </label>
-                  <input
-                    id="otp-code"
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={otpCode}
-                    onChange={(e) =>
-                      setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))
-                    }
-                    placeholder="000000"
-                    className="w-full min-h-[44px] rounded-lg border border-slate-300 px-3.5 py-2 text-center font-mono text-lg tracking-[0.35em] text-[#0F2744] tabular-nums focus:border-[#1D4ED8] focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between text-xs">
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={requestLoginOtp}
-                    className="font-medium text-[#1D4ED8] hover:underline cursor-pointer"
-                  >
-                    Resend code
-                  </button>
-                  <span className="text-[11px] text-slate-500">
-                    Valid for 10 minutes
-                  </span>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
-                >
-                  {loading ? "Verifying..." : "Verify & Sign In"}
-                </button>
-              </form>
-            )}
-          </div>
         )}
 
         {/* FORGOT PASSWORD FLOW */}

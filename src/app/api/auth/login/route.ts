@@ -79,18 +79,6 @@ export async function POST(request: Request) {
       );
     }
 
-    if (userRecord.contact_verified === false) {
-      return NextResponse.json(
-        {
-          error:
-            "Your account requires 6-digit OTP verification before signing in with a password.",
-          requires_verification: true,
-          identifier: parsedId.normalized,
-        },
-        { status: 403 }
-      );
-    }
-
     const { password_hash: _removed, ...safeUser } = userRecord;
     void _removed;
     const profile = getProfile(safeUser.id);

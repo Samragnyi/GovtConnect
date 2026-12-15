@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { attachSessionCookie } from "@/lib/auth";
 import {
   createUser,
   findUserByEmail,
@@ -163,7 +164,7 @@ export async function POST(request: Request) {
       mobile_number: normalizedMobile,
       password: parsed.data.password,
       preferred_language: parsed.data.preferred_language,
-      contact_verified: false,
+      contact_verified: true,
       consent_accepted: parsed.data.consent_accepted,
       optional_data_consent: parsed.data.optional_data_consent,
     });
@@ -175,22 +176,18 @@ export async function POST(request: Request) {
       hasMobile: Boolean(normalizedMobile),
     });
 
-    const verificationIdentifier = normalizedEmail || normalizedMobile || "";
-    const verificationChannel = normalizedEmail ? "email" : "mobile";
-
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         ok: true,
         user,
-        authenticated: false,
-        requires_verification: true,
-        verification_identifier: verificationIdentifier,
-        channel: verificationChannel,
-        message:
-          "Account created! Please verify your contact details with a 6-digit OTP to activate your session.",
+        authenticated: true,
+        requires_verification: false,
+        message: "Account created and signed in successfully.",
       },
       { status: 201 }
     );
+    await attachSessionCookie(response, user.id);
+    return response;
   } catch (err) {
     const msg = err instanceof Error ? err.message : "";
     if (msg.includes("UNIQUE constraint failed")) {

@@ -150,21 +150,13 @@ export default function RegisterPage() {
         return;
       }
 
-      // Path B: Verification required before establishing session
       const targetIdentifier =
-        data.verification_identifier ||
         email.trim().toLowerCase() ||
         normalizeMobileNumber(mobileNumber) ||
         mobileNumber.trim();
 
-      notify(
-        "Account created! Please complete 6-digit OTP verification to sign in.",
-        "info"
-      );
-      const params = new URLSearchParams({
-        mode: "otp",
-        from: "register",
-      });
+      notify("Account created! Please sign in to continue.", "info");
+      const params = new URLSearchParams({ from: "register" });
       if (targetIdentifier) {
         params.set("identifier", targetIdentifier);
       }
@@ -206,24 +198,14 @@ export default function RegisterPage() {
             {existingAccountInfo && (
               <p>
                 <Link
-                  href={
-                    existingAccountInfo.requiresVerification
-                      ? `/auth/login?mode=otp${
-                          existingAccountInfo.identifier
-                            ? `&identifier=${encodeURIComponent(existingAccountInfo.identifier)}`
-                            : ""
-                        }`
-                      : `/auth/login${
-                          existingAccountInfo.identifier
-                            ? `?identifier=${encodeURIComponent(existingAccountInfo.identifier)}`
-                            : ""
-                        }`
-                  }
+                  href={`/auth/login${
+                    existingAccountInfo.identifier
+                      ? `?identifier=${encodeURIComponent(existingAccountInfo.identifier)}`
+                      : ""
+                  }`}
                   className="font-semibold text-[#1D4ED8] underline"
                 >
-                  {existingAccountInfo.requiresVerification
-                    ? "Verify your existing account with OTP →"
-                    : "Sign in to your existing account →"}
+                  Sign in to your existing account →
                 </Link>
               </p>
             )}
