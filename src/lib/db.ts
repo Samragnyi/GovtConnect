@@ -49,9 +49,54 @@ type DatabaseSync = NodeSqliteDatabaseSync;
 const globalForDb = globalThis as unknown as {
   __govtconnect_db?: DatabaseSync | null;
   __govtconnect_db_init_attempted?: boolean;
+  __govtconnect_sqlite_warn_filtered?: boolean;
 };
 
+function suppressSqliteExperimentalWarning(): void {
+  if (globalForDb.__govtconnect_sqlite_warn_filtered) return;
+  globalForDb.__govtconnect_sqlite_warn_filtered = true;
+
+  const origEmitWarning = process.emitWarning.bind(process) as (
+    warning: string | Error,
+    ...args: unknown[]
+  ) => void;
+
+  process.emitWarning = ((
+    warning: string | Error,
+    ...args: unknown[]
+  ): void => {
+    const msg =
+      typeof warning === "string"
+        ? warning
+        : warning && typeof warning.message === "string"
+        ? warning.message
+        : "";
+    const firstArg = args[0];
+    const type =
+      typeof firstArg === "string"
+        ? firstArg
+        : firstArg &&
+          typeof firstArg === "object" &&
+          "type" in firstArg &&
+          typeof (firstArg as { type?: unknown }).type === "string"
+        ? String((firstArg as { type?: string }).type)
+        : warning && typeof warning === "object" && "name" in warning
+        ? String(warning.name)
+        : "";
+
+    if (
+      msg.includes("SQLite") &&
+      (!type || type === "ExperimentalWarning")
+    ) {
+      return;
+    }
+
+    origEmitWarning(warning, ...args);
+  }) as typeof process.emitWarning;
+}
+
 function loadDatabaseSyncClass(): typeof NodeSqliteDatabaseSync | null {
+  suppressSqliteExperimentalWarning();
   try {
     const proc = process as unknown as {
       getBuiltinModule?: (
