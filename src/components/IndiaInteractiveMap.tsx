@@ -8,7 +8,7 @@ import {
 } from "@/lib/constants/location-explorer";
 import { useApp } from "@/components/AppProvider";
 import { localizeStateName } from "@/lib/locales/helpers";
-import { REGION_NAMES_HI } from "@/lib/locales/places-hi";
+import { RealisticIndiaSvgMap } from "@/components/RealisticIndiaSvgMap";
 
 const REGION_TABS: Array<{ value: IndiaRegion; labelEn: string; labelHi: string }> = [
   { value: "All", labelEn: "All India (36)", labelHi: "संपूर्ण भारत (36)" },
@@ -110,120 +110,19 @@ export function IndiaInteractiveMap({
         })}
       </div>
 
-      {/* Interactive SVG Map */}
-      <div className="w-full overflow-hidden rounded-lg border border-slate-200 bg-[#F7FAFC] p-3">
-        <svg
-          viewBox="0 0 400 392"
-          className="w-full h-auto max-h-[420px] mx-auto select-none"
-          role="group"
-          aria-label={
-            isHi
-              ? "क्लिक करने योग्य राज्यों वाला इंटरैक्टिव भारत मानचित्र"
-              : "Interactive India map with clickable states and union territories"
-          }
-        >
-          {/* Geographic framing lines */}
-          <rect
-            x="16"
-            y="326"
-            width="54"
-            height="42"
-            rx="6"
-            fill="none"
-            stroke="#CBD5E1"
-            strokeDasharray="3 3"
-          />
-          <text x="43" y="365" textAnchor="middle" fontSize="6.5" fill="#64748B">
-            {isHi ? "अरब सागर" : "Arabian Sea"}
-          </text>
-
-          <rect
-            x="310"
-            y="314"
-            width="60"
-            height="62"
-            rx="6"
-            fill="none"
-            stroke="#CBD5E1"
-            strokeDasharray="3 3"
-          />
-          <text x="340" y="373" textAnchor="middle" fontSize="6.5" fill="#64748B">
-            {isHi ? "बंगाल की खाड़ी" : "Bay of Bengal"}
-          </text>
-
-          {INDIA_INTERACTIVE_MAP_NODES.map((node) => {
-            const isSelected = selectedState === node.state;
-            const matchesRegion =
-              regionFilter === "All" || node.region === regionFilter;
-            const isHovered = hoveredState === node.state;
-            const stateLocName = localizeStateName(node.state, language);
-
-            let fill = "#FFFFFF";
-            let stroke = "#CBD5E1";
-            let textColor = "#0F2744";
-
-            if (isSelected) {
-              fill = "#1D4ED8";
-              stroke = "#0F2744";
-              textColor = "#FFFFFF";
-            } else if (node.pilot && matchesRegion) {
-              fill = "#DBEAFE";
-              stroke = "#2563EB";
-            } else if (!matchesRegion) {
-              fill = "#F1F5F9";
-              stroke = "#E2E8F0";
-              textColor = "#94A3B8";
-            } else if (isHovered) {
-              fill = "#EFF6FF";
-              stroke = "#1D4ED8";
-            }
-
-            return (
-              <g
-                key={node.state}
-                onClick={() => onSelectState(node.state)}
-                onMouseEnter={() => setHoveredState(node.state)}
-                onMouseLeave={() => setHoveredState(null)}
-                onFocus={() => setHoveredState(node.state)}
-                onBlur={() => setHoveredState(null)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelectState(node.state);
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-                aria-label={`${stateLocName} (${node.type})`}
-                aria-pressed={isSelected}
-                className="cursor-pointer focus:outline-none"
-              >
-                <title>{`${stateLocName} (${node.type})`}</title>
-                <rect
-                  x={node.x}
-                  y={node.y}
-                  width={node.w}
-                  height={node.h}
-                  rx={5}
-                  fill={fill}
-                  stroke={stroke}
-                  strokeWidth={isSelected ? 2 : isHovered ? 1.6 : 1.1}
-                />
-                <text
-                  x={node.x + node.w / 2}
-                  y={node.y + node.h / 2 + 3.5}
-                  textAnchor="middle"
-                  fontSize={node.w < 30 ? "8.5" : "9.5"}
-                  fontWeight={isSelected || node.pilot ? "700" : "600"}
-                  fill={textColor}
-                >
-                  {node.abbr}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
+      {/* Interactive Realistic Geographic SVG Map */}
+      <RealisticIndiaSvgMap
+        selectedState={selectedState}
+        onSelectState={onSelectState}
+        regionFilter={regionFilter}
+        onHoverStateChange={setHoveredState}
+        maxHeightClass="max-h-[460px]"
+        ariaLabel={
+          isHi
+            ? "क्लिक करने योग्य राज्यों वाला इंटरैक्टिव भारत मानचित्र"
+            : "Interactive India map with clickable states and union territories"
+        }
+      />
 
       {/* Legend */}
       <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 pt-1">

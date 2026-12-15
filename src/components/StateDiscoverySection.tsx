@@ -7,52 +7,7 @@ import type { Scheme } from "@/lib/types";
 import { INDIAN_STATES_AND_UTS } from "@/lib/constants/geography";
 import { useApp } from "@/components/AppProvider";
 import { localizeStateName, localizeScheme, localizeOption } from "@/lib/locales/helpers";
-
-interface MapNode {
-  state: string;
-  abbr: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  pilot?: boolean;
-}
-
-// Clean schematic India state-grid map positioned geographically (North -> South, West -> East)
-const INDIA_MAP_NODES: MapNode[] = [
-  { state: "Jammu and Kashmir", abbr: "JK", x: 108, y: 16, w: 46, h: 30 },
-  { state: "Ladakh", abbr: "LA", x: 158, y: 16, w: 46, h: 30 },
-  { state: "Himachal Pradesh", abbr: "HP", x: 126, y: 52, w: 42, h: 28 },
-  { state: "Punjab", abbr: "PB", x: 84, y: 66, w: 38, h: 28 },
-  { state: "Uttarakhand", abbr: "UK", x: 172, y: 66, w: 40, h: 28 },
-  { state: "Haryana", abbr: "HR", x: 96, y: 98, w: 38, h: 28 },
-  { state: "Delhi (NCT)", abbr: "DL", x: 138, y: 98, w: 34, h: 28 },
-  { state: "Rajasthan", abbr: "RJ", x: 38, y: 112, w: 54, h: 48 },
-  { state: "Uttar Pradesh", abbr: "UP", x: 142, y: 130, w: 62, h: 36 },
-  { state: "Bihar", abbr: "BR", x: 208, y: 134, w: 44, h: 32 },
-  { state: "Sikkim", abbr: "SK", x: 256, y: 112, w: 30, h: 24 },
-  { state: "Assam", abbr: "AS", x: 290, y: 120, w: 46, h: 28 },
-  { state: "Arunachal Pradesh", abbr: "AR", x: 314, y: 86, w: 48, h: 28 },
-  { state: "Gujarat", abbr: "GJ", x: 24, y: 166, w: 52, h: 40 },
-  { state: "Madhya Pradesh", abbr: "MP", x: 82, y: 168, w: 68, h: 38 },
-  { state: "Jharkhand", abbr: "JH", x: 204, y: 170, w: 44, h: 32 },
-  { state: "West Bengal", abbr: "WB", x: 252, y: 160, w: 46, h: 44, pilot: true },
-  { state: "Meghalaya", abbr: "ML", x: 292, y: 152, w: 38, h: 24 },
-  { state: "Nagaland", abbr: "NL", x: 340, y: 120, w: 34, h: 24 },
-  { state: "Manipur", abbr: "MN", x: 338, y: 148, w: 34, h: 24 },
-  { state: "Tripura", abbr: "TR", x: 304, y: 180, w: 30, h: 24 },
-  { state: "Mizoram", abbr: "MZ", x: 338, y: 176, w: 32, h: 26 },
-  { state: "Maharashtra", abbr: "MH", x: 64, y: 214, w: 64, h: 44 },
-  { state: "Chhattisgarh", abbr: "CG", x: 154, y: 204, w: 44, h: 42 },
-  { state: "Odisha", abbr: "OD", x: 204, y: 208, w: 46, h: 40 },
-  { state: "Goa", abbr: "GA", x: 56, y: 262, w: 30, h: 24 },
-  { state: "Telangana", abbr: "TS", x: 132, y: 248, w: 48, h: 34 },
-  { state: "Andhra Pradesh", abbr: "AP", x: 148, y: 286, w: 54, h: 38 },
-  { state: "Karnataka", abbr: "KA", x: 88, y: 274, w: 46, h: 46 },
-  { state: "Kerala", abbr: "KL", x: 90, y: 326, w: 38, h: 42 },
-  { state: "Tamil Nadu", abbr: "TN", x: 132, y: 328, w: 50, h: 42 },
-  { state: "Puducherry", abbr: "PY", x: 186, y: 338, w: 34, h: 24 },
-];
+import { RealisticIndiaSvgMap } from "@/components/RealisticIndiaSvgMap";
 
 export function StateDiscoverySection({
   schemes,
@@ -160,74 +115,12 @@ export function StateDiscoverySection({
             </span>
           </div>
 
-          <div className="w-full overflow-hidden rounded-lg bg-[#F7FAFC] border border-slate-100 p-3">
-            <svg
-              viewBox="0 0 390 385"
-              className="w-full h-auto max-h-[380px] mx-auto"
-              role="group"
-              aria-label={ui.homepage.stateDiscoveryMapAria}
-            >
-              {INDIA_MAP_NODES.map((node) => {
-                const active = selectedState === node.state;
-                const localizedNodeState = localizeStateName(
-                  node.state,
-                  language
-                );
-                return (
-                  <g
-                    key={node.state}
-                    onClick={() => setSelectedState(node.state)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setSelectedState(node.state);
-                      }
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={translate("homepage.stateDiscoverySelectAria", {
-                      state: localizedNodeState,
-                    })}
-                    aria-pressed={active}
-                    className="cursor-pointer focus:outline-none"
-                  >
-                    <rect
-                      x={node.x}
-                      y={node.y}
-                      width={node.w}
-                      height={node.h}
-                      rx={6}
-                      fill={
-                        active
-                          ? "#1D4ED8"
-                          : node.pilot
-                          ? "#DBEAFE"
-                          : "#FFFFFF"
-                      }
-                      stroke={
-                        active
-                          ? "#0F2744"
-                          : node.pilot
-                          ? "#2563EB"
-                          : "#CBD5E1"
-                      }
-                      strokeWidth={active ? 2 : 1.2}
-                    />
-                    <text
-                      x={node.x + node.w / 2}
-                      y={node.y + node.h / 2 + 4}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fontWeight={active || node.pilot ? "700" : "600"}
-                      fill={active ? "#FFFFFF" : "#0F2744"}
-                    >
-                      {node.abbr}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
+          <RealisticIndiaSvgMap
+            selectedState={selectedState}
+            onSelectState={setSelectedState}
+            maxHeightClass="max-h-[430px]"
+            ariaLabel={ui.homepage.stateDiscoveryMapAria}
+          />
 
           <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-slate-600">
             <span className="inline-flex items-center gap-1.5">
