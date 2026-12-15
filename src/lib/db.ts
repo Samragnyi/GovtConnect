@@ -1,7 +1,9 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync as NodeSqliteDatabaseSync } from "node:sqlite";
+import { memDb } from "@/lib/db-memory";
 import {
   decryptSensitive,
   encryptSensitive,
@@ -42,31 +44,124 @@ import type {
   VerificationLog,
 } from "@/lib/types";
 
+type DatabaseSync = NodeSqliteDatabaseSync;
+
 const globalForDb = globalThis as unknown as {
-  __govtconnect_db?: DatabaseSync;
+  __govtconnect_db?: DatabaseSync | null;
+  __govtconnect_db_init_attempted?: boolean;
 };
 
-function getDatabase(): DatabaseSync {
-  if (globalForDb.__govtconnect_db) {
-    return globalForDb.__govtconnect_db;
+function loadDatabaseSyncClass(): typeof NodeSqliteDatabaseSync | null {
+  try {
+    const proc = process as unknown as {
+      getBuiltinModule?: (
+        id: string
+      ) => { DatabaseSync?: typeof NodeSqliteDatabaseSync } | undefined;
+    };
+    if (typeof proc.getBuiltinModule === "function") {
+      const mod = proc.getBuiltinModule("node:sqlite");
+      if (mod && typeof mod.DatabaseSync === "function") {
+        return mod.DatabaseSync;
+      }
+    }
+  } catch {
+    // Ignore and try dynamic require below
   }
 
-  const dataDir = path.join(process.cwd(), "data");
-  if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
+  try {
+    // Use indirect require so older Node runtimes or bundlers do not fail at load time
+    const dynamicRequire = (0, eval)("require") as (id: string) => {
+      DatabaseSync?: typeof NodeSqliteDatabaseSync;
+    };
+    const mod = dynamicRequire("node:sqlite");
+    if (mod && typeof mod.DatabaseSync === "function") {
+      return mod.DatabaseSync;
+    }
+  } catch {
+    // node:sqlite is not available in this Node.js runtime
   }
 
-  const dbPath = path.join(dataDir, "govtconnect.db");
-  const db = new DatabaseSync(dbPath);
-  db.exec("PRAGMA busy_timeout = 5000;");
-  db.exec("PRAGMA journal_mode = DELETE;");
-  db.exec("PRAGMA foreign_keys = ON;");
+  return null;
+}
 
-  initSchema(db);
-  seedInitialData(db);
+function resolveWritableDbPath(): string {
+  const localDataDir = path.join(process.cwd(), "data");
+  const bundledDbPath = path.join(localDataDir, "govtconnect.db");
+  const isServerless = Boolean(
+    process.env.VERCEL ||
+      process.env.VERCEL_ENV ||
+      process.env.AWS_LAMBDA_FUNCTION_NAME ||
+      process.env.NETLIFY
+  );
 
-  globalForDb.__govtconnect_db = db;
-  return db;
+  if (!isServerless) {
+    try {
+      if (!fs.existsSync(localDataDir)) {
+        fs.mkdirSync(localDataDir, { recursive: true });
+      }
+      fs.accessSync(localDataDir, fs.constants.W_OK);
+      if (fs.existsSync(bundledDbPath)) {
+        fs.accessSync(bundledDbPath, fs.constants.W_OK);
+      }
+      return bundledDbPath;
+    } catch {
+      // Fall through to writable /tmp directory
+    }
+  }
+
+  const tmpDataDir = path.join(os.tmpdir(), "govtconnect-data");
+  if (!fs.existsSync(tmpDataDir)) {
+    fs.mkdirSync(tmpDataDir, { recursive: true });
+  }
+  const tmpDbPath = path.join(tmpDataDir, "govtconnect.db");
+  if (!fs.existsSync(tmpDbPath) && fs.existsSync(bundledDbPath)) {
+    try {
+      fs.copyFileSync(bundledDbPath, tmpDbPath);
+    } catch {
+      // If copying bundled DB fails, SQLite initializes and seeds a fresh DB in /tmp
+    }
+  }
+  return tmpDbPath;
+}
+
+function getDatabase(): DatabaseSync | null {
+  if (globalForDb.__govtconnect_db_init_attempted) {
+    return globalForDb.__govtconnect_db ?? null;
+  }
+
+  globalForDb.__govtconnect_db_init_attempted = true;
+
+  const DatabaseSyncClass = loadDatabaseSyncClass();
+  if (!DatabaseSyncClass) {
+    globalForDb.__govtconnect_db = null;
+    return null;
+  }
+
+  try {
+    const dbPath = resolveWritableDbPath();
+    const db = new DatabaseSyncClass(dbPath);
+    db.exec("PRAGMA busy_timeout = 5000;");
+    db.exec("PRAGMA journal_mode = DELETE;");
+    db.exec("PRAGMA foreign_keys = ON;");
+
+    initSchema(db);
+    seedInitialData(db);
+
+    globalForDb.__govtconnect_db = db;
+    return db;
+  } catch {
+    try {
+      const memSqlite = new DatabaseSyncClass(":memory:");
+      memSqlite.exec("PRAGMA foreign_keys = ON;");
+      initSchema(memSqlite);
+      seedInitialData(memSqlite);
+      globalForDb.__govtconnect_db = memSqlite;
+      return memSqlite;
+    } catch {
+      globalForDb.__govtconnect_db = null;
+      return null;
+    }
+  }
 }
 
 function initSchema(db: DatabaseSync): void {
@@ -830,6 +925,7 @@ export interface SchemeFilterParams {
 
 export function listSchemes(filters: SchemeFilterParams = {}): Scheme[] {
   const db = getDatabase();
+  if (!db) return memDb.listSchemes(filters);
   const rows = db
     .prepare("SELECT * FROM schemes ORDER BY is_demonstration_data ASC, name ASC")
     .all() as Record<string, unknown>[];
@@ -925,6 +1021,7 @@ export function listSchemes(filters: SchemeFilterParams = {}): Scheme[] {
 
 export function getSchemeBySlugOrId(slugOrId: string): Scheme | null {
   const db = getDatabase();
+  if (!db) return memDb.getSchemeBySlugOrId(slugOrId);
   const row = db
     .prepare("SELECT * FROM schemes WHERE slug = ? OR scheme_id = ? OR id = ? LIMIT 1")
     .get(slugOrId, slugOrId, slugOrId) as Record<string, unknown> | undefined;
@@ -935,6 +1032,7 @@ export function createScheme(
   input: Omit<Scheme, "id" | "created_at" | "updated_at">
 ): Scheme {
   const db = getDatabase();
+  if (!db) return memDb.createScheme(input);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   db.prepare(`
@@ -1003,9 +1101,10 @@ export function updateScheme(
   schemeId: string,
   patch: Partial<Omit<Scheme, "id" | "scheme_id" | "created_at" | "updated_at">>
 ): Scheme | null {
+  const db = getDatabase();
+  if (!db) return memDb.updateScheme(schemeId, patch);
   const existing = getSchemeBySlugOrId(schemeId);
   if (!existing) return null;
-  const db = getDatabase();
   const merged = { ...existing, ...patch };
   const now = new Date().toISOString();
 
@@ -1063,6 +1162,7 @@ export function updateScheme(
 
 export function deleteScheme(schemeId: string): boolean {
   const db = getDatabase();
+  if (!db) return memDb.deleteScheme(schemeId);
   const res = db.prepare("DELETE FROM schemes WHERE scheme_id = ?").run(schemeId);
   return res.changes > 0;
 }
@@ -1102,6 +1202,7 @@ export function findUserByEmail(
   email: string
 ): (User & { password_hash: string }) | null {
   const db = getDatabase();
+  if (!db) return memDb.findUserByEmail(email);
   const clean = email.trim().toLowerCase();
   if (!clean) return null;
   const row = db
@@ -1118,6 +1219,7 @@ export function findUserByMobile(
   mobile: string
 ): (User & { password_hash: string }) | null {
   const db = getDatabase();
+  if (!db) return memDb.findUserByMobile(mobile);
   const normalized = normalizeMobileNumber(mobile);
   if (!normalized) return null;
   const row = db
@@ -1143,6 +1245,7 @@ export function findUserByIdentifier(
 
 export function findUserById(userId: string): User | null {
   const db = getDatabase();
+  if (!db) return memDb.findUserById(userId);
   const row = db
     .prepare("SELECT * FROM users WHERE id = ? LIMIT 1")
     .get(userId) as Record<string, unknown> | undefined;
@@ -1161,6 +1264,7 @@ export function createUser(params: {
   optional_data_consent?: boolean;
 }): User {
   const db = getDatabase();
+  if (!db) return memDb.createUser(params);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const passHash = hashPassword(params.password);
@@ -1218,6 +1322,7 @@ export function createUser(params: {
 
 export function markUserContactVerified(userId: string): User | null {
   const db = getDatabase();
+  if (!db) return memDb.markUserContactVerified(userId);
   const now = new Date().toISOString();
   db.prepare(
     "UPDATE users SET contact_verified = 1, updated_at = ? WHERE id = ?"
@@ -1236,6 +1341,7 @@ export function updateUserSettings(
   }
 ): User | null {
   const db = getDatabase();
+  if (!db) return memDb.updateUserSettings(userId, updates);
   const current = findUserById(userId);
   if (!current) return null;
   const now = new Date().toISOString();
@@ -1291,6 +1397,7 @@ export function updateUserSettings(
 
 export function updateUserPassword(userId: string, newPassword: string): boolean {
   const db = getDatabase();
+  if (!db) return memDb.updateUserPassword(userId, newPassword);
   const passHash = hashPassword(newPassword);
   const now = new Date().toISOString();
   const res = db
@@ -1311,6 +1418,7 @@ export function createAuthChallenge(params: {
   purpose: "login_otp" | "password_reset";
 }): { ok: true; code: string; expiresAt: string } | { ok: false; error: string } {
   const db = getDatabase();
+  if (!db) return memDb.createAuthChallenge(params);
   const cleanId = params.identifier.trim().toLowerCase();
   const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
 
@@ -1365,6 +1473,7 @@ export function verifyAndConsumeAuthChallenge(params: {
   code: string;
 }): { ok: true; userId: string | null } | { ok: false; error: string } {
   const db = getDatabase();
+  if (!db) return memDb.verifyAndConsumeAuthChallenge(params);
   const cleanId = params.identifier.trim().toLowerCase();
   const row = db
     .prepare(
@@ -1437,6 +1546,7 @@ export function verifyAndConsumeAuthChallenge(params: {
 
 export function createSession(userId: string): { id: string; expires_at: string } {
   const db = getDatabase();
+  if (!db) return memDb.createSession(userId);
   const id = crypto.randomUUID();
   const now = new Date();
   const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
@@ -1449,6 +1559,7 @@ export function createSession(userId: string): { id: string; expires_at: string 
 
 export function getUserBySessionId(sessionId: string): User | null {
   const db = getDatabase();
+  if (!db) return memDb.getUserBySessionId(sessionId);
   const row = db
     .prepare(
       `SELECT u.*, s.expires_at
@@ -1467,11 +1578,16 @@ export function getUserBySessionId(sessionId: string): User | null {
 
 export function deleteSession(sessionId: string): void {
   const db = getDatabase();
+  if (!db) {
+    memDb.deleteSession(sessionId);
+    return;
+  }
   db.prepare("DELETE FROM sessions WHERE id = ?").run(sessionId);
 }
 
 export function deleteUserAccount(userId: string): boolean {
   const db = getDatabase();
+  if (!db) return memDb.deleteUserAccount(userId);
   const res = db.prepare("DELETE FROM users WHERE id = ?").run(userId);
   return res.changes > 0;
 }
@@ -1479,6 +1595,7 @@ export function deleteUserAccount(userId: string): boolean {
 // ---------- PROFILES ----------
 export function getProfile(userId: string): UserProfile {
   const db = getDatabase();
+  if (!db) return memDb.getProfile(userId);
   const row = db
     .prepare("SELECT * FROM profiles WHERE user_id = ? LIMIT 1")
     .get(userId) as Record<string, unknown> | undefined;
@@ -1536,6 +1653,7 @@ export function getProfile(userId: string): UserProfile {
 
 export function upsertProfile(userId: string, data: Partial<UserProfile>): UserProfile {
   const db = getDatabase();
+  if (!db) return memDb.upsertProfile(userId, data);
   const current = getProfile(userId);
   const merged = { ...current, ...data };
   const now = new Date().toISOString();
@@ -1600,6 +1718,7 @@ export function upsertProfile(userId: string, data: Partial<UserProfile>): UserP
 // ---------- SAVED SCHEMES ----------
 export function listSavedSchemes(userId: string): SavedSchemeItem[] {
   const db = getDatabase();
+  if (!db) return memDb.listSavedSchemes(userId);
   const savedRows = db
     .prepare("SELECT * FROM saved_schemes WHERE user_id = ? ORDER BY created_at DESC")
     .all(userId) as Record<string, unknown>[];
@@ -1630,6 +1749,7 @@ export function toggleSavedScheme(
   notes?: string
 ): { saved: boolean } {
   const db = getDatabase();
+  if (!db) return memDb.toggleSavedScheme(userId, schemeId, notes);
   const existing = db
     .prepare("SELECT id FROM saved_schemes WHERE user_id = ? AND scheme_id = ?")
     .get(userId, schemeId) as { id: string } | undefined;
@@ -1651,6 +1771,7 @@ export function toggleSavedScheme(
 // ---------- APPLICATIONS ----------
 export function listApplications(userId: string): SchemeApplication[] {
   const db = getDatabase();
+  if (!db) return memDb.listApplications(userId);
   const rows = db
     .prepare("SELECT * FROM applications WHERE user_id = ? ORDER BY updated_at DESC")
     .all(userId) as Record<string, unknown>[];
@@ -1687,6 +1808,7 @@ export function upsertApplication(params: {
   next_action?: string;
 }): SchemeApplication {
   const db = getDatabase();
+  if (!db) return memDb.upsertApplication(params);
   const now = new Date().toISOString();
   db.prepare(`
     INSERT INTO applications (id, user_id, scheme_id, stage, reference_note, applied_date, next_action, updated_at)
@@ -1727,6 +1849,7 @@ export function upsertApplication(params: {
 
 export function deleteApplication(userId: string, schemeId: string): boolean {
   const db = getDatabase();
+  if (!db) return memDb.deleteApplication(userId, schemeId);
   const res = db
     .prepare("DELETE FROM applications WHERE user_id = ? AND scheme_id = ?")
     .run(userId, schemeId);
@@ -1736,6 +1859,7 @@ export function deleteApplication(userId: string, schemeId: string): boolean {
 // ---------- DOCUMENT PROGRESS ----------
 export function getDocumentProgress(userId: string): Record<string, boolean> {
   const db = getDatabase();
+  if (!db) return memDb.getDocumentProgress(userId);
   const rows = db
     .prepare("SELECT scheme_id, document_name, is_ready FROM document_progress WHERE user_id = ?")
     .all(userId) as Array<{ scheme_id: string; document_name: string; is_ready: number }>;
@@ -1754,6 +1878,10 @@ export function setDocumentProgress(
   isReady: boolean
 ): void {
   const db = getDatabase();
+  if (!db) {
+    memDb.setDocumentProgress(userId, schemeId, documentName, isReady);
+    return;
+  }
   const now = new Date().toISOString();
   db.prepare(`
     INSERT INTO document_progress (id, user_id, scheme_id, document_name, is_ready, updated_at)
@@ -1767,6 +1895,7 @@ export function setDocumentProgress(
 // ---------- REMINDERS ----------
 export function listReminders(userId: string): ReminderItem[] {
   const db = getDatabase();
+  if (!db) return memDb.listReminders(userId);
   const rows = db
     .prepare(
       `SELECT r.*, s.name as scheme_name
@@ -1798,6 +1927,7 @@ export function createReminder(params: {
   due_date?: string | null;
 }): ReminderItem {
   const db = getDatabase();
+  if (!db) return memDb.createReminder(params);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   db.prepare(`
@@ -1817,6 +1947,10 @@ export function createReminder(params: {
 
 export function markReminderRead(userId: string, reminderId: string, isRead = true): void {
   const db = getDatabase();
+  if (!db) {
+    memDb.markReminderRead(userId, reminderId, isRead);
+    return;
+  }
   db.prepare("UPDATE reminders SET is_read = ? WHERE id = ? AND user_id = ?").run(
     isRead ? 1 : 0,
     reminderId,
@@ -1826,6 +1960,10 @@ export function markReminderRead(userId: string, reminderId: string, isRead = tr
 
 export function deleteReminder(userId: string, reminderId: string): void {
   const db = getDatabase();
+  if (!db) {
+    memDb.deleteReminder(userId, reminderId);
+    return;
+  }
   db.prepare("DELETE FROM reminders WHERE id = ? AND user_id = ?").run(
     reminderId,
     userId
@@ -1839,6 +1977,7 @@ export function listServiceCenters(filters?: {
   q?: string;
 }): ServiceCenter[] {
   const db = getDatabase();
+  if (!db) return memDb.listServiceCenters(filters);
   const rows = db
     .prepare("SELECT * FROM service_centers ORDER BY state ASC, district ASC, name ASC")
     .all() as Record<string, unknown>[];
@@ -1885,6 +2024,7 @@ export function listServiceCenters(filters?: {
 // ---------- FEEDBACK & SUPPORT ----------
 export function listFeedbackTickets(userId?: string): FeedbackTicket[] {
   const db = getDatabase();
+  if (!db) return memDb.listFeedbackTickets(userId);
   const rows = userId
     ? (db
         .prepare("SELECT * FROM feedback_tickets WHERE user_id = ? ORDER BY created_at DESC")
@@ -1916,6 +2056,7 @@ export function createFeedbackTicket(params: {
   contact_email?: string | null;
 }): FeedbackTicket {
   const db = getDatabase();
+  if (!db) return memDb.createFeedbackTicket(params);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   db.prepare(`
@@ -1940,6 +2081,10 @@ export function updateFeedbackTicketStatus(
   resolutionNote?: string
 ): void {
   const db = getDatabase();
+  if (!db) {
+    memDb.updateFeedbackTicketStatus(ticketId, status, resolutionNote);
+    return;
+  }
   db.prepare(
     "UPDATE feedback_tickets SET status = ?, resolution_note = ? WHERE id = ?"
   ).run(status, resolutionNote || null, ticketId);
@@ -1948,6 +2093,7 @@ export function updateFeedbackTicketStatus(
 // ---------- CONTENT VERIFICATION & ANALYTICS ----------
 export function listVerificationLogs(schemeId?: string): VerificationLog[] {
   const db = getDatabase();
+  if (!db) return memDb.listVerificationLogs(schemeId);
   const rows = schemeId
     ? (db
         .prepare(
@@ -1988,10 +2134,11 @@ export function verifySchemeContent(params: {
   notes: string;
   is_demonstration_data?: boolean;
 }): Scheme | null {
+  const db = getDatabase();
+  if (!db) return memDb.verifySchemeContent(params);
+
   const existing = getSchemeBySlugOrId(params.scheme_id);
   if (!existing) return null;
-
-  const db = getDatabase();
   const now = new Date().toISOString();
   const today = now.slice(0, 10);
 
@@ -2023,6 +2170,10 @@ export function recordAnalyticsEvent(
 ): void {
   try {
     const db = getDatabase();
+    if (!db) {
+      memDb.recordAnalyticsEvent(eventType, metadata);
+      return;
+    }
     db.prepare(
       "INSERT INTO analytics_events (event_type, metadata, created_at) VALUES (?, ?, ?)"
     ).run(eventType, JSON.stringify(metadata), new Date().toISOString());
@@ -2033,6 +2184,7 @@ export function recordAnalyticsEvent(
 
 export function getAdminAnalytics() {
   const db = getDatabase();
+  if (!db) return memDb.getAdminAnalytics();
   const schemes = listSchemes();
   const usersCount = (
     db.prepare("SELECT COUNT(*) as c FROM users").get() as { c: number }
@@ -2145,6 +2297,7 @@ export function listDiscoveryCategories(
   includeInactive = false
 ): DiscoveryCategory[] {
   const db = getDatabase();
+  if (!db) return memDb.listDiscoveryCategories(includeInactive);
   const rows = (
     includeInactive
       ? db
@@ -2166,6 +2319,7 @@ export function getDiscoveryCategoryBySlug(
   slug: string
 ): DiscoveryCategory | null {
   const db = getDatabase();
+  if (!db) return memDb.getDiscoveryCategoryBySlug(slug);
   const row = db
     .prepare(
       "SELECT * FROM categories WHERE (slug = ? OR legacy_slug = ?) AND is_active = 1 LIMIT 1"
@@ -2178,6 +2332,7 @@ export function createDiscoveryCategory(
   input: SeedDiscoveryCategory
 ): DiscoveryCategory {
   const db = getDatabase();
+  if (!db) return memDb.createDiscoveryCategory(input);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
 
@@ -2227,6 +2382,7 @@ export function createDiscoveryCategory(
 
 export function deleteDiscoveryCategory(slugOrId: string): boolean {
   const db = getDatabase();
+  if (!db) return memDb.deleteDiscoveryCategory(slugOrId);
   const res = db
     .prepare("DELETE FROM categories WHERE id = ? OR slug = ?")
     .run(slugOrId, slugOrId);
@@ -2241,6 +2397,7 @@ export function saveEligibilityAssessment(params: {
   results: EligibilityResult[];
 }): SavedEligibilityAssessment {
   const db = getDatabase();
+  if (!db) return memDb.saveEligibilityAssessment(params);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const summary = {
@@ -2285,6 +2442,7 @@ export function listEligibilityAssessments(
   userId: string
 ): SavedEligibilityAssessment[] {
   const db = getDatabase();
+  if (!db) return memDb.listEligibilityAssessments(userId);
   const rows = db
     .prepare(
       "SELECT * FROM eligibility_assessments WHERE user_id = ? ORDER BY created_at DESC LIMIT 20"
@@ -2327,6 +2485,7 @@ export function deleteEligibilityAssessment(
   id: string
 ): boolean {
   const db = getDatabase();
+  if (!db) return memDb.deleteEligibilityAssessment(userId, id);
   const res = db
     .prepare("DELETE FROM eligibility_assessments WHERE id = ? AND user_id = ?")
     .run(id, userId);
@@ -2342,6 +2501,7 @@ export interface SchemaMigrationRecord {
 
 export function listAppliedMigrations(): SchemaMigrationRecord[] {
   const db = getDatabase();
+  if (!db) return memDb.listAppliedMigrations();
   const rows = db
     .prepare("SELECT version, description, applied_at FROM schema_migrations ORDER BY version ASC")
     .all() as Array<Record<string, unknown>>;
@@ -2362,6 +2522,7 @@ export function getDatabaseHealthCheck(): {
 } {
   const start = Date.now();
   const db = getDatabase();
+  if (!db) return memDb.getDatabaseHealthCheck();
   const schemeCount = (
     db.prepare("SELECT COUNT(*) as c FROM schemes").get() as { c: number }
   ).c;
@@ -2405,6 +2566,7 @@ export function recordLinkHealthCheck(
   entry: Omit<LinkHealthCheckRecord, "id" | "checked_at">
 ): LinkHealthCheckRecord {
   const db = getDatabase();
+  if (!db) return memDb.recordLinkHealthCheck(entry);
   const id = crypto.randomUUID();
   const checked_at = new Date().toISOString();
   db.prepare(`
@@ -2429,6 +2591,7 @@ export function recordLinkHealthCheck(
 
 export function listLatestLinkHealthChecks(): LinkHealthCheckRecord[] {
   const db = getDatabase();
+  if (!db) return memDb.listLatestLinkHealthChecks();
   const rows = db
     .prepare(`
       SELECT lhc.*
@@ -2480,6 +2643,10 @@ export function insertMonitoringEvent(params: {
 }): void {
   try {
     const db = getDatabase();
+    if (!db) {
+      memDb.insertMonitoringEvent(params);
+      return;
+    }
     db.prepare(`
       INSERT INTO monitoring_events (
         category, severity, route, metric_name, metric_value, message, context_json, created_at
@@ -2501,6 +2668,7 @@ export function insertMonitoringEvent(params: {
 
 export function listMonitoringEvents(limit = 40): MonitoringEventRecord[] {
   const db = getDatabase();
+  if (!db) return memDb.listMonitoringEvents(limit);
   const rows = db
     .prepare("SELECT * FROM monitoring_events ORDER BY id DESC LIMIT ?")
     .all(limit) as Array<Record<string, unknown>>;
@@ -2520,6 +2688,7 @@ export function listMonitoringEvents(limit = 40): MonitoringEventRecord[] {
 
 export function getPerformanceMetricsSummary() {
   const db = getDatabase();
+  if (!db) return memDb.getPerformanceMetricsSummary();
   const rows = db
     .prepare(`
       SELECT metric_name, COUNT(*) as samples, AVG(metric_value) as avg_value, MAX(metric_value) as max_value
@@ -2570,6 +2739,7 @@ export function recordMaintenanceRun(params: {
   status: MaintenanceRunRecord["status"];
 }): MaintenanceRunRecord {
   const db = getDatabase();
+  if (!db) return memDb.recordMaintenanceRun(params);
   const id = crypto.randomUUID();
   const created_at = new Date().toISOString();
   db.prepare(`
@@ -2588,6 +2758,7 @@ export function recordMaintenanceRun(params: {
 
 export function listMaintenanceRuns(limit = 15): MaintenanceRunRecord[] {
   const db = getDatabase();
+  if (!db) return memDb.listMaintenanceRuns(limit);
   const rows = db
     .prepare("SELECT * FROM maintenance_runs ORDER BY created_at DESC LIMIT ?")
     .all(limit) as Array<Record<string, unknown>>;

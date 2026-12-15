@@ -24,7 +24,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  ...(process.env.NEXT_OUTPUT_STANDALONE === "true" && !process.env.VERCEL
+    ? { output: "standalone" as const }
+    : {}),
   poweredByHeader: false,
   allowedDevOrigins: [
     "127.0.0.1",
