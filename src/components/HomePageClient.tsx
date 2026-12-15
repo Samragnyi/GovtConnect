@@ -27,6 +27,7 @@ import { useApp } from "@/components/AppProvider";
 import { HeroIllustration } from "@/components/HeroIllustration";
 import { LifeStageDiscoverySection } from "@/components/LifeStageDiscoverySection";
 import { StateDiscoverySection } from "@/components/StateDiscoverySection";
+import { WhatIsGovtConnectSection } from "@/components/WhatIsGovtConnectSection";
 import {
   localizeOption,
   localizeScheme,
@@ -981,6 +982,9 @@ export function HomePageClient({
           </div>
         </div>
       </section>
+
+      {/* 8. WHAT IS GOVTCONNECT Q & A SECTION */}
+      <WhatIsGovtConnectSection />
     </div>
   );
 }
