@@ -56,6 +56,8 @@ import {
   getDistrictsForState,
 } from "@/lib/constants/geography";
 import { useApp } from "@/components/AppProvider";
+import { localizeOption, localizeStateName } from "@/lib/locales/helpers";
+import type { SupportedLanguage } from "@/lib/i18n";
 
 type StepNumber = 1 | 2 | 3 | 4 | 5;
 type ResultFilterTab = "all" | EligibilityStatus;
@@ -238,6 +240,7 @@ export function EligibilityCheckerClient({
     toggleSave,
     toggleCompare,
     notify,
+    language,
     isClientHydrated,
     currentNavId,
     getEntryPageState,
@@ -256,6 +259,7 @@ export function EligibilityCheckerClient({
       toggleSave={toggleSave}
       toggleCompare={toggleCompare}
       notify={notify}
+      language={language}
       isClientHydrated={isClientHydrated}
       currentNavId={currentNavId}
       getEntryPageState={getEntryPageState}
@@ -274,6 +278,7 @@ function EligibilityCheckerWizard({
   toggleSave,
   toggleCompare,
   notify,
+  language,
   isClientHydrated,
   currentNavId,
   getEntryPageState,
@@ -288,6 +293,7 @@ function EligibilityCheckerWizard({
   toggleSave: (schemeId: string) => Promise<void>;
   toggleCompare: (schemeId: string) => void;
   notify: (text: string, tone?: "info" | "success" | "error") => void;
+  language: SupportedLanguage;
   isClientHydrated: boolean;
   currentNavId: string | null;
   getEntryPageState: <T>(namespace: string) => T | null;
@@ -1714,16 +1720,31 @@ function EligibilityCheckerWizard({
                       <div className="space-y-2 min-w-0">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600">
                           <span className="font-semibold text-[#0F2744]">
-                            {res.verificationSource.governmentLevel}
+                            {localizeOption(
+                              "governmentLevel",
+                              res.verificationSource.governmentLevel,
+                              language
+                            )}
                           </span>
                           <span aria-hidden="true" className="text-slate-300">
                             ·
                           </span>
-                          <span>{cat?.shortTitle || res.scheme.category}</span>
+                          <span>
+                            {localizeOption(
+                              "categoryShort",
+                              cat?.slug || res.scheme.category,
+                              language
+                            )}
+                          </span>
                           <span aria-hidden="true" className="text-slate-300">
                             ·
                           </span>
-                          <span>{res.scheme.state_coverage}</span>
+                          <span>
+                            {localizeStateName(
+                              res.scheme.state_coverage,
+                              language
+                            )}
+                          </span>
                           {res.verificationSource.lastVerifiedDate && (
                             <>
                               <span aria-hidden="true" className="text-slate-300">

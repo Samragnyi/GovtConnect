@@ -72,6 +72,14 @@ import {
 import { patchSchemeForBengali } from "@/lib/locales/catalog-schemes-bn";
 import { DISCOVERY_CATEGORIES_BN } from "@/lib/locales/catalog-categories-bn";
 import { SUPPLEMENTAL_BN } from "@/lib/locales/supplemental-bn";
+import { SCHEME_CATEGORIES } from "@/lib/constants/categories";
+
+const CATEGORY_BY_KEY = new Map<string, (typeof SCHEME_CATEGORIES)[number]>();
+for (const c of SCHEME_CATEGORIES) {
+  CATEGORY_BY_KEY.set(c.slug, c);
+  CATEGORY_BY_KEY.set(c.shortTitle, c);
+  CATEGORY_BY_KEY.set(c.title, c);
+}
 
 export function localizeScheme(scheme: Scheme, lang: SupportedLanguage): Scheme {
   if (lang === "hi") return patchSchemeForLanguage(scheme);
@@ -652,8 +660,24 @@ export function localizeOption(
   value: string,
   lang: SupportedLanguage
 ): string {
+  const catMatch =
+    kind === "categoryShort" ||
+    kind === "categoryTitle" ||
+    kind === "categoryDesc" ||
+    kind === "categoryAudience"
+      ? CATEGORY_BY_KEY.get(value)
+      : undefined;
+  const resolvedValue = catMatch ? catMatch.slug : value;
+
+  if (lang === "en" && catMatch) {
+    if (kind === "categoryShort") return catMatch.shortTitle;
+    if (kind === "categoryTitle") return catMatch.title;
+    if (kind === "categoryDesc") return catMatch.description;
+    if (kind === "categoryAudience") return catMatch.audience;
+  }
+
   if (lang === "bn") {
-    return OPTION_MAPS_BN[kind]?.[value] ?? value;
+    return OPTION_MAPS_BN[kind]?.[resolvedValue] ?? value;
   }
   if (lang !== "hi") return value;
   const maps: Record<string, Record<string, string>> = {
@@ -682,7 +706,7 @@ export function localizeOption(
       rejected: "अस्वीकृत / पुनर्विचार आवश्यक",
     } satisfies Record<SchemeApplicationStatus, string>,
   };
-  return maps[kind]?.[value] ?? value;
+  return maps[kind]?.[resolvedValue] ?? value;
 }
 
 export function localizeApiMessage(msg: string, lang: SupportedLanguage): string {
