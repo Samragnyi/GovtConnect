@@ -98,11 +98,14 @@ export function SchemeCard({
   const isSaved = savedIds.includes(scheme.scheme_id);
   const isCompared = compareIds.includes(scheme.scheme_id);
   const cat = CATEGORY_MAP[scheme.category];
-  const catLabel = localizeOption(
-    "categoryShort",
-    cat?.shortTitle || scheme.category,
-    language
-  );
+  const catLabel =
+    language === "en"
+      ? cat?.shortTitle || scheme.category
+      : localizeOption(
+          "categoryShort",
+          cat?.slug || scheme.category,
+          language
+        );
   const levelLabel = localizeOption(
     "governmentLevel",
     scheme.government_level,

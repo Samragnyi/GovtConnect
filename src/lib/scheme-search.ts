@@ -459,13 +459,13 @@ export function evaluateSchemeSearch(
   const benefitInfo = deriveBenefitTypes(scheme);
   const hiScheme = localizeScheme(scheme, "hi");
   const hiBenefitInfo = deriveBenefitTypes(scheme, "hi");
-  const hiCatTitle = cat ? localizeOption("categoryTitle", cat.title, "hi") : "";
-  const hiCatShort = cat ? localizeOption("categoryShort", cat.shortTitle, "hi") : "";
+  const hiCatTitle = cat ? localizeOption("categoryTitle", cat.slug, "hi") : "";
+  const hiCatShort = cat ? localizeOption("categoryShort", cat.slug, "hi") : "";
   const hiState = localizeStateName(scheme.state_coverage, "hi");
   const bnScheme = localizeScheme(scheme, "bn");
   const bnBenefitInfo = deriveBenefitTypes(scheme, "bn");
-  const bnCatTitle = cat ? localizeOption("categoryTitle", cat.title, "bn") : "";
-  const bnCatShort = cat ? localizeOption("categoryShort", cat.shortTitle, "bn") : "";
+  const bnCatTitle = cat ? localizeOption("categoryTitle", cat.slug, "bn") : "";
+  const bnCatShort = cat ? localizeOption("categoryShort", cat.slug, "bn") : "";
   const bnState = localizeStateName(scheme.state_coverage, "bn");
 
   const nameLower = normalizeSearchText(`${scheme.name} ${hiScheme.name} ${bnScheme.name}`);
