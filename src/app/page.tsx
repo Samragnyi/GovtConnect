@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import { listSchemes, listServiceCenters } from "@/lib/db";
+import {
+  getDiscoveryCategoryBySlug,
+  listSchemes,
+  listServiceCenters,
+} from "@/lib/db";
+import { matchSchemesToCategory } from "@/lib/constants/discovery-categories";
 import { HomePageClient } from "@/components/HomePageClient";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +18,14 @@ export const metadata: Metadata = {
 export default function HomePage() {
   const allSchemes = listSchemes();
   const serviceCenters = listServiceCenters();
+  const employmentCategory = getDiscoveryCategoryBySlug("employment-skills");
+  const categoryCounts: Record<string, number> = {};
+  if (employmentCategory) {
+    categoryCounts.employment = matchSchemesToCategory(
+      allSchemes,
+      employmentCategory
+    ).length;
+  }
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -33,7 +46,11 @@ export default function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <HomePageClient schemes={allSchemes} serviceCenters={serviceCenters} />
+      <HomePageClient
+        schemes={allSchemes}
+        serviceCenters={serviceCenters}
+        categoryCounts={categoryCounts}
+      />
     </>
   );
 }

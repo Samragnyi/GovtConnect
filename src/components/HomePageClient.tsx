@@ -190,9 +190,11 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
 export function HomePageClient({
   schemes,
   serviceCenters,
+  categoryCounts,
 }: {
   schemes: Scheme[];
   serviceCenters: ServiceCenter[];
+  categoryCounts?: Record<string, number>;
 }) {
   const router = useRouter();
   const { t, ui, language } = useApp();
@@ -489,7 +491,7 @@ export function HomePageClient({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {QUICK_CATEGORIES.map((cat) => {
             const Icon = cat.icon;
-            const count = cat.matchCount(schemes);
+            const count = categoryCounts?.[cat.id] ?? cat.matchCount(schemes);
             return (
               <Link
                 key={cat.id}
