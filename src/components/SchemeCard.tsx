@@ -13,7 +13,6 @@ import {
   CheckCircle2,
   ExternalLink,
   FileWarning,
-  GitCompareArrows,
   Info,
   MapPin,
   Share2,
@@ -80,9 +79,7 @@ export function SchemeCard({
 }) {
   const {
     savedIds,
-    compareIds,
     toggleSave,
-    toggleCompare,
     notify,
     language,
     ui,
@@ -96,7 +93,6 @@ export function SchemeCard({
   );
 
   const isSaved = savedIds.includes(scheme.scheme_id);
-  const isCompared = compareIds.includes(scheme.scheme_id);
   const cat = CATEGORY_MAP[scheme.category];
   const catLabel =
     language === "en"
@@ -199,7 +195,6 @@ export function SchemeCard({
     locationCoverage: ui.schemes.locationCoverage,
     coveragePrefix: ui.schemes.coveragePrefix,
     appAvailability: ui.schemes.appAvailability,
-    added: ui.schemes.added,
     share: ui.schemes.share,
     copied: ui.schemes.copied,
   };
@@ -322,7 +317,7 @@ export function SchemeCard({
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
 
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={() => toggleSave(scheme.scheme_id)}
@@ -339,20 +334,6 @@ export function SchemeCard({
                     <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   )}
                   <span>{isSaved ? ui.common.saved : ui.common.save}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => toggleCompare(scheme.scheme_id)}
-                  aria-pressed={isCompared}
-                  className={`min-h-[36px] inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    isCompared
-                      ? "border-blue-200 bg-[#F5F9FF] text-[#1D4ED8]"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  <GitCompareArrows className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{isCompared ? labels.added : ui.common.compare}</span>
                 </button>
 
                 <button
@@ -506,23 +487,6 @@ export function SchemeCard({
               <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             )}
             <span>{isSaved ? ui.common.saved : ui.common.save}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => toggleCompare(scheme.scheme_id)}
-            aria-pressed={isCompared}
-            aria-label={translate("schemes.compareSchemeAria", {
-              name: locScheme.name,
-            })}
-            className={`min-h-[36px] inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-              isCompared
-                ? "border-blue-200 bg-[#F5F9FF] text-[#1D4ED8]"
-                : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            <GitCompareArrows className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>{isCompared ? ui.common.inCompare : ui.common.compare}</span>
           </button>
 
           <button
