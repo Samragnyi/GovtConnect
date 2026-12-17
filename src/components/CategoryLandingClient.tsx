@@ -13,7 +13,6 @@ import {
   FolderOpen,
   HelpCircle,
   Info,
-  Layers,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -123,18 +122,6 @@ export function CategoryLandingClient({
       window.history.replaceState(window.history.state, "", nextUrl);
     }
   }
-
-  const subcategoryCounts = useMemo(() => {
-    const map: Record<string, number> = {};
-    for (const sub of initialCategory.subcategories) {
-      map[sub.slug] = matchSchemesToCategory(
-        initialMatchedSchemes,
-        initialCategory,
-        sub.slug
-      ).length;
-    }
-    return map;
-  }, [initialMatchedSchemes, initialCategory]);
 
   const activeSubcategory = useMemo(
     () =>
@@ -341,128 +328,8 @@ export function CategoryLandingClient({
         </div>
       </section>
 
-      {/* 3. Interactive Subcategory Explorer + Relevant Schemes Search & Filters */}
+      {/* 3. Relevant Schemes Search & Filters */}
       <section id="category-schemes-directory" className="space-y-5 scroll-mt-24">
-        {category.subcategories.length > 0 && (
-          <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="font-display text-lg font-bold text-[#0F2744] flex items-center gap-2">
-                  <Layers className="h-5 w-5 text-[#1D4ED8]" aria-hidden="true" />
-                  <span>
-                    {translate("categories.exploreSubcategoriesHeading", {
-                      title: category.short_title,
-                    })}
-                  </span>
-                </h2>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  {ui.categories.exploreSubcategoriesSubtitle}
-                </p>
-              </div>
-              {selectedSubSlug !== "all" && (
-                <button
-                  type="button"
-                  onClick={() => handleSelectSubcategory("all")}
-                  className="text-xs font-semibold text-[#1D4ED8] hover:underline self-start sm:self-center cursor-pointer"
-                >
-                  {translate("categories.showAllCategorySchemes", {
-                    title: category.short_title,
-                    count: matchedSchemes.length,
-                  })}
-                </button>
-              )}
-            </div>
-
-            <div
-              role="tablist"
-              aria-label={translate("categories.subcategoriesTabAria", {
-                title: category.short_title,
-              })}
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={selectedSubSlug === "all"}
-                onClick={() => handleSelectSubcategory("all")}
-                className={`text-left rounded-lg border p-3.5 transition-colors cursor-pointer ${
-                  selectedSubSlug === "all"
-                    ? "border-[#1D4ED8] bg-[#F5F9FF]"
-                    : "border-slate-200 bg-white hover:border-blue-300"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#0F2744]">
-                    {translate("categories.allSubPrefix", {
-                      title: category.short_title,
-                    })}
-                  </span>
-                  <span className="text-xs font-semibold text-[#1D4ED8] tabular-nums">
-                    {matchedSchemes.length}
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] text-slate-600 line-clamp-2">
-                  {translate("categories.allSubDescTemplate", {
-                    title: category.title,
-                  })}
-                </p>
-              </button>
-
-              {category.subcategories.map((sub) => {
-                const isSelected = selectedSubSlug === sub.slug;
-                const count = subcategoryCounts[sub.slug] ?? 0;
-                return (
-                  <button
-                    key={sub.slug}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => handleSelectSubcategory(sub.slug)}
-                    className={`text-left rounded-lg border p-3.5 transition-colors cursor-pointer ${
-                      isSelected
-                        ? "border-[#1D4ED8] bg-[#F5F9FF]"
-                        : "border-slate-200 bg-white hover:border-blue-300"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#0F2744]">
-                        {sub.title}
-                      </span>
-                      <span className="text-xs font-semibold text-[#1D4ED8] tabular-nums">
-                        {count}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-slate-600 line-clamp-2">
-                      {sub.description}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-
-            {activeSubcategory && (
-              <div className="rounded-lg border border-blue-100 bg-[#F5F9FF] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold text-[#0F2744]">
-                    {ui.categories.activeSubcategoryLabel} {activeSubcategory.title}
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    {activeSubcategory.description}
-                  </p>
-                </div>
-                <span className="text-xs font-semibold text-[#1D4ED8] tabular-nums shrink-0">
-                  {translate(
-                    visibleRawSchemes.length === 1
-                      ? "categories.matchedCountSingular"
-                      : "categories.matchedCountPlural",
-                    { count: visibleRawSchemes.length }
-                  )}
-                </span>
-              </div>
-            )}
-          </div>
-        )}
-
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display text-xl font-bold text-[#0F2744]">
@@ -474,14 +341,28 @@ export function CategoryLandingClient({
                     title: category.title,
                   })}
             </h2>
-            <span className="text-xs font-medium text-slate-500 tabular-nums">
-              {translate(
-                visibleRawSchemes.length === 1
-                  ? "categories.programsListedSingular"
-                  : "categories.programsListedPlural",
-                { count: visibleRawSchemes.length }
+            <div className="flex items-center gap-3">
+              {selectedSubSlug !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectSubcategory("all")}
+                  className="text-xs font-semibold text-[#1D4ED8] hover:underline cursor-pointer"
+                >
+                  {translate("categories.showAllCategorySchemes", {
+                    title: category.short_title,
+                    count: matchedSchemes.length,
+                  })}
+                </button>
               )}
-            </span>
+              <span className="text-xs font-medium text-slate-500 tabular-nums">
+                {translate(
+                  visibleRawSchemes.length === 1
+                    ? "categories.programsListedSingular"
+                    : "categories.programsListedPlural",
+                  { count: visibleRawSchemes.length }
+                )}
+              </span>
+            </div>
           </div>
 
           {visibleRawSchemes.length === 0 ? (
