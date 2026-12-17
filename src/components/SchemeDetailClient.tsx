@@ -31,6 +31,7 @@ import { getAssistedGuidance } from "@/lib/citizen-assistance";
 import { getRelatedSchemes } from "@/lib/scheme-details";
 import { SchemeDetailActions } from "@/components/SchemeDetailActions";
 import { SchemeQaSection } from "@/components/SchemeQaSection";
+import { WhatIsSchemeSection } from "@/components/WhatIsSchemeSection";
 import { useApp } from "@/components/AppProvider";
 import {
   localizeDistrictName,
@@ -1216,7 +1217,14 @@ export function SchemeDetailClient({
           </div>
         </section>
 
-        {/* SCHEME-SPECIFIC Q & A SECTION */}
+        {/* WHAT THIS SCHEME IS — BRIEF POINT-BY-POINT SUMMARY (2ND LAST) */}
+        <WhatIsSchemeSection
+          scheme={scheme}
+          details={details}
+          stateLabel={dispStateCoverage}
+        />
+
+        {/* SCHEME-SPECIFIC Q & A SECTION (LAST) */}
         <SchemeQaSection
           key={scheme.scheme_id}
           scheme={scheme}
