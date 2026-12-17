@@ -3,14 +3,12 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
   BellPlus,
   Bookmark,
   BookmarkCheck,
   Check,
   ClipboardCheck,
   Flag,
-  GitCompareArrows,
   Send,
   Share2,
   X,
@@ -29,9 +27,7 @@ export function SchemeDetailActions({
   const {
     user,
     savedIds,
-    compareIds,
     toggleSave,
-    toggleCompare,
     notify,
     ui,
     translate,
@@ -51,7 +47,6 @@ export function SchemeDetailActions({
   const [reportSubmitting, setReportSubmitting] = useState(false);
 
   const isSaved = savedIds.includes(schemeId);
-  const isCompared = compareIds.includes(schemeId);
 
   async function handleShare() {
     const shareUrl =
@@ -247,34 +242,6 @@ export function SchemeDetailActions({
             {copied ? ui.schemes.linkCopiedBtn : ui.schemes.share}
           </span>
         </button>
-
-        <button
-          type="button"
-          onClick={() => toggleCompare(schemeId)}
-          aria-pressed={isCompared}
-          className={`min-h-[42px] inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-            isCompared
-              ? "bg-[#F5F9FF] text-[#1D4ED8] border-blue-200"
-              : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-          }`}
-        >
-          <GitCompareArrows className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{isCompared ? ui.common.inCompare : ui.common.compare}</span>
-        </button>
-
-        {compareIds.length > 0 && (
-          <Link
-            href="/compare"
-            className="min-h-[42px] inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-[#F5F9FF] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#1D4ED8] hover:bg-blue-100/70 transition-colors whitespace-nowrap tabular-nums"
-          >
-            <span>
-              {translate("schemes.openComparisonProgress", {
-                count: compareIds.length,
-              })}
-            </span>
-            <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          </Link>
-        )}
 
         <button
           type="button"
