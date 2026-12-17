@@ -550,7 +550,7 @@ export function ProfileSetupWizard({
                 <p className="mt-1 text-[11px] text-slate-600 flex items-start gap-1">
                   <Info className="h-3.5 w-3.5 shrink-0 text-[#1D4ED8] mt-0.5" />
                   <span>
-                    Why we ask: Surfaces women-focused schemes (like Kanyashree, Lakshmir Bhandar, and maternity aid).
+                    Why we ask: Surfaces women-focused schemes (like Kanyashree, Annapurna Bhandar, and maternity aid).
                   </span>
                 </p>
               </div>

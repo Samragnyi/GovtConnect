@@ -289,32 +289,32 @@ const SUPPLEMENTAL_BY_ID: Record<string, SchemeSupplementalDetails> = {
   "WB-WCD-LAKSHMIRBHANDAR-009": {
     benefitFrequency: {
       type: "Recurring",
-      summary: "Recurring monthly Direct Benefit Transfer (DBT) credited to the beneficiary woman's personal bank account.",
+      summary: "Recurring monthly Direct Benefit Transfer (DBT) of ₹3,000 credited to the beneficiary woman's personal bank account.",
     },
     importantLimitations: [
       "Strictly restricted to permanent resident women of West Bengal aged 25–60.",
-      "Permanent salaried employees of Central/State Government, PSUs, statutory bodies, or government pension holders are excluded.",
-      "Requires a single-holder bank account linked with DBT; joint accounts cannot be used.",
+      "Income-tax payers and permanent salaried employees of Central/State Government, PSUs, statutory bodies, or government pension holders are excluded.",
+      "Requires a single-holder Aadhaar-seeded bank account linked with DBT; joint accounts cannot be used.",
     ],
     renewalDeadline:
       "No annual renewal required once approved; monthly transfers continue until age 60 (where eligible social security transition rules apply).",
     commonRejectionReasons: [
       "Submitting a joint bank account instead of a single-holder account in the applicant's name.",
       "Bank account not linked for Direct Benefit Transfer / Aadhaar-bank seeding error.",
-      "Age outside 25–60 bracket on application date or applicant/household found in excluded government payroll.",
+      "Age outside 25–60 bracket, income-tax payer status, or applicant found in excluded government payroll.",
     ],
     govtConnectOverview:
-      "Verify that your bank passbook is an active single-holder savings account with DBT enabled before submitting the free application form at Duare Sarkar camps or your BDO/Municipal office.",
+      "Verify that your bank passbook is an active single-holder savings account with Aadhaar DBT enabled before applying. Existing verified Lakshmir Bhandar beneficiaries are transitioned under Annapurna Bhandar (effective June 2026).",
     faqs: [
       {
-        question: "Is there any income ceiling for Lakshmir Bhandar?",
+        question: "Is there any income ceiling for Annapurna Bhandar?",
         answer:
-          "There is no strict annual income rupee cap, provided the applicant is not a permanent salaried government/PSU employee or government pensioner.",
+          "Income-tax payers, permanent salaried government/PSU employees, and government pensioners are strictly excluded. Verify the latest state notification for any additional household criteria.",
       },
       {
-        question: "How is SC/ST enhanced assistance verified?",
+        question: "Do existing Lakshmir Bhandar beneficiaries need to reapply?",
         answer:
-          "Attach a valid SC/ST Caste Certificate issued by the SDO/competent authority alongside your application.",
+          "Verified beneficiaries of the former Lakshmir Bhandar scheme were slated for transition to Annapurna Bhandar (Annapurna Yojana). Check your status and Aadhaar-bank seeding on the official West Bengal portal.",
       },
     ],
   },

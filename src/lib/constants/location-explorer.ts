@@ -129,7 +129,7 @@ const STATE_EXTENDED_META: Record<
     departments: [
       {
         name: "Department of Women & Child Development and Social Welfare",
-        focus: "Kanyashree, Lakshmir Bhandar, Rupashree, Disability & Old-Age Pensions",
+        focus: "Kanyashree, Annapurna Bhandar, Rupashree, Disability & Old-Age Pensions",
         officialUrl: "https://wbcdwdsw.gov.in/",
       },
       {

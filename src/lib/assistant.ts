@@ -103,7 +103,7 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
 
     // Multilingual semantic synonym boosts (English, Hindi, Bengali)
     if (
-      (/(\b(girl|woman|women|daughter|marriage|female|mother)\b|महिला|लड़की|बालिका|বিবাহ|মহিলা|কন্যা|লক্ষ্মী)/i).test(q) &&
+      (/(\b(girl|woman|women|daughter|marriage|female|mother|annapurna|arnopurna)\b|महिला|लड़की|बालिका|अन्नपूर्णा|বিবাহ|মহিলা|কন্যা|লক্ষ্মী|অন্নপূর্ণা)/i).test(q) &&
       scheme.category === "women-child"
     ) {
       score += 6;

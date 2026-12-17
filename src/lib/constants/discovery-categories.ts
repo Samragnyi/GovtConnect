@@ -117,7 +117,7 @@ export const SEED_DISCOVERY_CATEGORIES: SeedDiscoveryCategory[] = [
     intro:
       "Explore public benefits focused on women's financial autonomy, girls' continued schooling, maternity care, and women-led household or enterprise initiatives.",
     overview:
-      "Welfare initiatives for women and girls span life stages—from adolescent schooling scholarships (Kanyashree) and adult marriage assistance (Rupashree) to unconditional monthly household DBT transfers (Lakshmir Bhandar) and family health smart cards issued in the eldest woman head's name.",
+      "Welfare initiatives for women and girls span life stages—from adolescent schooling scholarships (Kanyashree) and adult marriage assistance (Rupashree) to monthly household DBT transfers (Annapurna Bhandar) and family health smart cards issued in the eldest woman head's name.",
     audience: "Adolescent girls, female students, adult women heads of household, mothers, women entrepreneurs",
     icon_name: "HeartHandshake",
     illustration_key: "women",
@@ -126,7 +126,7 @@ export const SEED_DISCOVERY_CATEGORIES: SeedDiscoveryCategory[] = [
         slug: "financial-assistance",
         title: "Financial assistance",
         description: "Monthly basic income DBT and one-time marriage or household grants.",
-        keywords: ["monthly dbt", "lakshmir bhandar", "rupashree", "grant", "financial"],
+        keywords: ["monthly dbt", "annapurna bhandar", "lakshmir bhandar", "rupashree", "grant", "financial"],
       },
       {
         slug: "girl-child-welfare",
@@ -166,7 +166,7 @@ export const SEED_DISCOVERY_CATEGORIES: SeedDiscoveryCategory[] = [
       "Collateral-free micro-enterprise loans and self-help group livelihood support",
     ],
     eligibility_conditions: [
-      "Age brackets differ strictly by scheme (e.g., 13–19 for Kanyashree, 18+ for Rupashree, 25–60 for Lakshmir Bhandar)",
+      "Age brackets differ strictly by scheme (e.g., 13–19 for Kanyashree, 18+ for Rupashree, 25–60 for Annapurna Bhandar)",
       "Active single-holder bank account in the applicant's own name for Direct Benefit Transfer",
       "State residency and exclusion checks (permanent government/PSU employees are commonly excluded from cash grants)",
       "Family income threshold where specified (e.g., ₹1,20,000–₹1,50,000/year)",
@@ -188,13 +188,13 @@ export const SEED_DISCOVERY_CATEGORIES: SeedDiscoveryCategory[] = [
       {
         question: "Is a joint bank account accepted for DBT women's schemes?",
         answer:
-          "Usually no. Most DBT schemes like Kanyashree, Rupashree, and Lakshmir Bhandar require a single-holder bank account strictly in the beneficiary woman's own name.",
+          "Usually no. Most DBT schemes like Kanyashree, Rupashree, and Annapurna Bhandar require a single-holder bank account strictly in the beneficiary woman's own name.",
       },
     ],
     related_slugs: ["children-families", "students-education", "entrepreneurs-msme", "social-welfare"],
     match_rules: {
       schemeCategories: ["women-child"],
-      keywords: ["women", "female", "girl", "lakshmir", "kanyashree", "rupashree", "eldest female"],
+      keywords: ["women", "female", "girl", "annapurna", "lakshmir", "kanyashree", "rupashree", "eldest female"],
     },
     sort_order: 2,
     is_active: true,
@@ -266,7 +266,7 @@ export const SEED_DISCOVERY_CATEGORIES: SeedDiscoveryCategory[] = [
     ],
     faqs: [
       {
-        question: "Why does this page exclude schemes like Lakshmir Bhandar or Kanyashree?",
+        question: "Why does this page exclude schemes like Annapurna Bhandar or Kanyashree?",
         answer:
           "Those schemes have strict statutory eligibility restricted to female applicants. GovtConnect filters them out here so male citizens only see schemes they can actually qualify for.",
       },
@@ -995,7 +995,7 @@ export const SEED_DISCOVERY_CATEGORIES: SeedDiscoveryCategory[] = [
     intro:
       "Explore foundational social security schemes designed to protect vulnerable citizens, elderly individuals, women, and persons with disabilities.",
     overview:
-      "Social welfare programs provide predictable financial cushions against age, disability, and household vulnerability—spanning State DBT initiatives (Lakshmir Bhandar, Rupashree, Kanyashree), Central NSAP old-age pensions (IGNOAPS), and UDID disability entitlements.",
+      "Social welfare programs provide predictable financial cushions against age, disability, and household vulnerability—spanning State DBT initiatives (Annapurna Bhandar, Rupashree, Kanyashree), Central NSAP old-age pensions (IGNOAPS), and UDID disability entitlements.",
     audience: "Elderly citizens, women, persons with disabilities, and socio-economically vulnerable households",
     icon_name: "ShieldCheck",
     illustration_key: "welfare",
@@ -1004,7 +1004,7 @@ export const SEED_DISCOVERY_CATEGORIES: SeedDiscoveryCategory[] = [
         slug: "monthly-social-security",
         title: "Monthly social security & pensions",
         description: "Ongoing DBT pensions for seniors, PwDs, and adult women.",
-        keywords: ["pension", "lakshmir", "ignoaps", "monthly dbt"],
+        keywords: ["pension", "annapurna", "lakshmir", "ignoaps", "monthly dbt"],
       },
       {
         slug: "family-milestone-grants",
@@ -1020,7 +1020,7 @@ export const SEED_DISCOVERY_CATEGORIES: SeedDiscoveryCategory[] = [
       },
     ],
     available_benefits: [
-      "Ongoing monthly DBT transfers for women (Lakshmir Bhandar) & senior citizens (IGNOAPS)",
+      "Ongoing monthly DBT transfers for women (Annapurna Bhandar) & senior citizens (IGNOAPS)",
       "₹25,000 one-time grants under Kanyashree (K2) and Rupashree Prakalpa",
       "Assistive aids and state disability pension pathways via UDID",
     ],

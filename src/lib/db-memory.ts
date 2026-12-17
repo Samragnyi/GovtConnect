@@ -455,9 +455,13 @@ export const memDb = {
   },
 
   getSchemeBySlugOrId(slugOrId: string): Scheme | null {
+    const normalized =
+      slugOrId === "lakshmir-bhandar-west-bengal"
+        ? "annapurna-bhandar-west-bengal"
+        : slugOrId;
     return (
       getMemoryStore().schemes.find(
-        (s) => s.slug === slugOrId || s.scheme_id === slugOrId || s.id === slugOrId
+        (s) => s.slug === normalized || s.scheme_id === normalized || s.id === normalized
       ) ?? null
     );
   },

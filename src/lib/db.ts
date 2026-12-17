@@ -674,6 +674,65 @@ function seedInitialData(db: DatabaseSync): void {
         now
       );
     }
+    db.prepare(
+      "INSERT INTO schema_migrations (version, description, applied_at) VALUES (?, ?, ?) ON CONFLICT(version) DO NOTHING"
+    ).run(
+      "0004_rename_lakshmir_to_annapurna_bhandar",
+      "Rename Lakshmir Bhandar to Annapurna Bhandar Scheme with updated June 2026 terms",
+      now
+    );
+  } else {
+    const renamed = db
+      .prepare("SELECT version FROM schema_migrations WHERE version = ?")
+      .get("0004_rename_lakshmir_to_annapurna_bhandar") as { version: string } | undefined;
+    if (!renamed) {
+      const updatedSeed = SEED_SCHEMES.find(
+        (s) => s.scheme_id === "WB-WCD-LAKSHMIRBHANDAR-009"
+      );
+      if (updatedSeed) {
+        db.prepare(`
+          UPDATE schemes SET
+            slug = ?,
+            name = ?,
+            description = ?,
+            income_requirement_text = ?,
+            social_category_requirement = ?,
+            other_eligibility = ?,
+            benefits = ?,
+            financial_assistance = ?,
+            opening_date = ?,
+            deadline = ?,
+            required_documents = ?,
+            application_steps = ?,
+            last_verified_date = ?,
+            updated_at = ?
+          WHERE scheme_id = ?
+        `).run(
+          updatedSeed.slug,
+          updatedSeed.name,
+          updatedSeed.description,
+          updatedSeed.income_requirement_text,
+          updatedSeed.social_category_requirement,
+          JSON.stringify(updatedSeed.other_eligibility),
+          JSON.stringify(updatedSeed.benefits),
+          updatedSeed.financial_assistance,
+          updatedSeed.opening_date,
+          updatedSeed.deadline,
+          JSON.stringify(updatedSeed.required_documents),
+          JSON.stringify(updatedSeed.application_steps),
+          updatedSeed.last_verified_date,
+          now,
+          updatedSeed.scheme_id
+        );
+      }
+      db.prepare(
+        "INSERT INTO schema_migrations (version, description, applied_at) VALUES (?, ?, ?) ON CONFLICT(version) DO NOTHING"
+      ).run(
+        "0004_rename_lakshmir_to_annapurna_bhandar",
+        "Rename Lakshmir Bhandar to Annapurna Bhandar Scheme with updated June 2026 terms",
+        now
+      );
+    }
   }
 
   const serviceCountRow = db
@@ -1066,10 +1125,14 @@ export function listSchemes(filters: SchemeFilterParams = {}): Scheme[] {
 
 export function getSchemeBySlugOrId(slugOrId: string): Scheme | null {
   const db = getDatabase();
-  if (!db) return memDb.getSchemeBySlugOrId(slugOrId);
+  const normalizedSlug =
+    slugOrId === "lakshmir-bhandar-west-bengal"
+      ? "annapurna-bhandar-west-bengal"
+      : slugOrId;
+  if (!db) return memDb.getSchemeBySlugOrId(normalizedSlug);
   const row = db
     .prepare("SELECT * FROM schemes WHERE slug = ? OR scheme_id = ? OR id = ? LIMIT 1")
-    .get(slugOrId, slugOrId, slugOrId) as Record<string, unknown> | undefined;
+    .get(normalizedSlug, normalizedSlug, normalizedSlug) as Record<string, unknown> | undefined;
   return row ? mapSchemeRow(row) : null;
 }
 

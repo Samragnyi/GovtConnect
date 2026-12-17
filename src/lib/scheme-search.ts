@@ -384,6 +384,7 @@ const SPELLING_ALIASES: Array<[RegExp, string]> = [
   [/prakalp\b/g, "prakalpa"],
   [/bhandaar/g, "bhandar"],
   [/laxmi/g, "lakshmi"],
+  [/arnopurna|arnapurna|onno?purna/g, "annapurna"],
   [/swastha/g, "swasthya"],
   [/ayushmaan/g, "ayushman"],
   [/scholarshp/g, "scholarship"],
@@ -611,7 +612,7 @@ const DEFAULT_POPULAR_SUGGESTIONS: SearchSuggestionItem[] = [
     id: "pop-women",
     kind: "Audience",
     label: "Women & girl child welfare",
-    sublabel: "Kanyashree, Lakshmir Bhandar & Rupashree",
+    sublabel: "Kanyashree, Annapurna Bhandar & Rupashree",
     queryValue: "Women",
   },
 ];
@@ -649,7 +650,7 @@ const DEFAULT_POPULAR_SUGGESTIONS_HI: SearchSuggestionItem[] = [
     id: "pop-women",
     kind: "Audience",
     label: "महिला एवं बालिका कल्याण",
-    sublabel: "कन्याश्री, लक्ष्मी भंडार और रूपश्री",
+    sublabel: "कन्याश्री, अन्नपूर्णा भंडार और रूपश्री",
     queryValue: "महिला",
   },
 ];
@@ -687,7 +688,7 @@ const DEFAULT_POPULAR_SUGGESTIONS_BN: SearchSuggestionItem[] = [
     id: "pop-women",
     kind: "Audience",
     label: "নারী ও কন্যাশিশু কল্যাণ",
-    sublabel: "কন্যাশ্রী, লক্ষ্মীর ভাণ্ডার ও রূপশ্রী",
+    sublabel: "কন্যাশ্রী, অন্নপূর্ণা ভাণ্ডার ও রূপশ্রী",
     queryValue: "Women",
   },
 ];
