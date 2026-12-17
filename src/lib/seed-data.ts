@@ -1031,6 +1031,96 @@ export const SEED_SCHEMES: SeedScheme[] = [
     last_verified_date: null,
     status: "under_review",
   },
+  {
+    scheme_id: "WB-YSS-YUVASATHI-017",
+    slug: "banglar-yuva-sathi-prakalpa-west-bengal",
+    name: "Banglar Yuva Sathi Prakalpa (West Bengal)",
+    description:
+      "West Bengal state monthly unemployment allowance scheme for educated job-seeking youth aged 21–40 (Madhyamik pass or above), providing ₹1,500/month via DBT for up to 5 years or until employed. Note: Transitioning into the restructured BHARSHA (Yuva Shakti) framework (effective Jan 2027) — confirm active rules and status on the official portal.",
+    department: "Department of Youth Services & Sports, Govt. of West Bengal",
+    government_level: "State",
+    state_coverage: "West Bengal",
+    district_coverage: "All 23 Districts of West Bengal",
+    category: "employment-skills",
+    target_beneficiaries: [
+      "Unemployed youth aged 21–40 in West Bengal",
+      "Madhyamik (Class 10) pass and higher-qualified job seekers",
+    ],
+    min_age: 21,
+    max_age: 40,
+    gender_requirement: "Any",
+    income_limit_inr: null,
+    income_requirement_text:
+      "Applicant must be currently unemployed (not in regular salaried service); confirm any household income or tax exclusions in the latest official circular",
+    education_requirement:
+      "Minimum Madhyamik (Class 10) pass or equivalent (Higher Secondary, ITI/Diploma, Graduate, and PG also eligible)",
+    occupation_requirement: "Unemployed / Job Seeker",
+    social_category_requirement: "All",
+    disability_requirement: "None (open to all eligible unemployed youth)",
+    other_eligibility: [
+      "Permanent resident of West Bengal",
+      "Aged 21–40 years under Banglar Yuva Sathi guidelines (note: successor BHARSHA framework references 21–45 years; verify active GO)",
+      "Passed Madhyamik (Class 10) or an equivalent board examination",
+      "Currently unemployed and not receiving concurrent monthly allowance from another similar state-run social security scheme (verify exact scholarship/exclusion rules on official portal)",
+      "Active single-holder Aadhaar-linked bank account enabled for Direct Benefit Transfer (DBT)",
+    ],
+    benefits: [
+      "₹1,500 per month direct unemployment allowance transferred via DBT into the beneficiary's Aadhaar-linked bank account",
+      "Payable for up to 5 years or until the beneficiary secures employment, whichever is earlier",
+      "Successor BHARSHA (Yuva Shakti) update (effective Jan 2027): tiered monthly support of ₹1,500 (Madhyamik/HS) and ₹2,000 (graduates, diploma, and Govt. ITI holders) — confirm latest official notification",
+    ],
+    financial_assistance:
+      "₹1,500/month DBT allowance (up to 5 years; verify successor BHARSHA tiers ₹1,500–₹2,000/month on official portal)",
+    opening_date:
+      "Check official portal or local BDO / Municipality / camp verification schedule",
+    deadline:
+      "Unavailable / Check active intake and BHARSHA transition window on official portal",
+    required_documents: [
+      {
+        name: "Madhyamik (Class 10) Admit Card & Marksheet",
+        issuingAuthority: "WBBSE / Recognized Education Board",
+        mandatory: true,
+        notes: "Verifies date of birth (age) and minimum educational qualification.",
+      },
+      {
+        name: "Aadhaar Card & West Bengal Residence Proof / Voter ID",
+        issuingAuthority: "UIDAI / Election Commission of India",
+        mandatory: true,
+        notes: "Required for identity and permanent WB residency verification.",
+      },
+      {
+        name: "Single-Holder Bank Passbook Copy & Passport Photograph",
+        issuingAuthority: "Scheduled Commercial / Gramin Bank",
+        mandatory: true,
+        notes: "Must be Aadhaar-seeded (NPCI mapped) for DBT credit.",
+      },
+      {
+        name: "Self-Declaration of Unemployment & Non-Overlap",
+        issuingAuthority: "Applicant (Prescribed Scheme Form)",
+        mandatory: true,
+        notes: "Confirms current unemployment and non-receipt of overlapping state allowances.",
+      },
+      {
+        name: "Higher Qualification / ITI / Diploma Certificate (if applicable)",
+        issuingAuthority: "Board / University / Govt. ITI",
+        mandatory: false,
+        notes: "Helpful for verification under successor BHARSHA qualification tiers.",
+      },
+    ],
+    application_steps: [
+      "Check live application intake, camp dates, or BHARSHA transition status on the official West Bengal portal (wbsportsandyouth.gov.in / bharsha.wb.gov.in; legacy status via yubasathi.wb.gov.in).",
+      "Collect the free official form at your local BDO, Municipality, Bangla Sahayata Kendra (BSK), or designated verification camp, or complete online registration if open.",
+      "Attach copies of your Madhyamik admit card and marksheet, Aadhaar, residence proof, Aadhaar-seeded bank passbook, and unemployment self-declaration.",
+      "Submit the application, retain the acknowledgement receipt, and track verification and DBT status online using your application ID.",
+    ],
+    official_url: "https://wbsportsandyouth.gov.in/",
+    official_source:
+      "Department of Youth Services & Sports, Govt. of West Bengal",
+    verification_status: "demo_sample",
+    is_demonstration_data: true,
+    last_verified_date: "2026-12-17",
+    status: "active",
+  },
 ];
 
 export const SEED_SERVICE_CENTERS: SeedServiceCenter[] = [

@@ -133,7 +133,7 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
       score += 6;
     }
     if (
-      (/(\b(job|skill|training|business|loan|mudra|unemployed|work)\b|रोजगार|कौशल|व्यवसाय|দক্ষতা|চাকরি|কর্মসংস্থান|ব্যবসা)/i).test(q) &&
+      (/(\b(job|skill|training|business|loan|mudra|unemployed|work|yuva|yuba|juba|sathi|allowance|bharsha)\b|रोजगार|कौशल|व्यवसाय|युवा|साथी|बेरोजगार|ভাতা|দক্ষতা|চাকরি|কর্মসংস্থান|ব্যবসা|যুব|সাথী|বেকার|ভরসা)/i).test(q) &&
       scheme.category === "employment-skills"
     ) {
       score += 6;

@@ -507,7 +507,7 @@ export const SEED_DISCOVERY_CATEGORIES: SeedDiscoveryCategory[] = [
     related_slugs: ["skill-development", "entrepreneurs-msme", "students-education"],
     match_rules: {
       schemeCategories: ["employment-skills"],
-      keywords: ["employment", "job", "youth", "pmkvy", "mudra", "livelihood"],
+      keywords: ["employment", "job", "youth", "yuva sathi", "allowance", "bharsha", "pmkvy", "mudra", "livelihood"],
     },
     sort_order: 6,
     is_active: true,

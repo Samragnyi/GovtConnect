@@ -681,6 +681,13 @@ function seedInitialData(db: DatabaseSync): void {
       "Rename Lakshmir Bhandar to Annapurna Bhandar Scheme with updated June 2026 terms",
       now
     );
+    db.prepare(
+      "INSERT INTO schema_migrations (version, description, applied_at) VALUES (?, ?, ?) ON CONFLICT(version) DO NOTHING"
+    ).run(
+      "0005_add_yuva_sathi_prakalpa",
+      "Add Banglar Yuva Sathi Prakalpa (West Bengal) under employment-skills",
+      now
+    );
   } else {
     const renamed = db
       .prepare("SELECT version FROM schema_migrations WHERE version = ?")
@@ -730,6 +737,83 @@ function seedInitialData(db: DatabaseSync): void {
       ).run(
         "0004_rename_lakshmir_to_annapurna_bhandar",
         "Rename Lakshmir Bhandar to Annapurna Bhandar Scheme with updated June 2026 terms",
+        now
+      );
+    }
+
+    const yuvaSathiAdded = db
+      .prepare("SELECT version FROM schema_migrations WHERE version = ?")
+      .get("0005_add_yuva_sathi_prakalpa") as { version: string } | undefined;
+    if (!yuvaSathiAdded) {
+      const yuvaSeed = SEED_SCHEMES.find(
+        (s) => s.scheme_id === "WB-YSS-YUVASATHI-017"
+      );
+      if (yuvaSeed) {
+        db.prepare(`
+          INSERT INTO schemes (
+            id, scheme_id, slug, name, description, department, government_level,
+            state_coverage, district_coverage, category, target_beneficiaries,
+            min_age, max_age, gender_requirement, income_limit_inr,
+            income_requirement_text, education_requirement, occupation_requirement,
+            social_category_requirement, disability_requirement, other_eligibility,
+            benefits, financial_assistance, opening_date, deadline,
+            required_documents, application_steps, official_url, official_source,
+            verification_status, is_demonstration_data, last_verified_date, status,
+            created_at, updated_at
+          ) VALUES (
+            ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?,
+            ?, ?, ?, ?,
+            ?, ?, ?,
+            ?, ?, ?, ?,
+            ?, ?, ?, ?,
+            ?, ?, ?, ?,
+            ?, ?, ?, ?,
+            ?
+          ) ON CONFLICT(scheme_id) DO NOTHING
+        `).run(
+          crypto.randomUUID(),
+          yuvaSeed.scheme_id,
+          yuvaSeed.slug,
+          yuvaSeed.name,
+          yuvaSeed.description,
+          yuvaSeed.department,
+          yuvaSeed.government_level,
+          yuvaSeed.state_coverage,
+          yuvaSeed.district_coverage,
+          yuvaSeed.category,
+          JSON.stringify(yuvaSeed.target_beneficiaries),
+          yuvaSeed.min_age,
+          yuvaSeed.max_age,
+          yuvaSeed.gender_requirement,
+          yuvaSeed.income_limit_inr,
+          yuvaSeed.income_requirement_text,
+          yuvaSeed.education_requirement,
+          yuvaSeed.occupation_requirement,
+          yuvaSeed.social_category_requirement,
+          yuvaSeed.disability_requirement,
+          JSON.stringify(yuvaSeed.other_eligibility),
+          JSON.stringify(yuvaSeed.benefits),
+          yuvaSeed.financial_assistance,
+          yuvaSeed.opening_date,
+          yuvaSeed.deadline,
+          JSON.stringify(yuvaSeed.required_documents),
+          JSON.stringify(yuvaSeed.application_steps),
+          yuvaSeed.official_url,
+          yuvaSeed.official_source,
+          yuvaSeed.verification_status,
+          yuvaSeed.is_demonstration_data ? 1 : 0,
+          yuvaSeed.last_verified_date,
+          yuvaSeed.status,
+          now,
+          now
+        );
+      }
+      db.prepare(
+        "INSERT INTO schema_migrations (version, description, applied_at) VALUES (?, ?, ?) ON CONFLICT(version) DO NOTHING"
+      ).run(
+        "0005_add_yuva_sathi_prakalpa",
+        "Add Banglar Yuva Sathi Prakalpa (West Bengal) under employment-skills",
         now
       );
     }

@@ -157,8 +157,10 @@ export function deriveBenefitTypes(
   ) {
     keys.add("housing_subsidy");
   }
+  const isDirectAllowance =
+    hay.includes("unemployment allowance") || hay.includes("yuva sathi");
   if (
-    scheme.category === "employment-skills" ||
+    (scheme.category === "employment-skills" && !isDirectAllowance) ||
     hay.includes("skill") ||
     hay.includes("training") ||
     hay.includes("livelihood")
@@ -381,10 +383,12 @@ export function getVerificationDisplay(
 
 const SPELLING_ALIASES: Array<[RegExp, string]> = [
   [/yojna/g, "yojana"],
-  [/prakalp\b/g, "prakalpa"],
+  [/prakalp\b|porcolpo|prokolpo|prakalpo|prakolpo/g, "prakalpa"],
   [/bhandaar/g, "bhandar"],
   [/laxmi/g, "lakshmi"],
   [/arnopurna|arnapurna|onno?purna/g, "annapurna"],
+  [/yubasathi|yuvasathi|jubasathi|jubosathi/g, "yuva sathi"],
+  [/\b(yuba|juba|jubo)\b/g, "yuva"],
   [/swastha/g, "swasthya"],
   [/ayushmaan/g, "ayushman"],
   [/scholarshp/g, "scholarship"],
@@ -396,7 +400,7 @@ const SPELLING_ALIASES: Array<[RegExp, string]> = [
 function normalizeSearchText(input: string): string {
   let out = input
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
   for (const [pattern, replacement] of SPELLING_ALIASES) {

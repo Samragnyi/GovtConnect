@@ -499,6 +499,45 @@ const SUPPLEMENTAL_BY_ID: Record<string, SchemeSupplementalDetails> = {
       },
     ],
   },
+  "WB-YSS-YUVASATHI-017": {
+    benefitFrequency: {
+      type: "Recurring",
+      summary:
+        "Monthly DBT allowance of ₹1,500 (payable for up to 5 years or until employed). Under the reported BHARSHA successor framework (effective Jan 2027), confirm tiered monthly rates (₹1,500–₹2,000) on the official portal.",
+    },
+    importantLimitations: [
+      "Open strictly to permanent residents of West Bengal who have passed at least Madhyamik (Class 10) and are currently unemployed.",
+      "Under Banglar Yuva Sathi rules, the allowance is capped at 5 years or stops earlier once the beneficiary gains employment.",
+      "Cannot generally be combined with another overlapping monthly state social security allowance (verify current circular for scholarship rules).",
+      "Original Banglar Yuva Sathi intake is transitioning into the BHARSHA (Yuva Shakti) framework (effective Jan 2027); existing applicants should watch local block/municipality verification notices.",
+    ],
+    renewalDeadline:
+      "Confirm periodic self-declaration, camp verification, or BHARSHA migration deadlines directly on the official portal (wbsportsandyouth.gov.in / bharsha.wb.gov.in) or at your local BDO/Municipality office.",
+    commonRejectionReasons: [
+      "Bank account not Aadhaar-seeded / NPCI-mapped or submitted as a joint account instead of a single-holder account.",
+      "Name or date-of-birth mismatch between Madhyamik admit card, Aadhaar, and bank passbook.",
+      "Applicant found to be employed, outside the eligible age band, or already receiving an overlapping state allowance.",
+    ],
+    govtConnectOverview:
+      "Ensure your bank account is active and NPCI/Aadhaar-seeded before submitting, and keep your Madhyamik admit card and marksheet handy as they establish both age and minimum qualification. Because the scheme is transitioning to the BHARSHA framework, always verify the latest official notice at your BDO, Municipality, BSK, or official .wb.gov.in portal — never pay any agent or fill unofficial third-party sites.",
+    faqs: [
+      {
+        question: "How much financial assistance does Yuva Sathi Prakalpa provide?",
+        answer:
+          "Under Banglar Yuva Sathi, eligible unemployed youth receive ₹1,500 per month via DBT for up to 5 years or until securing employment. Under the restructured BHARSHA (Yuva Shakti) successor framework (effective Jan 2027), published guidelines indicate ₹1,500/month for Madhyamik/HS pass and ₹2,000/month for graduates, diploma, and Govt. ITI holders — verify the latest official Government Order.",
+      },
+      {
+        question: "What is the minimum qualification and age limit?",
+        answer:
+          "Applicants must be permanent residents of West Bengal, have passed at least Madhyamik (Class 10) or equivalent, and be aged 21–40 years under the original Yuva Sathi rules (21–45 years is referenced under the successor BHARSHA framework — confirm active guidelines).",
+      },
+      {
+        question: "Where should I check my application or transition status?",
+        answer:
+          "Use only official government portals ending in .gov.in (such as wbsportsandyouth.gov.in, bharsha.wb.gov.in, or legacy yubasathi.wb.gov.in) or visit your local BDO, Municipality, or Bangla Sahayata Kendra (BSK).",
+      },
+    ],
+  },
 };
 
 export function getSchemeSupplementalDetails(
