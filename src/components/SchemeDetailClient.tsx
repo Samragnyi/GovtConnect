@@ -8,12 +8,10 @@ import {
   Building2,
   Calendar,
   CheckCircle2,
-  ChevronDown,
   Clock,
   ExternalLink,
   FileText,
   GitCompareArrows,
-  HelpCircle,
   Info,
   Landmark,
   MapPin,
@@ -32,6 +30,7 @@ import {
 import { getAssistedGuidance } from "@/lib/citizen-assistance";
 import { getRelatedSchemes } from "@/lib/scheme-details";
 import { SchemeDetailActions } from "@/components/SchemeDetailActions";
+import { SchemeQaSection } from "@/components/SchemeQaSection";
 import { useApp } from "@/components/AppProvider";
 import {
   localizeDistrictName,
@@ -823,70 +822,47 @@ export function SchemeDetailClient({
           </Link>
         </div>
 
-        {/* GovtConnect Plain-Language Note + FAQs */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <section className="lg:col-span-5 rounded-xl border border-slate-200 bg-[#F8FBFF] p-6 space-y-3">
-            <h2 className="font-display text-base font-bold text-[#0F2744]">
-              {ui.schemes.govtConnectOverviewHeading}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-              {details.govtConnectOverview}
-            </p>
-            <div className="pt-3 border-t border-blue-100 flex flex-wrap gap-3 text-xs">
-              <Link
-                href="/assistant"
-                className="font-semibold text-[#1D4ED8] hover:underline"
-              >
-                {pick(
-                  "Ask GovtConnect Assistant →",
-                  "GovtConnect सहायक से पूछें →",
-                  "GovtConnect সহায়কের কাছে জিজ্ঞাসা করুন →"
-                )}
-              </Link>
-              <Link
-                href="/services"
-                className="font-semibold text-[#0F2744] hover:text-[#1D4ED8]"
-              >
-                {pick(
-                  "Locate Nearby Service Centre →",
-                  "नजदीकी सेवा केंद्र खोजें →",
-                  "নিকটবর্তী সেবা কেন্দ্র খুঁজুন →"
-                )}
-              </Link>
-            </div>
-          </section>
-
-          <section className="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-6 space-y-3">
-            <h2 className="font-display text-base font-bold text-[#0F2744] flex items-center gap-2">
-              <HelpCircle
-                className="h-4 w-4 text-[#1D4ED8] shrink-0"
-                aria-hidden="true"
-              />
-              <span>{ui.schemes.faqsHeading}</span>
-            </h2>
-
-            <div className="divide-y divide-slate-100 border-t border-slate-100">
-              {details.faqs.map((faq, idx) => (
-                <details
-                  key={idx}
-                  className="group py-3 first:pt-3 last:pb-0"
-                  open={idx === 0}
-                >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-[#0F2744] hover:text-[#1D4ED8]">
-                    <span>{faq.question}</span>
-                    <ChevronDown
-                      className="h-4 w-4 text-slate-400 transition-transform group-open:rotate-180 shrink-0"
-                      aria-hidden="true"
-                    />
-                  </summary>
-                  <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    {faq.answer}
-                  </p>
-                </details>
-              ))}
-            </div>
-          </section>
-        </div>
+        {/* GovtConnect Plain-Language Note */}
+        <section className="rounded-xl border border-slate-200 bg-[#F8FBFF] p-6 space-y-3">
+          <h2 className="font-display text-base font-bold text-[#0F2744]">
+            {ui.schemes.govtConnectOverviewHeading}
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+            {details.govtConnectOverview}
+          </p>
+          <div className="pt-3 border-t border-blue-100 flex flex-wrap gap-4 text-xs">
+            <Link
+              href="/assistant"
+              className="font-semibold text-[#1D4ED8] hover:underline"
+            >
+              {pick(
+                "Ask GovtConnect Assistant →",
+                "GovtConnect सहायक से पूछें →",
+                "GovtConnect সহায়কের কাছে জিজ্ঞাসা করুন →"
+              )}
+            </Link>
+            <Link
+              href="/services"
+              className="font-semibold text-[#0F2744] hover:text-[#1D4ED8]"
+            >
+              {pick(
+                "Locate Nearby Service Centre →",
+                "नजदीकी सेवा केंद्र खोजें →",
+                "নিকটবর্তী সেবা কেন্দ্র খুঁজুন →"
+              )}
+            </Link>
+            <a
+              href="#scheme-qa"
+              className="font-semibold text-[#0F2744] hover:text-[#1D4ED8]"
+            >
+              {pick(
+                "Jump to Scheme Q & A ↓",
+                "योजना के प्रश्न एवं उत्तर देखें ↓",
+                "প্রকল্পের প্রশ্নোত্তরে যান ↓"
+              )}
+            </a>
+          </div>
+        </section>
 
         {/* ASSISTED APPLICATION GUIDANCE & FACILITATION CENTRES */}
         <section
@@ -1239,6 +1215,14 @@ export function SchemeDetailClient({
             )}
           </div>
         </section>
+
+        {/* SCHEME-SPECIFIC Q & A SECTION */}
+        <SchemeQaSection
+          key={scheme.scheme_id}
+          scheme={scheme}
+          details={details}
+          stateLabel={dispStateCoverage}
+        />
       </div>
     </div>
   );
