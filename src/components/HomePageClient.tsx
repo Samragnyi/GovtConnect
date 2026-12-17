@@ -65,7 +65,7 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
     id: "women",
     label: "Women and Girls",
     labelHi: "महिलाएं एवं बालिकाएं",
-    labelBn: "নারী ও কন্যাশিশু",
+    labelBn: "নারী ও কন্যাশিশু কল্যাণ",
     description: "Direct transfers, girl-child education, and marriage grants",
     descriptionHi: "प्रत्यक्ष वित्तीय सहायता, बालिका शिक्षा और विवाह अनुदान",
     descriptionBn: "সরাসরি আর্থিক সহায়তা, কন্যাশিশু শিক্ষা ও বিবাহ অনুদান",
