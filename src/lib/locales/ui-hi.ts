@@ -104,6 +104,7 @@ export const UI_HI: FullUiDictionary = {
     services: "सरकारी सेवाएं",
     howItWorks: "यह कैसे काम करता है",
     aboutUs: "हमारे बारे में",
+    saved: "सहेजे गए",
     login: "लॉगिन",
     register: "रजिस्टर",
     dashboard: "डैशबोर्ड",
@@ -1008,6 +1009,13 @@ export const UI_HI: FullUiDictionary = {
     noSavedTitle: "अभी कोई सहेजी गई योजना नहीं है",
     noSavedBody:
       "योजनाएं खोजें या अपनी पात्रता जांचकर प्रासंगिक कार्यक्रम सहेजें।",
+    savedSyncedNote: "आपके GovtConnect खाते से सिंक किया गया।",
+    savedBrowserNote:
+      "इस ब्राउज़र में सहेजा गया। सभी डिवाइस पर सिंक करने के लिए साइन इन करें।",
+    discoverMoreSchemes: "और योजनाएं खोजें",
+    loadingSavedSchemes: "सहेजी गई योजनाएं लोड हो रही हैं...",
+    removeBookmark: "सहेजे गए से हटाएं",
+    browseSchemes: "योजनाएं देखें",
     applicationsPageTitle: "व्यक्तिगत आवेदन ट्रैकर",
     applicationsPageSubtitle:
       "अपनी आवेदन प्रगति और आधिकारिक पोर्टल संदर्भ संख्या दर्ज करें (GovtConnect आपकी ओर से आवेदन जमा नहीं करता)।",

@@ -102,6 +102,7 @@ export const UI_EN = {
     services: "Government Services",
     howItWorks: "How It Works",
     aboutUs: "About Us",
+    saved: "Saved",
     login: "Login",
     register: "Register",
     dashboard: "Dashboard",
@@ -1002,6 +1003,13 @@ export const UI_EN = {
     noSavedTitle: "No saved schemes yet",
     noSavedBody:
       "Browse schemes or check your eligibility and bookmark relevant programs.",
+    savedSyncedNote: "Synced with your GovtConnect account.",
+    savedBrowserNote:
+      "Stored in this browser. Sign in to sync saved schemes across devices.",
+    discoverMoreSchemes: "Discover More Schemes",
+    loadingSavedSchemes: "Loading saved schemes...",
+    removeBookmark: "Remove from saved",
+    browseSchemes: "Browse Schemes",
     applicationsPageTitle: "Personal Application Tracker",
     applicationsPageSubtitle:
       "Record your own application progress and official portal reference IDs (GovtConnect never submits applications on your behalf).",

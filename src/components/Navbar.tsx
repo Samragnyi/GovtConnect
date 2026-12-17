@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Accessibility,
+  Bookmark,
   Globe,
   LayoutDashboard,
   LogOut,
@@ -22,6 +23,7 @@ export function Navbar() {
   const {
     user,
     authLoading,
+    savedIds,
     language,
     simplifiedMode,
     t,
@@ -43,6 +45,8 @@ export function Navbar() {
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href);
 
+  const savedCount = savedIds.length;
+
   const navLinks = [
     { href: "/", label: t.nav.home },
     { href: "/schemes", label: t.nav.exploreSchemes },
@@ -50,6 +54,7 @@ export function Navbar() {
     { href: "/services", label: t.nav.services },
     { href: "/#how-it-works", label: t.nav.howItWorks },
     { href: "/#about-us", label: t.nav.aboutUs },
+    { href: "/saved", label: ui.navigation.saved },
   ];
 
   const displayName = user?.full_name?.trim() || ui.navigation.citizenFallback;
@@ -58,8 +63,8 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between gap-4 sm:gap-6">
+      <div className="mx-auto max-w-7xl 2xl:max-w-[90rem] px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between gap-3 xl:gap-4">
           {/* Zone 1: Brand Mark */}
           <Link
             href="/"
@@ -75,22 +80,48 @@ export function Navbar() {
 
           {/* Zone 2: Clean Single-Line Navigation Links */}
           <nav
-            className="hidden xl:flex items-center gap-6"
+            className={`hidden xl:flex items-center min-w-0 ${
+              user ? "gap-3 2xl:gap-5" : "gap-4 2xl:gap-6"
+            }`}
             aria-label={ui.navigation.primaryNavigation}
           >
             {navLinks.map((item) => {
               const active = !item.href.includes("#") && isActive(item.href);
+              const isSaved = item.href === "/saved";
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`whitespace-nowrap shrink-0 text-sm font-medium transition-colors py-1 border-b-2 ${
+                  data-testid={isSaved ? "nav-saved-link" : undefined}
+                  aria-label={
+                    isSaved && savedCount > 0
+                      ? `${item.label} (${savedCount})`
+                      : undefined
+                  }
+                  className={`whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+                    user ? "text-[13px] 2xl:text-sm" : "text-sm"
+                  } font-medium transition-colors py-1 border-b-2 ${
                     active
                       ? "border-[#1D4ED8] text-[#1D4ED8]"
                       : "border-transparent text-slate-700 hover:text-[#0F2744] hover:border-slate-300"
                   }`}
                 >
-                  {item.label}
+                  {isSaved && (
+                    <Bookmark className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{item.label}</span>
+                  {isSaved && savedCount > 0 && (
+                    <span
+                      data-testid="nav-saved-count"
+                      className={`inline-flex items-center justify-center rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none ${
+                        active
+                          ? "bg-[#1D4ED8] text-white"
+                          : "border border-blue-200 bg-[#EFF6FF] text-[#1D4ED8]"
+                      }`}
+                    >
+                      {savedCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -127,7 +158,7 @@ export function Navbar() {
               <div className="flex items-center gap-2.5">
                 <span
                   data-testid="header-welcome"
-                  className="inline-block text-xs font-semibold text-[#0F2744] bg-[#F5F9FF] border border-blue-100 rounded-lg px-3 py-1.5 whitespace-nowrap max-w-[240px] truncate"
+                  className="hidden 2xl:inline-block text-xs font-semibold text-[#0F2744] bg-[#F5F9FF] border border-blue-100 rounded-lg px-2.5 py-1.5 whitespace-nowrap max-w-[200px] truncate"
                 >
                   {welcomePrefix}
                   <strong className="text-[#1D4ED8]">{displayName}</strong>!
@@ -145,7 +176,7 @@ export function Navbar() {
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
                 >
                   <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="max-w-[90px] truncate">{firstName}</span>
+                  <span className="max-w-[72px] 2xl:max-w-[90px] truncate">{firstName}</span>
                 </Link>
                 <button
                   type="button"
@@ -181,12 +212,38 @@ export function Navbar() {
               <Link
                 href="/profile"
                 data-testid="mobile-header-welcome"
-                className="inline-block rounded-lg border border-blue-100 bg-[#F5F9FF] px-2.5 py-1.5 text-xs font-semibold text-[#0F2744] max-w-[115px] sm:max-w-[200px] truncate whitespace-nowrap"
+                className="hidden sm:inline-block rounded-lg border border-blue-100 bg-[#F5F9FF] px-2.5 py-1.5 text-xs font-semibold text-[#0F2744] sm:max-w-[180px] truncate whitespace-nowrap"
               >
                 {welcomePrefix}
                 <strong className="text-[#1D4ED8]">{firstName}</strong>!
               </Link>
             )}
+
+            <Link
+              href="/saved"
+              data-testid="mobile-nav-saved-link"
+              aria-label={
+                savedCount > 0
+                  ? `${ui.navigation.saved} (${savedCount})`
+                  : ui.navigation.saved
+              }
+              title={ui.navigation.saved}
+              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg border px-2 text-xs font-semibold transition-colors shrink-0 ${
+                isActive("/saved")
+                  ? "border-blue-300 bg-[#EFF6FF] text-[#1D4ED8]"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <Bookmark className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {savedCount > 0 && (
+                <span
+                  data-testid="mobile-nav-saved-count"
+                  className="tabular-nums text-[11px] font-semibold text-[#1D4ED8]"
+                >
+                  {savedCount}
+                </span>
+              )}
+            </Link>
 
             <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-2 min-h-[44px] text-xs font-medium text-slate-700 shrink-0">
               <Globe className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
@@ -247,16 +304,32 @@ export function Navbar() {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
-            {navLinks.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                className="flex min-h-[44px] items-center rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2 font-medium text-[#0F2744] hover:border-blue-300"
-              >
-                {item.label}
-              </Link>
-            ))}
+            {navLinks.map((item) => {
+              const isSaved = item.href === "/saved";
+              const active = !item.href.includes("#") && isActive(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex min-h-[44px] items-center gap-2 rounded-lg border px-3.5 py-2 font-medium ${
+                    active
+                      ? "border-blue-300 bg-[#EFF6FF] text-[#1D4ED8]"
+                      : "border-slate-200 bg-slate-50/70 text-[#0F2744] hover:border-blue-300"
+                  }`}
+                >
+                  {isSaved && (
+                    <Bookmark className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{item.label}</span>
+                  {isSaved && savedCount > 0 && (
+                    <span className="ml-auto inline-flex items-center justify-center rounded border border-blue-200 bg-[#EFF6FF] px-1.5 py-0.5 text-[11px] font-semibold text-[#1D4ED8] tabular-nums leading-none">
+                      {savedCount}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
             <Link
               href="/eligibility"
               onClick={() => setMobileOpen(false)}

@@ -193,6 +193,7 @@ export function AppProvider({
 
   const authSeqRef = useRef(0);
   const langSyncSeqRef = useRef(0);
+  const guestSyncPromiseRef = useRef<Promise<void> | null>(null);
   const languageRef = useRef<SupportedLanguage>(safeInitialLanguage);
   const sessionRef = useRef<NavSessionState | null>(null);
   const entryUiStateRef = useRef<Record<string, Record<string, unknown>>>({});
@@ -271,6 +272,9 @@ export function AppProvider({
             // Ignore
           }
         }
+        if (guestSyncPromiseRef.current) {
+          await guestSyncPromiseRef.current;
+        }
         const savedRes = await fetch("/api/saved", {
           cache: "no-store",
           credentials: "same-origin",
@@ -279,12 +283,79 @@ export function AppProvider({
           const savedData = (await savedRes.json()) as {
             items: Array<{ scheme_id: string }>;
           };
-          setSavedIds(savedData.items.map((i) => i.scheme_id));
+          const serverIds = savedData.items.map((i) => i.scheme_id);
+          let mergedIds = serverIds;
+          try {
+            const rawGuest = localStorage.getItem(LOCAL_SAVED_KEY);
+            const parsedGuest = rawGuest ? (JSON.parse(rawGuest) as unknown) : [];
+            const guestIds = Array.isArray(parsedGuest)
+              ? parsedGuest.filter(
+                  (id): id is string => typeof id === "string" && id.length > 0
+                )
+              : [];
+            if (guestIds.length > 0) {
+              localStorage.removeItem(LOCAL_SAVED_KEY);
+              const serverSet = new Set(serverIds);
+              const toSync = Array.from(new Set(guestIds)).filter(
+                (id) => !serverSet.has(id)
+              );
+              const synced: string[] = [];
+              const retryIds: string[] = [];
+              const syncTask = (async () => {
+                for (const schemeId of toSync) {
+                  try {
+                    const syncRes = await fetch("/api/saved", {
+                      method: "POST",
+                      credentials: "same-origin",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ scheme_id: schemeId }),
+                    });
+                    if (syncRes.ok) {
+                      const syncData = (await syncRes.json()) as { saved?: boolean };
+                      if (syncData.saved) {
+                        synced.push(schemeId);
+                      }
+                    }
+                  } catch {
+                    retryIds.push(schemeId);
+                  }
+                }
+                if (retryIds.length > 0) {
+                  try {
+                    localStorage.setItem(LOCAL_SAVED_KEY, JSON.stringify(retryIds));
+                  } catch {
+                    // Ignore storage write error
+                  }
+                }
+              })();
+              guestSyncPromiseRef.current = syncTask;
+              try {
+                await syncTask;
+              } finally {
+                if (guestSyncPromiseRef.current === syncTask) {
+                  guestSyncPromiseRef.current = null;
+                }
+              }
+              mergedIds = Array.from(new Set([...synced, ...serverIds]));
+            }
+          } catch {
+            // Ignore guest saved-list read/parse errors
+          }
+          if (seq === authSeqRef.current) {
+            setSavedIds(mergedIds);
+          }
         }
       } else {
         try {
           const raw = localStorage.getItem(LOCAL_SAVED_KEY);
-          setSavedIds(raw ? (JSON.parse(raw) as string[]) : []);
+          const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+          setSavedIds(
+            Array.isArray(parsed)
+              ? parsed.filter(
+                  (id): id is string => typeof id === "string" && id.length > 0
+                )
+              : []
+          );
         } catch {
           setSavedIds([]);
         }
@@ -1184,6 +1255,7 @@ export function AppProvider({
         try {
           const res = await fetch("/api/saved", {
             method: "POST",
+            credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ scheme_id: schemeId }),
           });
@@ -1191,7 +1263,7 @@ export function AppProvider({
             const data = (await res.json()) as { saved: boolean };
             setSavedIds((prev) =>
               data.saved
-                ? Array.from(new Set([...prev, schemeId]))
+                ? [schemeId, ...prev.filter((id) => id !== schemeId)]
                 : prev.filter((id) => id !== schemeId)
             );
             notify(
@@ -1212,7 +1284,7 @@ export function AppProvider({
           const exists = prev.includes(schemeId);
           const next = exists
             ? prev.filter((id) => id !== schemeId)
-            : [...prev, schemeId];
+            : [schemeId, ...prev];
           try {
             localStorage.setItem(LOCAL_SAVED_KEY, JSON.stringify(next));
           } catch {

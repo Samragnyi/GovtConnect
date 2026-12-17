@@ -104,6 +104,7 @@ export const UI_BN: FullUiDictionary = {
     services: "সরকারি পরিষেবা",
     howItWorks: "কিভাবে কাজ করে",
     aboutUs: "আমাদের সম্পর্কে",
+    saved: "সংরক্ষিত",
     login: "লগইন",
     register: "রেজিস্টার",
     dashboard: "ড্যাশবোর্ড",
@@ -1006,6 +1007,13 @@ export const UI_BN: FullUiDictionary = {
     noSavedTitle: "এখনও কোনো সংরক্ষিত প্রকল্প নেই",
     noSavedBody:
       "প্রকল্প খুঁজুন বা আপনার যোগ্যতা যাচাই করে প্রাসঙ্গিক প্রকল্প সংরক্ষণ করুন।",
+    savedSyncedNote: "আপনার GovtConnect অ্যাকাউন্টের সাথে সিঙ্ক করা হয়েছে।",
+    savedBrowserNote:
+      "এই ব্রাউজারে সংরক্ষিত। সব ডিভাইসে সিঙ্ক করতে সাইন ইন করুন।",
+    discoverMoreSchemes: "আরও প্রকল্প খুঁজুন",
+    loadingSavedSchemes: "সংরক্ষিত প্রকল্প লোড হচ্ছে...",
+    removeBookmark: "সংরক্ষিত থেকে সরান",
+    browseSchemes: "প্রকল্প দেখুন",
     applicationsPageTitle: "ব্যক্তিগত আবেদন ট্র্যাকার",
     applicationsPageSubtitle:
       "আপনার নিজস্ব আবেদনের অগ্রগতি ও সরকারি পোর্টাল রেফারেন্স আইডি সংরক্ষণ করুন (GovtConnect আপনার পক্ষ থেকে আবেদন জমা দেয় না)।",
