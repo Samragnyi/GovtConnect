@@ -1299,7 +1299,7 @@ export function SchemeExplorerClient({
 
             <button
               type="submit"
-              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer whitespace-nowrap"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F2744] px-5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#16365D] cursor-pointer whitespace-nowrap"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
               <span>{ui.common.search}</span>
@@ -1482,7 +1482,7 @@ export function SchemeExplorerClient({
             </button>
             <Link
               href="/compare"
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] whitespace-nowrap"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#0F2744] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#16365D] whitespace-nowrap"
             >
               <span>{ui.common.compare}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1642,7 +1642,7 @@ export function SchemeExplorerClient({
                 <button
                   type="button"
                   onClick={clearAllFilters}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   {ui.common.resetFilters}
@@ -1711,7 +1711,7 @@ export function SchemeExplorerClient({
                       aria-current={safePage === pageNum ? "page" : undefined}
                       className={`min-h-[38px] min-w-[38px] rounded-lg border px-2.5 py-1.5 text-xs font-semibold tabular-nums cursor-pointer ${
                         safePage === pageNum
-                          ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                          ? "border-[#0F2744] bg-[#0F2744] text-white"
                           : "border-slate-200 bg-white text-[#0F2744] hover:bg-slate-50"
                       }`}
                     >

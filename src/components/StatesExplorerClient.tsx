@@ -449,7 +449,7 @@ export function StatesExplorerClient({
           <div className="flex flex-col gap-2 pt-2 border-t border-slate-100">
             <Link
               href={`/states/${stateProfile.slug}`}
-              className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+              className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F2744] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap"
             >
               <span>{isHi ? `${stateLocName} राज्य पृष्ठ खोलें` : `Open ${stateProfile.name} State Page`}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -660,7 +660,7 @@ export function StatesExplorerClient({
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+              className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] cursor-pointer"
             >
               {isHi ? "सभी फ़िल्टर हटाएं" : "Clear all filters"}
             </button>

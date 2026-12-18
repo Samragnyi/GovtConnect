@@ -463,7 +463,7 @@ export function ServiceDirectoryClient({
                   : ""
               } ${
                 category === "All"
-                  ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                  ? "border-[#0F2744] bg-[#0F2744] text-white"
                   : isTouched("svc-cat:All")
                   ? "border-[#1D4ED8] bg-[#F5F9FF] text-[#1D4ED8]"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-[#F5F9FF]"
@@ -488,7 +488,7 @@ export function ServiceDirectoryClient({
                       : ""
                   } ${
                     active
-                      ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                      ? "border-[#0F2744] bg-[#0F2744] text-white"
                       : svcTouched
                       ? "border-[#1D4ED8] bg-[#F5F9FF] text-[#1D4ED8]"
                       : "border-slate-200 bg-white text-slate-700 hover:bg-[#F5F9FF]"
@@ -530,7 +530,7 @@ export function ServiceDirectoryClient({
             <button
               type="button"
               onClick={handleResetServiceFilters}
-              className="inline-flex min-h-[38px] items-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+              className="inline-flex min-h-[38px] items-center rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] cursor-pointer"
             >
               {isHi ? "सभी नागरिक सेवाएं दिखाएं" : "Show All Public Services"}
             </button>
@@ -715,7 +715,7 @@ export function ServiceDirectoryClient({
                         href={svc.officialPortalUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#0F2744] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap"
                       >
                         <span>{isHi ? "आधिकारिक पोर्टल" : "Official Portal"}</span>
                         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

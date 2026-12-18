@@ -269,7 +269,7 @@ export function FloatingAssistant() {
                         key={s.scheme_id}
                         href={`/schemes/${s.slug}`}
                         onClick={() => setOpen(false)}
-                        className="inline-block rounded-md bg-blue-50 px-2 py-1 text-[11px] font-medium text-blue-800 hover:bg-blue-100"
+                        className="inline-block rounded-md border border-[#0F2744]/35 bg-white px-2 py-1 text-[11px] font-medium text-[#0F2744] hover:bg-[#0F2744] hover:text-white transition-colors"
                       >
                         {s.name}
                       </Link>
@@ -322,7 +322,7 @@ export function FloatingAssistant() {
               type="submit"
               disabled={loading}
               aria-label={ui.chatbot.sendMessage}
-              className="rounded-lg bg-[#1D4ED8] p-2 text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+              className="rounded-lg bg-[#0F2744] p-2 text-white hover:bg-[#16365D] disabled:opacity-50 cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -332,7 +332,7 @@ export function FloatingAssistant() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-2 rounded-full bg-[#1D4ED8] px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-[#1E40AF] transition cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-full bg-[#0F2744] px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-[#16365D] transition cursor-pointer"
         >
           <Mic className="h-4 w-4" aria-hidden="true" />
           <span>{t.nav.assistant}</span>

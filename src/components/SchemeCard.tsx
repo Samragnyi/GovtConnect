@@ -263,7 +263,7 @@ export function SchemeCard({
           }
           className={`relative z-10 h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-md transition-colors cursor-pointer ${
             isSaved
-              ? "text-[#1D4ED8] bg-blue-50"
+              ? "text-white bg-[#0F2744] hover:bg-[#16365D]"
               : "text-slate-400 hover:text-[#1D4ED8] hover:bg-white"
           }`}
         >
@@ -406,7 +406,7 @@ export function SchemeCard({
             }
             className={`min-h-[36px] inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
               isSaved
-                ? "border-blue-200 bg-[#F5F9FF] text-[#1D4ED8]"
+                ? "border-[#0F2744] bg-[#0F2744] text-white hover:bg-[#16365D]"
                 : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             }`}
           >
@@ -452,7 +452,7 @@ export function SchemeCard({
           )}
           <Link
             href={`/schemes/${scheme.slug}`}
-            className="min-h-[36px] inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+            className="min-h-[36px] inline-flex items-center gap-1 rounded-lg bg-[#0F2744] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap"
           >
             <span>{ui.common.viewDetails}</span>
             <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

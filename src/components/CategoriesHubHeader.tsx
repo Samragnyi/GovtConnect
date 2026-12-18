@@ -33,7 +33,7 @@ export function CategoriesHubHeader({ count }: { count: number }) {
         </Link>
         <Link
           href="/eligibility"
-          className="min-h-[42px] inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+          className="min-h-[42px] inline-flex items-center gap-1.5 rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D]"
         >
           <span>{ui.homepage.heroPrimaryCta}</span>
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

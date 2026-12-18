@@ -148,7 +148,7 @@ export function LifeStageDiscoverySection({
 
         <Link
           href="/eligibility"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-blue-200 bg-[#F5F9FF] px-4 py-2 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100/70 whitespace-nowrap shrink-0"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap shrink-0"
         >
           <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{t.lifeStage.checkEligibilityCta}</span>
@@ -198,7 +198,7 @@ export function LifeStageDiscoverySection({
                         : ""
                     } ${
                       item.active
-                        ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                        ? "border-[#0F2744] bg-[#0F2744] text-white"
                         : optTouched
                         ? "border-[#1D4ED8] bg-[#F5F9FF] text-[#1D4ED8]"
                         : "border-slate-300 bg-white text-[#0F2744]"

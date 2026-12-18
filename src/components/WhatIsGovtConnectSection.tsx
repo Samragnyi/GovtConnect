@@ -172,7 +172,7 @@ export function WhatIsGovtConnectSection() {
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <Link
                 href="/eligibility"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0F2744] px-4 py-2 text-sm font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap"
               >
                 {pick(
                   "Check Eligibility",

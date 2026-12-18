@@ -218,7 +218,7 @@ export function DistrictDetailClient({
                   }
                   className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
                     active
-                      ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                      ? "border-[#0F2744] bg-[#0F2744] text-white"
                       : "border-slate-200 bg-slate-50 text-[#0F2744] hover:bg-white hover:border-blue-300"
                   }`}
                 >
@@ -306,7 +306,7 @@ export function DistrictDetailClient({
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+              className="inline-flex min-h-[38px] items-center justify-center rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] cursor-pointer"
             >
               {isHi ? "फ़िल्टर साफ़ करें" : "Clear filters"}
             </button>

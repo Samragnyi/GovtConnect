@@ -265,7 +265,7 @@ export default function AssistantPage() {
               aria-pressed={autoSpeak}
               className={`min-h-[42px] inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 autoSpeak
-                  ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                  ? "border-[#0F2744] bg-[#0F2744] text-white hover:bg-[#16365D]"
                   : "border-slate-200 bg-white text-slate-700 hover:border-blue-300"
               }`}
             >
@@ -337,7 +337,7 @@ export default function AssistantPage() {
                       }
                       className={`shrink-0 inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
                         isSpeaking
-                          ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8]"
+                          ? "border-[#0F2744] bg-[#0F2744] text-white hover:bg-[#16365D]"
                           : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                       }`}
                     >
@@ -463,7 +463,7 @@ export default function AssistantPage() {
           <button
             type="submit"
             disabled={loading}
-            className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
+            className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Send className="h-4 w-4" aria-hidden="true" />
             <span>{t.assistant.askButton}</span>

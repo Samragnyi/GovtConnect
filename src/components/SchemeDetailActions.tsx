@@ -211,7 +211,7 @@ export function SchemeDetailActions({
           aria-pressed={isSaved}
           className={`min-h-[42px] inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium border transition-colors cursor-pointer whitespace-nowrap ${
             isSaved
-              ? "bg-[#F5F9FF] text-[#1D4ED8] border-blue-200"
+              ? "bg-[#0F2744] text-white border-[#0F2744] hover:bg-[#16365D]"
               : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
           }`}
         >
@@ -409,7 +409,7 @@ export function SchemeDetailActions({
             <button
               type="submit"
               disabled={reportSubmitting}
-              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] disabled:opacity-50 cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" aria-hidden="true" />
               <span>

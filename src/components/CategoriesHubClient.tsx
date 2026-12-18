@@ -196,7 +196,7 @@ export function CategoriesHubClient({
                     : ""
                 } ${
                   isActive
-                    ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                    ? "border-[#0F2744] bg-[#0F2744] text-white"
                     : grpTouched
                     ? "border-[#1D4ED8] bg-[#F5F9FF] text-[#1D4ED8]"
                     : "border-slate-200 bg-slate-50 text-[#0F2744] hover:bg-[#F5F9FF]"
@@ -225,7 +225,7 @@ export function CategoriesHubClient({
                 setQuery("");
                 setActiveGroup("all");
               }}
-              className="min-h-[40px] rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+              className="min-h-[40px] rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] cursor-pointer"
             >
               {ui.categories.showAllCategoriesBtn}
             </button>
@@ -352,7 +352,7 @@ export function CategoriesHubClient({
                 </Link>
                 <Link
                   href={`/categories/${cat.slug}`}
-                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] whitespace-nowrap"
+                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-[#0F2744] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#16365D] whitespace-nowrap"
                 >
                   <span>{ui.categories.exploreCategory}</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

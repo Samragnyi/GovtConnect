@@ -373,7 +373,7 @@ export function SchemeQaSection({
           <div className="pt-2 flex flex-wrap gap-2.5">
             <Link
               href={`/eligibility?category=${encodeURIComponent(scheme.category)}`}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#0F2744] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap"
             >
               <span>
                 {pick("Check Eligibility", "पात्रता जांचें", "যোগ্যতা যাচাই করুন")}

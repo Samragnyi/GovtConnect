@@ -367,7 +367,7 @@ function LoginPageContent() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F2744] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] disabled:opacity-50 cursor-pointer"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
               {loading ? "Signing in..." : "Sign In"}
@@ -416,7 +416,7 @@ function LoginPageContent() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F2744] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] disabled:opacity-50 cursor-pointer"
                 >
                   <KeyRound className="h-4 w-4" aria-hidden="true" />
                   {loading ? "Sending Reset Code..." : "Send Reset Code"}
@@ -443,7 +443,7 @@ function LoginPageContent() {
                     <button
                       type="button"
                       onClick={() => setResetCode(resetPreviewCode)}
-                      className="rounded-md border border-blue-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#1D4ED8] hover:bg-blue-50 whitespace-nowrap cursor-pointer"
+                      className="rounded-md border border-[#0F2744] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white transition-colors whitespace-nowrap cursor-pointer"
                     >
                       Fill Code
                     </button>
@@ -506,7 +506,7 @@ function LoginPageContent() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F2744] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] disabled:opacity-50 cursor-pointer"
                 >
                   {loading ? "Updating Password..." : "Update Password"}
                 </button>

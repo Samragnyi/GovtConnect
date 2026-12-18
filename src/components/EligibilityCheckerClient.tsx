@@ -213,7 +213,7 @@ function TriStateSelector({
               aria-pressed={active}
               className={`min-h-[36px] rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                 active
-                  ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                  ? "border-[#0F2744] bg-[#0F2744] text-white"
                   : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
               }`}
             >
@@ -861,7 +861,7 @@ function EligibilityCheckerWizard({
                   <button
                     type="button"
                     onClick={handlePrefillFromProfile}
-                    className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-[#F5F9FF] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100/70 transition-colors cursor-pointer whitespace-nowrap"
+                    className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-[#0F2744] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>Pre-fill Profile</span>
@@ -884,7 +884,7 @@ function EligibilityCheckerWizard({
             ) : (
               <Link
                 href="/auth/login"
-                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-[#F5F9FF] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100/70 transition-colors whitespace-nowrap"
+                className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-[#0F2744] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap"
               >
                 <span>Sign in to Pre-fill & Save</span>
               </Link>
@@ -977,7 +977,7 @@ function EligibilityCheckerWizard({
                     <button
                       type="button"
                       onClick={() => void handleLoadSavedAssessment(item)}
-                      className="min-h-[34px] rounded-lg border border-blue-200 bg-white px-3 py-1 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-50 cursor-pointer whitespace-nowrap"
+                      className="min-h-[34px] rounded-lg border border-[#0F2744] bg-white px-3 py-1 text-xs font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                     >
                       Re-open Results
                     </button>
@@ -1172,7 +1172,7 @@ function EligibilityCheckerWizard({
                       aria-pressed={isStudent}
                       className={`min-h-[44px] rounded-lg border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                         isStudent
-                          ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                          ? "border-[#0F2744] bg-[#0F2744] text-white"
                           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                       }`}
                     >
@@ -1554,7 +1554,7 @@ function EligibilityCheckerWizard({
                   <button
                     type="button"
                     onClick={() => goToStep((step + 1) as StepNumber)}
-                    className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors cursor-pointer whitespace-nowrap"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <span>Continue</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -1565,7 +1565,7 @@ function EligibilityCheckerWizard({
                   type="button"
                   onClick={() => void runEvaluation()}
                   disabled={loading}
-                  className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] inline-flex items-center gap-2 rounded-xl bg-[#0F2744] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
                   <span>{loading ? "Evaluating Rules..." : "Check Eligibility Results"}</span>
@@ -1615,7 +1615,7 @@ function EligibilityCheckerWizard({
                     type="button"
                     disabled={savingResult}
                     onClick={() => void runEvaluation({ saveResultSnapshot: true })}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-50 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border border-[#0F2744] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   >
                     <Save className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{savingResult ? "Saving..." : "Save Results"}</span>
@@ -1624,7 +1624,7 @@ function EligibilityCheckerWizard({
                     type="button"
                     disabled={updatingProfile}
                     onClick={() => void runEvaluation({ saveToProfile: true })}
-                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-[#0F2744] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#16365D] disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   >
                     <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{updatingProfile ? "Updating..." : "Update Profile"}</span>
@@ -1633,7 +1633,7 @@ function EligibilityCheckerWizard({
               ) : (
                 <Link
                   href="/auth/login"
-                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] whitespace-nowrap"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-[#0F2744] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#16365D] whitespace-nowrap"
                 >
                   <span>Sign in to Save Results</span>
                 </Link>
@@ -1669,7 +1669,7 @@ function EligibilityCheckerWizard({
                     onClick={() => setViewTab(statusKey)}
                     className={`min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                       active
-                        ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                        ? "border-[#0F2744] bg-[#0F2744] text-white"
                         : `${meta.borderClass} ${meta.bgClass} ${meta.textClass} hover:opacity-90`
                     }`}
                   >
@@ -1793,7 +1793,7 @@ function EligibilityCheckerWizard({
                             aria-pressed={isSaved}
                             className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer whitespace-nowrap ${
                               isSaved
-                                ? "border-blue-200 bg-[#F5F9FF] text-[#1D4ED8]"
+                                ? "border-[#0F2744] bg-[#0F2744] text-white hover:bg-[#16365D]"
                                 : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                             }`}
                           >
@@ -1811,7 +1811,7 @@ function EligibilityCheckerWizard({
                             aria-pressed={isCompared}
                             className={`min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer whitespace-nowrap ${
                               isCompared
-                                ? "border-blue-200 bg-[#F5F9FF] text-[#1D4ED8]"
+                                ? "border-[#0F2744] bg-[#0F2744] text-white hover:bg-[#16365D]"
                                 : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                             }`}
                           >
@@ -1821,7 +1821,7 @@ function EligibilityCheckerWizard({
 
                           <Link
                             href={`/schemes/${res.scheme.slug}`}
-                            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] whitespace-nowrap"
+                            className="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg bg-[#0F2744] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#16365D] whitespace-nowrap"
                           >
                             <span>View Details</span>
                             <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1986,7 +1986,7 @@ function EligibilityCheckerWizard({
                             type="button"
                             disabled={aiState?.loading}
                             onClick={() => void handleExplainWithGemini(res)}
-                            className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-[#F5F9FF] px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] hover:bg-blue-100/70 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                            className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-[#0F2744] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
                           >
                             <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             <span>

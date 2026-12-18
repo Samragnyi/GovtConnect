@@ -70,7 +70,7 @@ export default function SavedSchemesPage() {
         </div>
         <Link
           href="/schemes"
-          className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+          className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap"
         >
           {ui.dashboard.discoverMoreSchemes}
         </Link>
@@ -94,7 +94,7 @@ export default function SavedSchemesPage() {
           <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
             <Link
               href="/schemes"
-              className="inline-flex min-h-[42px] items-center justify-center rounded-lg bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors"
+              className="inline-flex min-h-[42px] items-center justify-center rounded-lg bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] transition-colors"
             >
               {ui.dashboard.browseSchemes}
             </Link>

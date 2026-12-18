@@ -248,7 +248,7 @@ export function AdminMaintenancePanel({
               type="button"
               disabled={busyAction !== null}
               onClick={() => runAction("run_link_check", { maxTargets: 12 })}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] cursor-pointer disabled:opacity-50"
             >
               <Globe className="h-3.5 w-3.5" />
               {busyAction === "run_link_check"

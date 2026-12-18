@@ -165,7 +165,7 @@ export function Navbar() {
                 </span>
                 <Link
                   href="/dashboard"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F2744] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap shrink-0"
                 >
                   <LayoutDashboard className="h-3.5 w-3.5" aria-hidden="true" />
                   {t.nav.dashboard}
@@ -192,7 +192,7 @@ export function Navbar() {
               <div className="flex items-center gap-2 shrink-0">
                 <Link
                   href="/auth/register"
-                  className="rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap shrink-0"
+                  className="rounded-lg bg-[#0F2744] px-4 py-2 text-sm font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap shrink-0"
                 >
                   {t.nav.register}
                 </Link>
@@ -384,7 +384,7 @@ export function Navbar() {
                 <Link
                   href="/dashboard"
                   onClick={() => setMobileOpen(false)}
-                  className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white"
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#0F2744] px-4 py-2 text-sm font-semibold text-white"
                 >
                   {t.nav.dashboard}
                 </Link>
@@ -411,7 +411,7 @@ export function Navbar() {
                 <Link
                   href="/auth/register"
                   onClick={() => setMobileOpen(false)}
-                  className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white"
+                  className="flex-1 min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#0F2744] px-4 py-2 text-sm font-semibold text-white"
                 >
                   {t.nav.register}
                 </Link>

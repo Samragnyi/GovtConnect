@@ -88,8 +88,8 @@ export function AccessibilityControlsClient() {
             data-testid="toggle-simplified-mode"
             className={`min-h-[52px] inline-flex items-center justify-center gap-2 rounded-xl px-6 py-3 text-base font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               simplifiedMode
-                ? "bg-[#0F2744] text-white hover:bg-slate-800"
-                : "bg-[#1D4ED8] text-white hover:bg-[#1E40AF]"
+                ? "border-2 border-[#0F2744] bg-white text-[#0F2744] hover:bg-[#0F2744] hover:text-white"
+                : "bg-[#0F2744] text-white hover:bg-[#16365D]"
             }`}
           >
             <Accessibility className="h-5 w-5" aria-hidden="true" />

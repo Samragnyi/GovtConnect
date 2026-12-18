@@ -263,7 +263,7 @@ export function StateDiscoverySection({
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
               href={`/states/${selectedState.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")}`}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#0F2744] px-4 py-2 text-sm font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap"
             >
               {translate("homepage.stateDiscoveryOpenStatePage", {
                 state: localizedSelectedStateName,

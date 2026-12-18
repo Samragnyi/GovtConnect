@@ -391,7 +391,7 @@ export function HomePageClient({
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   href="/eligibility"
-                  className="inline-flex min-h-[48px] items-center gap-2 rounded-lg bg-[#1D4ED8] px-6 py-3 text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-lg bg-[#0F2744] px-6 py-3 text-sm font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap shrink-0"
                 >
                   {t.hero.primaryCta}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -783,7 +783,7 @@ export function HomePageClient({
                   </span>
                   <Link
                     href={`/schemes/${scheme.slug}`}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors whitespace-nowrap"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap"
                   >
                     {ui.common.viewDetails}
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

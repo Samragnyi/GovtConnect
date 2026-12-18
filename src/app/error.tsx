@@ -28,7 +28,7 @@ export default function AppError({
           <button
             type="button"
             onClick={() => reset()}
-            className="rounded-lg bg-[#1A56DB] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] transition-colors"
+            className="rounded-lg bg-[#0F2744] px-4 py-2 text-sm font-semibold text-white hover:bg-[#16365D] transition-colors"
           >
             Try again
           </button>

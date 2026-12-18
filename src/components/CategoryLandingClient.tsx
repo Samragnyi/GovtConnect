@@ -264,7 +264,7 @@ export function CategoryLandingClient({
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 href="/eligibility"
-                className="min-h-[42px] inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#1E40AF]"
+                className="min-h-[42px] inline-flex items-center gap-2 rounded-lg bg-[#0F2744] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#16365D]"
               >
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>{ui.categories.eligibilityCta}</span>
@@ -386,7 +386,7 @@ export function CategoryLandingClient({
                   <button
                     type="button"
                     onClick={() => handleSelectSubcategory("all")}
-                    className="min-h-[40px] rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+                    className="min-h-[40px] rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] cursor-pointer"
                   >
                     {translate("categories.viewAllCategorySchemesBtn", {
                       count: matchedSchemes.length,

@@ -76,7 +76,7 @@ export default function NotificationsPage() {
           </p>
           <Link
             href="/auth/login"
-            className="inline-block rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white"
+            className="inline-block rounded-xl bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white"
           >
             Sign In
           </Link>
@@ -211,7 +211,7 @@ export default function NotificationsPage() {
         </div>
         <button
           type="submit"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] cursor-pointer"
         >
           <Plus className="h-4 w-4" /> Save Reminder
         </button>
@@ -245,7 +245,7 @@ export default function NotificationsPage() {
                   type="button"
                   disabled={addingSuggestionKey === sug.key}
                   onClick={() => scheduleSuggested(sug)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F2744] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#16365D] disabled:opacity-50 shrink-0 cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {t.dashboard.scheduleReminder}

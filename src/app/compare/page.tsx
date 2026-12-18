@@ -72,7 +72,7 @@ export default function CompareSchemesPage() {
               setAddChoice("");
             }
           }}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F2744] px-4 py-2 text-sm font-semibold text-white hover:bg-[#16365D] disabled:opacity-50 cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           Add Scheme ({compared.length}/4)

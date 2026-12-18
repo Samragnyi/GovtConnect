@@ -71,7 +71,7 @@ export default function ApplicationsPage() {
           </p>
           <Link
             href="/auth/login"
-            className="inline-block rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white"
+            className="inline-block rounded-xl bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white"
           >
             Sign In to Track Applications
           </Link>
@@ -157,7 +157,7 @@ export default function ApplicationsPage() {
         <button
           type="button"
           onClick={addTracker}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F2744] px-4 py-2 text-sm font-semibold text-white hover:bg-[#16365D] cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           Track Scheme

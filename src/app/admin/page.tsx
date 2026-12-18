@@ -186,7 +186,7 @@ export default function AdminDashboardPage() {
           </p>
           <Link
             href="/auth/login"
-            className="inline-block rounded-xl bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white"
+            className="inline-block rounded-xl bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white"
           >
             Go to Sign In
           </Link>
@@ -341,7 +341,7 @@ export default function AdminDashboardPage() {
               onClick={() => setTab(id)}
               className={`rounded-xl px-4 py-2 text-xs font-semibold cursor-pointer ${
                 tab === id
-                  ? "bg-[#1D4ED8] text-white"
+                  ? "bg-[#0F2744] text-white"
                   : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
               }`}
             >
@@ -509,7 +509,7 @@ export default function AdminDashboardPage() {
             </div>
             <button
               type="submit"
-              className="rounded-xl bg-[#1D4ED8] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+              className="rounded-xl bg-[#0F2744] px-5 py-2 text-sm font-semibold text-white hover:bg-[#16365D] cursor-pointer"
             >
               Create Scheme Record
             </button>
@@ -777,7 +777,7 @@ export default function AdminDashboardPage() {
             </div>
             <button
               type="submit"
-              className="rounded-lg bg-[#1D4ED8] px-5 py-2 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+              className="rounded-lg bg-[#0F2744] px-5 py-2 text-sm font-semibold text-white hover:bg-[#16365D] cursor-pointer"
             >
               Publish Category Page
             </button>
@@ -898,7 +898,7 @@ export default function AdminDashboardPage() {
                       onClick={() =>
                         handleVerify(s.scheme_id, "demo_sample", "active")
                       }
-                      className="rounded-lg bg-blue-50 border border-blue-200 px-3 py-1.5 text-xs font-semibold text-blue-800 cursor-pointer"
+                      className="rounded-lg border border-[#0F2744] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white transition-colors cursor-pointer"
                     >
                       Demo Sample
                     </button>

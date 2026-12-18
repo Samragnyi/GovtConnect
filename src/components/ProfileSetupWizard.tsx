@@ -1084,7 +1084,7 @@ export function ProfileSetupWizard({
                   type="button"
                   disabled={saving}
                   onClick={handleNextStep}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-5 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0F2744] px-5 py-2 text-xs font-semibold text-white hover:bg-[#16365D] disabled:opacity-50 cursor-pointer"
                 >
                   {saving
                     ? "Saving..."
@@ -1101,7 +1101,7 @@ export function ProfileSetupWizard({
                 type="button"
                 disabled={saving}
                 onClick={handleFinishWizard}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#1D4ED8] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0F2744] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] disabled:opacity-50 cursor-pointer"
               >
                 {saving
                   ? "Saving Profile..."

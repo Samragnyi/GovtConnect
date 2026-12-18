@@ -73,7 +73,7 @@ export default async function StateDetailPage({
                 href={profile.officialPortal}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] transition-colors"
+                className="inline-flex min-h-[40px] max-w-full items-center gap-1.5 rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors"
               >
                 <span className="truncate">{profile.officialPortalLabel}</span>
                 <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
