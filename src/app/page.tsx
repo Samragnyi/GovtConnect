@@ -18,13 +18,27 @@ export const metadata: Metadata = {
 export default function HomePage() {
   const allSchemes = listSchemes();
   const serviceCenters = listServiceCenters();
-  const employmentCategory = getDiscoveryCategoryBySlug("employment-skills");
+  const homeCategorySlugs: Array<[string, string]> = [
+    ["students", "scholarships"],
+    ["women", "women-girls"],
+    ["senior-citizens", "senior-citizens"],
+    ["farmers", "farmers"],
+    ["employment", "employment-skills"],
+    ["healthcare", "healthcare"],
+    ["disability", "disability"],
+    ["housing", "housing-finance"],
+    ["entrepreneurs", "entrepreneurs-msme"],
+    ["children-families", "children-families"],
+  ];
   const categoryCounts: Record<string, number> = {};
-  if (employmentCategory) {
-    categoryCounts.employment = matchSchemesToCategory(
-      allSchemes,
-      employmentCategory
-    ).length;
+  for (const [cardId, slug] of homeCategorySlugs) {
+    const category = getDiscoveryCategoryBySlug(slug);
+    if (category) {
+      categoryCounts[cardId] = matchSchemesToCategory(
+        allSchemes,
+        category
+      ).length;
+    }
   }
 
   const jsonLd = {
