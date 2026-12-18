@@ -501,7 +501,7 @@ export function HomePageClient({
                 key={cat.id}
                 href={cat.href}
                 {...getTouchProps(touchKey)}
-                className={`group flex flex-col justify-between rounded-xl border bg-white p-5 min-h-[140px] touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-200 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.015] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.015] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-visible:outline-none focus-visible:-translate-y-1 focus-visible:scale-[1.015] focus-visible:border-[#1D4ED8] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus-visible:shadow-lg focus-visible:shadow-blue-900/10 ${
+                className={`group flex flex-col justify-between rounded-xl border bg-white p-5 min-h-[140px] touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-100 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.015] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.015] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-visible:outline-none focus-visible:-translate-y-1 focus-visible:scale-[1.015] focus-visible:border-[#1D4ED8] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus-visible:shadow-lg focus-visible:shadow-blue-900/10 ${
                   cardTouched
                     ? "relative z-10 -translate-y-1.5 scale-[1.015] border-[#1D4ED8] ring-2 ring-[#1D4ED8]/35 shadow-lg shadow-blue-900/15"
                     : "border-slate-200"
@@ -510,7 +510,7 @@ export function HomePageClient({
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span
-                      className={`inline-flex h-10 w-10 items-center justify-center rounded-lg transition-colors duration-200 group-hover:bg-[#1D4ED8] group-hover:text-white group-active:bg-[#1D4ED8] group-active:text-white group-focus-visible:bg-[#1D4ED8] group-focus-visible:text-white ${
+                      className={`inline-flex h-10 w-10 items-center justify-center rounded-lg transition-colors duration-100 group-hover:bg-[#1D4ED8] group-hover:text-white group-active:bg-[#1D4ED8] group-active:text-white group-focus-visible:bg-[#1D4ED8] group-focus-visible:text-white ${
                         cardTouched
                           ? "bg-[#1D4ED8] text-white"
                           : "bg-[#EFF6FF] text-[#1D4ED8]"
@@ -532,7 +532,7 @@ export function HomePageClient({
                     </span>
                   </div>
                   <h3
-                    className={`text-base font-bold transition-colors duration-200 group-hover:text-[#1D4ED8] group-active:text-[#1D4ED8] group-focus-visible:text-[#1D4ED8] ${
+                    className={`text-base font-bold transition-colors duration-100 group-hover:text-[#1D4ED8] group-active:text-[#1D4ED8] group-focus-visible:text-[#1D4ED8] ${
                       cardTouched ? "text-[#1D4ED8]" : "text-[#0F2744]"
                     }`}
                   >
@@ -689,7 +689,7 @@ export function HomePageClient({
               <article
                 key={scheme.scheme_id}
                 {...getTouchProps(featuredTouchKey)}
-                className={`flex flex-col justify-between rounded-xl border bg-white p-6 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-200 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.01] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.01] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/25 ${
+                className={`flex flex-col justify-between rounded-xl border bg-white p-6 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-100 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.01] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.01] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/25 ${
                   featuredTouched
                     ? "relative z-10 -translate-y-1.5 scale-[1.015] border-[#1D4ED8] ring-2 ring-[#1D4ED8]/35 shadow-lg shadow-blue-900/15"
                     : "border-slate-200"

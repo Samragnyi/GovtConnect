@@ -7,6 +7,7 @@ type Listener = () => void;
 
 const listeners = new Set<Listener>();
 let activeId: string | null = null;
+let activeElement: HTMLElement | null = null;
 let clearTimer: ReturnType<typeof setTimeout> | null = null;
 let globalListenersAttached = false;
 
@@ -26,10 +27,11 @@ function clearPendingTimer() {
 function detachGlobalListeners() {
   if (!globalListenersAttached || typeof window === "undefined") return;
   globalListenersAttached = false;
-  window.removeEventListener("touchend", handleGlobalTouchEnd);
-  window.removeEventListener("touchcancel", handleGlobalTouchCancel);
-  window.removeEventListener("pointerup", handleGlobalPointerUp);
-  window.removeEventListener("scroll", handleGlobalScroll, { capture: true });
+  window.removeEventListener("touchmove", handleGlobalTouchMove, { capture: true });
+  window.removeEventListener("touchend", resetTouchHighlight, { capture: true });
+  window.removeEventListener("touchcancel", handleGlobalTouchCancel, { capture: true });
+  window.removeEventListener("pointerup", handleGlobalPointerUp, { capture: true });
+  window.removeEventListener("pointercancel", handleGlobalPointerCancel, { capture: true });
   window.removeEventListener("pagehide", resetTouchHighlight);
   document.removeEventListener("visibilitychange", handleVisibilityChange);
 }
@@ -37,6 +39,7 @@ function detachGlobalListeners() {
 function resetTouchHighlight() {
   clearPendingTimer();
   detachGlobalListeners();
+  activeElement = null;
   if (activeId !== null) {
     activeId = null;
     notify();
@@ -50,25 +53,35 @@ function scheduleClear(delayMs: number) {
   }, delayMs);
 }
 
-function handleGlobalTouchEnd() {
-  scheduleClear(240);
-}
-
-function handleGlobalTouchCancel() {
-  // Keep highlight visible briefly when the browser cancels touch to start a scroll gesture
-  scheduleClear(340);
-}
-
-function handleGlobalPointerUp(e: PointerEvent) {
-  if (e.pointerType === "pen") {
-    scheduleClear(240);
+function handleGlobalTouchMove(e: TouchEvent) {
+  if (!activeElement || e.touches.length === 0) return;
+  const touch = e.touches[0];
+  const rect = activeElement.getBoundingClientRect();
+  const slop = 16;
+  const isInside =
+    touch.clientX >= rect.left - slop &&
+    touch.clientX <= rect.right + slop &&
+    touch.clientY >= rect.top - slop &&
+    touch.clientY <= rect.bottom + slop;
+  if (!isInside) {
+    resetTouchHighlight();
   }
 }
 
-function handleGlobalScroll() {
-  // If release/cancel already occurred (e.g. momentum fling), extend gently until scroll settles
-  if (clearTimer !== null) {
-    scheduleClear(220);
+function handleGlobalTouchCancel() {
+  // Brief fallback when the browser cancels touch for a scroll/system gesture
+  scheduleClear(100);
+}
+
+function handleGlobalPointerUp(e: PointerEvent) {
+  if (e.pointerType === "pen" || e.pointerType === "touch") {
+    resetTouchHighlight();
+  }
+}
+
+function handleGlobalPointerCancel(e: PointerEvent) {
+  if (e.pointerType === "pen") {
+    resetTouchHighlight();
   }
 }
 
@@ -81,10 +94,23 @@ function handleVisibilityChange() {
 function attachGlobalListeners() {
   if (globalListenersAttached || typeof window === "undefined") return;
   globalListenersAttached = true;
-  window.addEventListener("touchend", handleGlobalTouchEnd, { passive: true });
-  window.addEventListener("touchcancel", handleGlobalTouchCancel, { passive: true });
-  window.addEventListener("pointerup", handleGlobalPointerUp, { passive: true });
-  window.addEventListener("scroll", handleGlobalScroll, {
+  window.addEventListener("touchmove", handleGlobalTouchMove, {
+    passive: true,
+    capture: true,
+  });
+  window.addEventListener("touchend", resetTouchHighlight, {
+    passive: true,
+    capture: true,
+  });
+  window.addEventListener("touchcancel", handleGlobalTouchCancel, {
+    passive: true,
+    capture: true,
+  });
+  window.addEventListener("pointerup", handleGlobalPointerUp, {
+    passive: true,
+    capture: true,
+  });
+  window.addEventListener("pointercancel", handleGlobalPointerCancel, {
     passive: true,
     capture: true,
   });
@@ -92,8 +118,9 @@ function attachGlobalListeners() {
   document.addEventListener("visibilitychange", handleVisibilityChange);
 }
 
-function activateTouch(id: string) {
+function activateTouch(id: string, el: HTMLElement | null) {
   clearPendingTimer();
+  activeElement = el;
   attachGlobalListeners();
   if (activeId !== id) {
     activeId = id;
@@ -120,16 +147,17 @@ function getServerSnapshot() {
 }
 
 export interface TouchHighlightHandlers {
-  onTouchStart: () => void;
-  onPointerDown: (e: React.PointerEvent) => void;
+  onTouchStart: (e: React.TouchEvent<HTMLElement>) => void;
+  onPointerDown: (e: React.PointerEvent<HTMLElement>) => void;
 }
 
 function buildHandlers(id: string): TouchHighlightHandlers {
   return {
-    onTouchStart: () => activateTouch(id),
-    onPointerDown: (e: React.PointerEvent) => {
+    onTouchStart: (e: React.TouchEvent<HTMLElement>) =>
+      activateTouch(id, e.currentTarget),
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       if (e.pointerType === "pen") {
-        activateTouch(id);
+        activateTouch(id, e.currentTarget);
       }
     },
   };
@@ -138,7 +166,8 @@ function buildHandlers(id: string): TouchHighlightHandlers {
 /**
  * Tracks a single active touch-highlighted card ID across the page so cards
  * pop up and highlight their outer border while touched (including during
- * touch-scroll gestures) without getting stuck after release or navigation.
+ * touch-scroll gestures) and immediately clear the moment the finger lifts or
+ * moves off the card.
  */
 export function useTouchHighlight() {
   const touchedId = useSyncExternalStore(
