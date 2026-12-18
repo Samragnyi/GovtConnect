@@ -395,7 +395,7 @@ export function SchemeExplorerClient({
     if (verification !== "All") sp.set("verification", verification);
     if (sort !== "most_relevant") sp.set("sort", sort);
     if (viewMode !== "grid") sp.set("view", viewMode);
-    if (currentPage > 1) sp.set("page", String(currentPage));
+    if (viewMode === "grid" && currentPage > 1) sp.set("page", String(currentPage));
 
     const qs = sp.toString();
     const nextUrl = qs ? `${pathname}?${qs}` : pathname;
@@ -491,12 +491,17 @@ export function SchemeExplorerClient({
     ]
   );
 
-  const totalPages = Math.max(1, Math.ceil(filteredSchemes.length / pageSize));
+  const effectivePageSize =
+    viewMode === "list" ? Math.max(filteredSchemes.length, 1) : pageSize;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredSchemes.length / effectivePageSize)
+  );
   const safePage = Math.min(currentPage, totalPages);
   const paginatedSchemes = useMemo(() => {
-    const start = (safePage - 1) * pageSize;
-    return filteredSchemes.slice(start, start + pageSize);
-  }, [filteredSchemes, safePage, pageSize]);
+    const start = (safePage - 1) * effectivePageSize;
+    return filteredSchemes.slice(start, start + effectivePageSize);
+  }, [filteredSchemes, safePage, effectivePageSize]);
 
   const defaultCat = initialFilters.category || "All";
 
@@ -1588,10 +1593,13 @@ export function SchemeExplorerClient({
               >
                 <button
                   type="button"
-                  onClick={() => setViewMode("grid")}
+                  onClick={() => {
+                    setViewMode("grid");
+                    setCurrentPage(1);
+                  }}
                   aria-pressed={viewMode === "grid"}
                   aria-label={ui.schemes.gridView}
-                  className={`min-h-[32px] inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`min-h-[32px] inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     viewMode === "grid"
                       ? "bg-white text-[#1D4ED8] shadow-xs"
                       : "text-slate-600 hover:text-[#0F2744]"
@@ -1602,10 +1610,13 @@ export function SchemeExplorerClient({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setViewMode("list")}
+                  onClick={() => {
+                    setViewMode("list");
+                    setCurrentPage(1);
+                  }}
                   aria-pressed={viewMode === "list"}
                   aria-label={ui.schemes.listView}
-                  className={`min-h-[32px] inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`min-h-[32px] inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     viewMode === "list"
                       ? "bg-white text-[#1D4ED8] shadow-xs"
                       : "text-slate-600 hover:text-[#0F2744]"
@@ -1652,9 +1663,17 @@ export function SchemeExplorerClient({
               ))}
             </div>
           ) : (
-            <div className="space-y-3.5">
-              {paginatedSchemes.map((s) => (
-                <SchemeCard key={s.scheme_id} scheme={s} view="list" />
+            <div
+              role="list"
+              className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100 overflow-hidden"
+            >
+              {paginatedSchemes.map((s, idx) => (
+                <SchemeCard
+                  key={s.scheme_id}
+                  scheme={s}
+                  view="list"
+                  index={idx + 1}
+                />
               ))}
             </div>
           )}

@@ -29,6 +29,8 @@ import {
 import { DISCOVERY_CATEGORIES_HI } from "@/lib/locales/catalog-services-hi";
 import { DISCOVERY_CATEGORIES_BN } from "@/lib/locales/catalog-categories-bn";
 
+const EMPTY_INITIAL_FILTERS = {};
+
 export interface RelatedCategorySummary {
   slug: string;
   title: string;
@@ -403,7 +405,7 @@ export function CategoryLandingClient({
             <SchemeExplorerClient
               key={selectedSubSlug}
               initialSchemes={visibleRawSchemes}
-              initialFilters={{}}
+              initialFilters={EMPTY_INITIAL_FILTERS}
               hideCategoryFilter={true}
             />
           )}
