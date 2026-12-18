@@ -470,24 +470,16 @@ export function HomePageClient({
         aria-labelledby="categories-heading"
         className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8"
       >
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-          <div>
-            <h2
-              id="categories-heading"
-              className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F2744]"
-            >
-              {t.sections.categoriesTitle}
-            </h2>
-            <p className="mt-2 text-sm sm:text-base text-slate-600 max-w-2xl">
-              {t.sections.categoriesSubtitle}
-            </p>
-          </div>
-          <Link
-            href="/categories"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
+        <div className="mb-8">
+          <h2
+            id="categories-heading"
+            className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F2744]"
           >
-            {ui.homepage.browseCategoriesBtn}
-          </Link>
+            {t.sections.categoriesTitle}
+          </h2>
+          <p className="mt-2 text-sm sm:text-base text-slate-600 max-w-2xl">
+            {t.sections.categoriesSubtitle}
+          </p>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
