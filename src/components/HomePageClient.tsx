@@ -387,7 +387,7 @@ export function HomePageClient({
                 </div>
               </div>
 
-              {/* Primary & Secondary CTAs */}
+              {/* Primary CTA */}
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
                   href="/eligibility"
@@ -395,12 +395,6 @@ export function HomePageClient({
                 >
                   {t.hero.primaryCta}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  href="/schemes"
-                  className="inline-flex min-h-[48px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-[#0F2744] hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-                >
-                  {t.hero.secondaryCta}
                 </Link>
               </div>
             </div>
@@ -598,13 +592,6 @@ export function HomePageClient({
                   {ui.homepage.stepTwoBody}
                 </p>
               </div>
-              <Link
-                href="/schemes"
-                className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline"
-              >
-                {t.hero.secondaryCta}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
             </div>
 
             <div className="flex flex-col justify-between border-t-2 border-slate-300 pt-5">
