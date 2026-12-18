@@ -273,7 +273,7 @@ export function SchemeCard({
   }
 
   return (
-    <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-blue-300">
+    <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 touch-manipulation transition-all duration-200 ease-out motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.01] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/20 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.01] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/25 active:shadow-lg active:shadow-blue-900/10 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/25">
       <div className="space-y-3">
         {/* Quiet 1-line Unboxed Metadata Header (Zero-Pill Discipline) */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
