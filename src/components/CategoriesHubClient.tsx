@@ -176,6 +176,8 @@ export function CategoriesHubClient({
         <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-100">
           {HUB_GROUPS.map((grp) => {
             const isActive = activeGroup === grp.id;
+            const grpTouchKey = `hub-grp:${grp.id}`;
+            const grpTouched = isTouched(grpTouchKey);
             const label =
               language === "hi"
                 ? grp.labelHi
@@ -187,10 +189,17 @@ export function CategoriesHubClient({
                 key={grp.id}
                 type="button"
                 onClick={() => setActiveGroup(grp.id)}
-                className={`min-h-[36px] rounded-lg border px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                {...getTouchProps(grpTouchKey)}
+                className={`min-h-[36px] rounded-lg border px-3.5 py-1.5 text-xs font-semibold cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-100 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-0.5 hover:scale-[1.02] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-sm active:-translate-y-0.5 active:scale-[1.02] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 ${
+                  grpTouched
+                    ? "relative z-10 -translate-y-0.5 scale-[1.02] ring-2 ring-[#1D4ED8]/35 shadow-sm"
+                    : ""
+                } ${
                   isActive
                     ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
-                    : "border-slate-200 bg-slate-50 text-[#0F2744] hover:border-blue-300 hover:bg-[#F5F9FF]"
+                    : grpTouched
+                    ? "border-[#1D4ED8] bg-[#F5F9FF] text-[#1D4ED8]"
+                    : "border-slate-200 bg-slate-50 text-[#0F2744] hover:bg-[#F5F9FF]"
                 }`}
               >
                 {label}
@@ -238,7 +247,7 @@ export function CategoriesHubClient({
             <article
               key={cat.slug}
               {...getTouchProps(touchKey)}
-              className={`rounded-xl border bg-white p-5 sm:p-6 flex flex-col justify-between gap-4 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-100 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.01] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.01] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/25 ${
+              className={`group rounded-xl border bg-white p-5 sm:p-6 flex flex-col justify-between gap-4 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-100 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.01] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.01] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/25 ${
                 cardTouched
                   ? "relative z-10 -translate-y-1.5 scale-[1.015] border-[#1D4ED8] ring-2 ring-[#1D4ED8]/35 shadow-lg shadow-blue-900/15"
                   : "border-slate-200"
@@ -247,14 +256,22 @@ export function CategoriesHubClient({
               <div className="space-y-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
-                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F5F9FF] border border-blue-100 text-[#1D4ED8]">
+                    <span
+                      className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border transition-colors duration-100 group-hover:border-[#1D4ED8] group-hover:bg-[#1D4ED8] group-hover:text-white group-active:border-[#1D4ED8] group-active:bg-[#1D4ED8] group-active:text-white ${
+                        cardTouched
+                          ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                          : "border-blue-100 bg-[#F5F9FF] text-[#1D4ED8]"
+                      }`}
+                    >
                       <CategoryIcon name={cat.icon_name} className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
                       <h2 className="font-display text-base font-bold text-[#0F2744] leading-snug">
                         <Link
                           href={`/categories/${cat.slug}`}
-                          className="hover:text-[#1D4ED8] transition-colors"
+                          className={`transition-colors duration-100 group-hover:text-[#1D4ED8] ${
+                            cardTouched ? "text-[#1D4ED8]" : ""
+                          }`}
                         >
                           {cat.title}
                         </Link>

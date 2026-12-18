@@ -28,6 +28,7 @@ import {
 } from "@/lib/locales/helpers";
 import { DISCOVERY_CATEGORIES_HI } from "@/lib/locales/catalog-services-hi";
 import { DISCOVERY_CATEGORIES_BN } from "@/lib/locales/catalog-categories-bn";
+import { useTouchHighlight } from "@/lib/use-touch-highlight";
 
 const EMPTY_INITIAL_FILTERS = {};
 
@@ -53,6 +54,7 @@ export function CategoryLandingClient({
 }) {
   const pathname = usePathname();
   const { language, ui, translate } = useApp();
+  const { isTouched, getTouchProps } = useTouchHighlight();
 
   const category = useMemo(
     () => localizeDiscoveryCategory(initialCategory, language),
@@ -639,34 +641,53 @@ export function CategoryLandingClient({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {relatedCategories.map((rel) => (
-              <Link
-                key={rel.slug}
-                href={`/categories/${rel.slug}`}
-                className="rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-300 transition-colors flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#F5F9FF] border border-blue-100 text-[#1D4ED8]">
-                      <CategoryIcon name={rel.icon_name} className="h-4 w-4" />
-                    </span>
-                    <span className="text-xs font-semibold text-[#1D4ED8] tabular-nums">
-                      {rel.matchedCount} {ui.categories.schemesIndexed}
-                    </span>
+            {relatedCategories.map((rel) => {
+              const touchKey = `rel-cat:${rel.slug}`;
+              const cardTouched = isTouched(touchKey);
+              return (
+                <Link
+                  key={rel.slug}
+                  href={`/categories/${rel.slug}`}
+                  {...getTouchProps(touchKey)}
+                  className={`group rounded-xl border bg-white p-4 flex flex-col justify-between gap-3 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-100 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.015] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.015] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-visible:outline-none focus-visible:-translate-y-1 focus-visible:border-[#1D4ED8] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 ${
+                    cardTouched
+                      ? "relative z-10 -translate-y-1.5 scale-[1.015] border-[#1D4ED8] ring-2 ring-[#1D4ED8]/35 shadow-lg shadow-blue-900/15"
+                      : "border-slate-200"
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors duration-100 group-hover:border-[#1D4ED8] group-hover:bg-[#1D4ED8] group-hover:text-white group-active:border-[#1D4ED8] group-active:bg-[#1D4ED8] group-active:text-white ${
+                          cardTouched
+                            ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                            : "border-blue-100 bg-[#F5F9FF] text-[#1D4ED8]"
+                        }`}
+                      >
+                        <CategoryIcon name={rel.icon_name} className="h-4 w-4" />
+                      </span>
+                      <span className="text-xs font-semibold text-[#1D4ED8] tabular-nums">
+                        {rel.matchedCount} {ui.categories.schemesIndexed}
+                      </span>
+                    </div>
+                    <h3
+                      className={`font-display text-sm font-bold transition-colors duration-100 group-hover:text-[#1D4ED8] ${
+                        cardTouched ? "text-[#1D4ED8]" : "text-[#0F2744]"
+                      }`}
+                    >
+                      {rel.title}
+                    </h3>
+                    <p className="text-xs text-slate-600 line-clamp-2">
+                      {rel.description}
+                    </p>
                   </div>
-                  <h3 className="font-display text-sm font-bold text-[#0F2744]">
-                    {rel.title}
-                  </h3>
-                  <p className="text-xs text-slate-600 line-clamp-2">
-                    {rel.description}
-                  </p>
-                </div>
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8]">
-                  <span>{ui.categories.exploreShort}</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </span>
-              </Link>
-            ))}
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#1D4ED8]">
+                    <span>{ui.categories.exploreShort}</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}

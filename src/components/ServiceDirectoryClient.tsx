@@ -17,6 +17,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { INDIAN_STATES_AND_UTS, getDistrictsForState } from "@/lib/constants/geography";
+import { useTouchHighlight } from "@/lib/use-touch-highlight";
 import {
   getSupportedLocalBodies,
   mergePublicFacilities,
@@ -107,6 +108,7 @@ export function ServiceDirectoryClient({
   const { isClientHydrated, currentNavId, getEntryPageState, setEntryPageState, language } =
     useApp();
   const isHi = language === "hi";
+  const { isTouched, getTouchProps } = useTouchHighlight();
 
   const localizedCategories = useMemo(
     () => SERVICE_CATEGORIES.map((c) => localizeServiceCategory(c, language)),
@@ -454,26 +456,42 @@ export function ServiceDirectoryClient({
               type="button"
               onClick={() => setCategory("All")}
               aria-pressed={category === "All"}
-              className={`min-h-[36px] rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+              {...getTouchProps("svc-cat:All")}
+              className={`min-h-[36px] rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-100 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-0.5 hover:scale-[1.02] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-sm active:-translate-y-0.5 active:scale-[1.02] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 ${
+                isTouched("svc-cat:All")
+                  ? "relative z-10 -translate-y-0.5 scale-[1.02] ring-2 ring-[#1D4ED8]/35 shadow-sm"
+                  : ""
+              } ${
                 category === "All"
                   ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  : isTouched("svc-cat:All")
+                  ? "border-[#1D4ED8] bg-[#F5F9FF] text-[#1D4ED8]"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-[#F5F9FF]"
               }`}
             >
               {isHi ? "सभी श्रेणियां" : "All Categories"}
             </button>
             {localizedCategories.map((cat) => {
               const active = category === cat.slug;
+              const svcTouchKey = `svc-cat:${cat.slug}`;
+              const svcTouched = isTouched(svcTouchKey);
               return (
                 <button
                   key={cat.slug}
                   type="button"
                   onClick={() => setCategory(cat.slug)}
                   aria-pressed={active}
-                  className={`min-h-[36px] rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                  {...getTouchProps(svcTouchKey)}
+                  className={`min-h-[36px] rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-100 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-0.5 hover:scale-[1.02] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-sm active:-translate-y-0.5 active:scale-[1.02] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 ${
+                    svcTouched
+                      ? "relative z-10 -translate-y-0.5 scale-[1.02] ring-2 ring-[#1D4ED8]/35 shadow-sm"
+                      : ""
+                  } ${
                     active
                       ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      : svcTouched
+                      ? "border-[#1D4ED8] bg-[#F5F9FF] text-[#1D4ED8]"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-[#F5F9FF]"
                   }`}
                 >
                   {cat.shortTitle}

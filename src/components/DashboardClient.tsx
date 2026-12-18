@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { LifeStageDiscoverySection } from "@/components/LifeStageDiscoverySection";
+import { useTouchHighlight } from "@/lib/use-touch-highlight";
 import {
   buildSuggestedReminders,
   discoverMissedBenefits,
@@ -237,6 +238,7 @@ export function DashboardClient({
   const [showAllRecommended, setShowAllRecommended] = useState(false);
   const [selectedCategory, setSelectedCategory] =
     useState<DashboardCategoryBucket["id"]>("education");
+  const { isTouched, getTouchProps } = useTouchHighlight();
   const [reminders, setReminders] = useState<ReminderItem[]>(initialReminders);
   const [updatingReminderId, setUpdatingReminderId] = useState<string | null>(
     null
@@ -1311,16 +1313,23 @@ export function DashboardClient({
               {DASHBOARD_CATEGORIES.map((cat) => {
                 const count = categoryMap[cat.id]?.length || 0;
                 const active = selectedCategory === cat.id;
+                const catTouchKey = `dash-cat:${cat.id}`;
+                const catTouched = isTouched(catTouchKey);
                 return (
                   <button
                     key={cat.id}
                     type="button"
                     onClick={() => setSelectedCategory(cat.id)}
                     aria-pressed={active}
-                    className={`text-left rounded-lg border p-3 transition-colors cursor-pointer ${
-                      active
+                    {...getTouchProps(catTouchKey)}
+                    className={`text-left rounded-lg border p-3 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-100 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.015] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-md hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.015] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 ${
+                      catTouched
+                        ? "relative z-10 -translate-y-1.5 scale-[1.02] ring-2 ring-[#1D4ED8]/35 shadow-md shadow-blue-900/15"
+                        : ""
+                    } ${
+                      active || catTouched
                         ? "border-[#1D4ED8] bg-[#F5F9FF]"
-                        : "border-slate-200 bg-white hover:border-blue-300"
+                        : "border-slate-200 bg-white"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
