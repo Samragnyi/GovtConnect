@@ -7,6 +7,7 @@ import type { DiscoveryCategory, Scheme } from "@/lib/types";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { useApp } from "@/components/AppProvider";
 import { localizeDiscoveryCategory, localizeScheme } from "@/lib/locales/helpers";
+import { useTouchHighlight } from "@/lib/use-touch-highlight";
 
 export interface CategoryHubItem {
   category: DiscoveryCategory;
@@ -65,6 +66,7 @@ export function CategoriesHubClient({
   const { language, ui, translate } = useApp();
   const [query, setQuery] = useState("");
   const [activeGroup, setActiveGroup] = useState<string>("all");
+  const { isTouched, getTouchProps } = useTouchHighlight();
 
   const localizedItems = useMemo(() => {
     return items.map(({ category, matchedCount, previewSchemes }) => ({
@@ -229,10 +231,18 @@ export function CategoriesHubClient({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map(({ category: cat, matchedCount, previewSchemes }) => (
+          {filtered.map(({ category: cat, matchedCount, previewSchemes }) => {
+            const touchKey = `hub:${cat.slug}`;
+            const cardTouched = isTouched(touchKey);
+            return (
             <article
               key={cat.slug}
-              className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 flex flex-col justify-between gap-4 touch-manipulation transition-all duration-200 ease-out motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.01] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/20 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.01] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/25 active:shadow-lg active:shadow-blue-900/10 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/25"
+              {...getTouchProps(touchKey)}
+              className={`rounded-xl border bg-white p-5 sm:p-6 flex flex-col justify-between gap-4 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-200 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.01] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.01] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/25 ${
+                cardTouched
+                  ? "relative z-10 -translate-y-1.5 scale-[1.015] border-[#1D4ED8] ring-2 ring-[#1D4ED8]/35 shadow-lg shadow-blue-900/15"
+                  : "border-slate-200"
+              }`}
             >
               <div className="space-y-3.5">
                 <div className="flex items-start justify-between gap-3">
@@ -332,7 +342,8 @@ export function CategoriesHubClient({
                 </Link>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

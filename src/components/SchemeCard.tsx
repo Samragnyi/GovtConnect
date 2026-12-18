@@ -30,6 +30,7 @@ import {
   localizeScheme,
   localizeStateName,
 } from "@/lib/locales/helpers";
+import { useIsTouchHighlighted } from "@/lib/use-touch-highlight";
 
 function VerificationIcon({
   tone,
@@ -88,6 +89,9 @@ export function SchemeCard({
     translate,
   } = useApp();
   const [copied, setCopied] = useState(false);
+  const { isTouched, touchProps } = useIsTouchHighlighted(
+    `scheme:${scheme.scheme_id}:${view}`
+  );
 
   const locScheme = useMemo(
     () => localizeScheme(scheme, language),
@@ -205,7 +209,12 @@ export function SchemeCard({
     return (
       <div
         role="listitem"
-        className="group relative flex items-center gap-2 sm:gap-3 px-3 sm:px-4 min-h-[40px] hover:bg-[#F5F9FF] transition-colors"
+        {...touchProps}
+        className={`group relative flex items-center gap-2 sm:gap-3 px-3 sm:px-4 min-h-[40px] first:rounded-t-xl last:rounded-b-xl touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-200 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:z-10 hover:rounded-lg hover:bg-[#F5F9FF] hover:-translate-y-0.5 hover:scale-[1.008] hover:ring-2 hover:ring-[#1D4ED8]/35 hover:shadow-md hover:shadow-blue-900/10 active:z-10 active:rounded-lg active:bg-[#F5F9FF] active:-translate-y-0.5 active:scale-[1.008] active:ring-2 active:ring-[#1D4ED8]/40 active:shadow-md active:shadow-blue-900/10 ${
+          isTouched
+            ? "z-10 rounded-lg bg-[#F5F9FF] -translate-y-0.5 scale-[1.01] ring-2 ring-[#1D4ED8]/45 shadow-md shadow-blue-900/15"
+            : ""
+        }`}
       >
         {typeof index === "number" && (
           <span className="w-5 shrink-0 text-right font-mono text-[11px] text-slate-400 tabular-nums select-none">
@@ -273,7 +282,14 @@ export function SchemeCard({
   }
 
   return (
-    <article className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 touch-manipulation transition-all duration-200 ease-out motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.01] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/20 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.01] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/25 active:shadow-lg active:shadow-blue-900/10 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/25">
+    <article
+      {...touchProps}
+      className={`flex flex-col justify-between rounded-xl border bg-white p-5 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-200 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.01] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.01] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/25 ${
+        isTouched
+          ? "relative z-10 -translate-y-1.5 scale-[1.015] border-[#1D4ED8] ring-2 ring-[#1D4ED8]/35 shadow-lg shadow-blue-900/15"
+          : "border-slate-200"
+      }`}
+    >
       <div className="space-y-3">
         {/* Quiet 1-line Unboxed Metadata Header (Zero-Pill Discipline) */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">

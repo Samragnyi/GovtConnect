@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -34,6 +34,7 @@ import {
   localizeStateName,
 } from "@/lib/locales/helpers";
 import { evaluateSchemeSearch } from "@/lib/scheme-search";
+import { useTouchHighlight } from "@/lib/use-touch-highlight";
 
 interface QuickCategoryCard {
   id: string;
@@ -202,16 +203,7 @@ export function HomePageClient({
     language === "hi" ? hiText : language === "bn" ? bnText : en;
   const [query, setQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
-  const [touchedCategoryId, setTouchedCategoryId] = useState<string | null>(null);
-  const touchResetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (touchResetTimerRef.current) {
-        clearTimeout(touchResetTimerRef.current);
-      }
-    };
-  }, []);
+  const { isTouched, getTouchProps } = useTouchHighlight();
 
   const searchSuggestions = useMemo(() => {
     const q = query.trim();
@@ -502,35 +494,16 @@ export function HomePageClient({
           {QUICK_CATEGORIES.map((cat) => {
             const Icon = cat.icon;
             const count = categoryCounts?.[cat.id] ?? cat.matchCount(schemes);
-            const isTouched = touchedCategoryId === cat.id;
+            const touchKey = `cat:${cat.id}`;
+            const cardTouched = isTouched(touchKey);
             return (
               <Link
                 key={cat.id}
                 href={cat.href}
-                onPointerDown={(e) => {
-                  if (e.pointerType === "touch" || e.pointerType === "pen") {
-                    if (touchResetTimerRef.current) {
-                      clearTimeout(touchResetTimerRef.current);
-                    }
-                    setTouchedCategoryId(cat.id);
-                  }
-                }}
-                onPointerUp={() => {
-                  if (touchedCategoryId === cat.id) {
-                    if (touchResetTimerRef.current) {
-                      clearTimeout(touchResetTimerRef.current);
-                    }
-                    touchResetTimerRef.current = setTimeout(
-                      () => setTouchedCategoryId(null),
-                      220
-                    );
-                  }
-                }}
-                onPointerCancel={() => setTouchedCategoryId(null)}
-                onPointerLeave={() => setTouchedCategoryId(null)}
+                {...getTouchProps(touchKey)}
                 className={`group flex flex-col justify-between rounded-xl border bg-white p-5 min-h-[140px] touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-200 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.015] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.015] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-visible:outline-none focus-visible:-translate-y-1 focus-visible:scale-[1.015] focus-visible:border-[#1D4ED8] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus-visible:shadow-lg focus-visible:shadow-blue-900/10 ${
-                  isTouched
-                    ? "-translate-y-1 scale-[1.015] border-[#1D4ED8] ring-2 ring-[#1D4ED8]/30 shadow-lg shadow-blue-900/10"
+                  cardTouched
+                    ? "relative z-10 -translate-y-1.5 scale-[1.015] border-[#1D4ED8] ring-2 ring-[#1D4ED8]/35 shadow-lg shadow-blue-900/15"
                     : "border-slate-200"
                 }`}
               >
@@ -538,7 +511,7 @@ export function HomePageClient({
                   <div className="flex items-center justify-between gap-2 mb-3">
                     <span
                       className={`inline-flex h-10 w-10 items-center justify-center rounded-lg transition-colors duration-200 group-hover:bg-[#1D4ED8] group-hover:text-white group-active:bg-[#1D4ED8] group-active:text-white group-focus-visible:bg-[#1D4ED8] group-focus-visible:text-white ${
-                        isTouched
+                        cardTouched
                           ? "bg-[#1D4ED8] text-white"
                           : "bg-[#EFF6FF] text-[#1D4ED8]"
                       }`}
@@ -560,7 +533,7 @@ export function HomePageClient({
                   </div>
                   <h3
                     className={`text-base font-bold transition-colors duration-200 group-hover:text-[#1D4ED8] group-active:text-[#1D4ED8] group-focus-visible:text-[#1D4ED8] ${
-                      isTouched ? "text-[#1D4ED8]" : "text-[#0F2744]"
+                      cardTouched ? "text-[#1D4ED8]" : "text-[#0F2744]"
                     }`}
                   >
                     {pick(cat.label, cat.labelHi, cat.labelBn)}
@@ -709,10 +682,18 @@ export function HomePageClient({
               language
             );
 
+            const featuredTouchKey = `featured:${scheme.scheme_id}`;
+            const featuredTouched = isTouched(featuredTouchKey);
+
             return (
               <article
                 key={scheme.scheme_id}
-                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6"
+                {...getTouchProps(featuredTouchKey)}
+                className={`flex flex-col justify-between rounded-xl border bg-white p-6 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-200 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.01] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.01] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/25 ${
+                  featuredTouched
+                    ? "relative z-10 -translate-y-1.5 scale-[1.015] border-[#1D4ED8] ring-2 ring-[#1D4ED8]/35 shadow-lg shadow-blue-900/15"
+                    : "border-slate-200"
+                }`}
               >
                 <div className="space-y-3">
                   {/* Quiet 1-line unboxed metadata */}

@@ -1665,7 +1665,7 @@ export function SchemeExplorerClient({
           ) : (
             <div
               role="list"
-              className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100 overflow-hidden"
+              className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100"
             >
               {paginatedSchemes.map((s, idx) => (
                 <SchemeCard
