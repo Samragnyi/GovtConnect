@@ -269,21 +269,6 @@ export function CategoryLandingClient({
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
                 <span>{ui.categories.eligibilityCta}</span>
               </Link>
-              <a
-                href="#category-schemes-directory"
-                className="min-h-[42px] inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#0F2744] hover:border-blue-300"
-              >
-                <span className="tabular-nums">
-                  {translate("categories.browseRelevantSchemes", {
-                    count: matchedSchemes.length,
-                    noun:
-                      matchedSchemes.length === 1
-                        ? ui.schemes.schemeSingular
-                        : ui.schemes.schemePlural,
-                  })}
-                </span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </a>
             </div>
           </div>
 
