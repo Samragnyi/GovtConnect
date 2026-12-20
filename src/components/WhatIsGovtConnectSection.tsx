@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
-import { ArrowRight, ChevronDown, HelpCircle } from "lucide-react";
+import { ChevronDown, HelpCircle } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 
 interface QaItem {
@@ -168,30 +167,6 @@ export function WhatIsGovtConnectSection() {
                 "GovtConnect একটি সম্পূর্ণ বিনামূল্যের স্বাধীন নাগরিক তথ্য প্ল্যাটফর্ম, যা কেন্দ্র ও রাজ্য সরকারের জনকল্যাণমূলক প্রকল্পগুলোকে সহজে বোঝার জন্য তৈরি করা হয়েছে। অসংখ্য ছড়িয়ে-ছিটিয়ে থাকা পোর্টাল খোঁজার বদলে, এখানেই সহজ ভাষায় যোগ্যতা যাচাই করতে, প্রয়োজনীয় নথির তালিকা দেখতে এবং সরাসরি যাচাইকৃত সরকারি আবেদন পোর্টালে পৌঁছাতে পারবেন।"
               )}
             </p>
-
-            <div className="pt-2 flex flex-wrap items-center gap-3">
-              <Link
-                href="/eligibility"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[#0F2744] px-4 py-2 text-sm font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap"
-              >
-                {pick(
-                  "Check Eligibility",
-                  "पात्रता जांचें",
-                  "যোগ্যতা যাচাই করুন"
-                )}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                href="/schemes"
-                className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#0F2744] hover:bg-slate-50 transition-colors whitespace-nowrap"
-              >
-                {pick(
-                  "Browse All Schemes",
-                  "सभी योजनाएं देखें",
-                  "সব প্রকল্প দেখুন"
-                )}
-              </Link>
-            </div>
           </div>
 
           {/* Right interactive Q & A accordion column */}
