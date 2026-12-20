@@ -18,6 +18,54 @@ export interface RealisticIndiaSvgMapProps {
   onHoverStateChange?: (stateName: string | null) => void;
 }
 
+const STATE_MAP_COLORS: Record<string, { fill: string; stroke: string; halo: string }> = {
+  // North
+  LA: { fill: "#D8CCF2", stroke: "#745EB0", halo: "#EAE3F9" }, // Lavender
+  JK: { fill: "#FCD5A8", stroke: "#C27835", halo: "#FEE9CE" }, // Saffron
+  HP: { fill: "#B5E5DF", stroke: "#35877E", halo: "#D7F1EE" }, // Mint
+  PB: { fill: "#BFE6C8", stroke: "#3E8C56", halo: "#DCF2E1" }, // Sage Green
+  UK: { fill: "#F6C1C4", stroke: "#B85A60", halo: "#FBE0E2" }, // Rose
+  HR: { fill: "#F9E8A2", stroke: "#B38F2D", halo: "#FCF3CD" }, // Butter Yellow
+  DL: { fill: "#F6C1C4", stroke: "#B85A60", halo: "#FBE0E2" }, // Rose
+  CH: { fill: "#BBDDF5", stroke: "#4282B4", halo: "#DCEEFB" }, // Sky
+  RJ: { fill: "#F6C1C4", stroke: "#B85A60", halo: "#FBE0E2" }, // Rose
+  UP: { fill: "#BBDDF5", stroke: "#4282B4", halo: "#DCEEFB" }, // Sky
+  // West
+  GJ: { fill: "#F9E8A2", stroke: "#B38F2D", halo: "#FCF3CD" }, // Butter Yellow
+  MH: { fill: "#BFE6C8", stroke: "#3E8C56", halo: "#DCF2E1" }, // Sage Green
+  GA: { fill: "#F6C1C4", stroke: "#B85A60", halo: "#FBE0E2" }, // Rose
+  DN: { fill: "#D8CCF2", stroke: "#745EB0", halo: "#EAE3F9" }, // Lavender
+  // Central
+  MP: { fill: "#FCD5A8", stroke: "#C27835", halo: "#FEE9CE" }, // Saffron
+  CG: { fill: "#D8CCF2", stroke: "#745EB0", halo: "#EAE3F9" }, // Lavender
+  // East
+  BR: { fill: "#F9E8A2", stroke: "#B38F2D", halo: "#FCF3CD" }, // Butter Yellow
+  JH: { fill: "#F6C1C4", stroke: "#B85A60", halo: "#FBE0E2" }, // Rose
+  OD: { fill: "#B5E5DF", stroke: "#35877E", halo: "#D7F1EE" }, // Mint
+  WB: { fill: "#BFE6C8", stroke: "#3E8C56", halo: "#DCF2E1" }, // Sage Green
+  // South
+  TS: { fill: "#F9E8A2", stroke: "#B38F2D", halo: "#FCF3CD" }, // Butter Yellow
+  AP: { fill: "#F6C1C4", stroke: "#B85A60", halo: "#FBE0E2" }, // Rose
+  KA: { fill: "#D8CCF2", stroke: "#745EB0", halo: "#EAE3F9" }, // Lavender
+  KL: { fill: "#BFE6C8", stroke: "#3E8C56", halo: "#DCF2E1" }, // Sage Green
+  TN: { fill: "#FCD5A8", stroke: "#C27835", halo: "#FEE9CE" }, // Saffron
+  PY: { fill: "#B5E5DF", stroke: "#35877E", halo: "#D7F1EE" }, // Mint
+  // Northeast
+  SK: { fill: "#F9E8A2", stroke: "#B38F2D", halo: "#FCF3CD" }, // Butter Yellow
+  AS: { fill: "#BBDDF5", stroke: "#4282B4", halo: "#DCEEFB" }, // Sky
+  AR: { fill: "#FCD5A8", stroke: "#C27835", halo: "#FEE9CE" }, // Saffron
+  ML: { fill: "#F6C1C4", stroke: "#B85A60", halo: "#FBE0E2" }, // Rose
+  NL: { fill: "#BFE6C8", stroke: "#3E8C56", halo: "#DCF2E1" }, // Sage Green
+  MN: { fill: "#F9E8A2", stroke: "#B38F2D", halo: "#FCF3CD" }, // Butter Yellow
+  MZ: { fill: "#D8CCF2", stroke: "#745EB0", halo: "#EAE3F9" }, // Lavender
+  TR: { fill: "#F3D0B8", stroke: "#AC6840", halo: "#F9E6D8" }, // Warm Sand
+  // Islands
+  LD: { fill: "#B5E5DF", stroke: "#35877E", halo: "#D7F1EE" }, // Mint
+  AN: { fill: "#BFE6C8", stroke: "#3E8C56", halo: "#DCF2E1" }, // Sage Green
+};
+
+const DEFAULT_STATE_COLOR = { fill: "#F4F7FB", stroke: "#94A3B8", halo: "#FFFFFF" };
+
 export function RealisticIndiaSvgMap({
   selectedState,
   onSelectState,
@@ -65,7 +113,7 @@ export function RealisticIndiaSvgMap({
   const activeBannerInfo = hoveredInfo || selectedInfo;
 
   return (
-    <div className="relative w-full overflow-hidden rounded-lg border border-slate-200 bg-gradient-to-b from-[#F0F6FC] via-[#EAF2FA] to-[#E2ECF7] p-2 sm:p-3">
+    <div className="relative w-full overflow-hidden rounded-lg border border-slate-200 bg-gradient-to-b from-[#DCEBF9] via-[#D2E4F6] to-[#C6DCF2] p-2 sm:p-3">
       {/* Subtle floating cartographic readout in open top-right area */}
       <div
         aria-live="polite"
@@ -116,26 +164,11 @@ export function RealisticIndiaSvgMap({
               dy="3"
               stdDeviation="4.5"
               floodColor="#0F2744"
-              floodOpacity="0.14"
+              floodOpacity="0.16"
             />
           </filter>
 
-          {/* Subtle cartographic surface fills */}
-          <linearGradient id="india-land-default" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor="#F4F7FB" />
-          </linearGradient>
-
-          <linearGradient id="india-land-hover" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#EFF6FF" />
-            <stop offset="100%" stopColor="#DBEAFE" />
-          </linearGradient>
-
-          <linearGradient id="india-land-pilot" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#E0ECFF" />
-            <stop offset="100%" stopColor="#C7DDFE" />
-          </linearGradient>
-
+          {/* Subtle highlight gradients for active and dimmed states */}
           <linearGradient id="india-land-selected" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#2563EB" />
             <stop offset="100%" stopColor="#1E40AF" />
@@ -238,16 +271,18 @@ export function RealisticIndiaSvgMap({
             regionFilter === "All" || node.region === regionFilter;
           const localizedName = localizeStateName(node.state, language);
 
-          let fillUrl = "url(#india-land-default)";
-          let strokeColor = "#94A3B8";
-          let strokeWidth = 0.85;
+          const stateColor = STATE_MAP_COLORS[node.abbr] || DEFAULT_STATE_COLOR;
+
+          let fillUrl = stateColor.fill;
+          let strokeColor = stateColor.stroke;
+          let strokeWidth = 0.9;
           let labelColor = "#0F2744";
-          let haloColor = "#FFFFFF";
+          let haloColor = stateColor.halo;
 
           if (isSelected) {
             fillUrl = "url(#india-land-selected)";
             strokeColor = "#0F2744";
-            strokeWidth = 1.6;
+            strokeWidth = 1.8;
             labelColor = "#FFFFFF";
             haloColor = "#1E40AF";
           } else if (!matchesRegion) {
@@ -257,17 +292,17 @@ export function RealisticIndiaSvgMap({
             labelColor = "#94A3B8";
             haloColor = "#F1F5F9";
           } else if (isHovered) {
-            fillUrl = "url(#india-land-hover)";
-            strokeColor = "#1D4ED8";
-            strokeWidth = 1.4;
-            labelColor = "#1E3A8A";
-            haloColor = "#EFF6FF";
+            fillUrl = stateColor.fill;
+            strokeColor = "#0F2744";
+            strokeWidth = 1.7;
+            labelColor = "#0F2744";
+            haloColor = "#FFFFFF";
           } else if (node.pilot) {
-            fillUrl = "url(#india-land-pilot)";
-            strokeColor = "#2563EB";
-            strokeWidth = 1.15;
-            labelColor = "#1E3A8A";
-            haloColor = "#DBEAFE";
+            fillUrl = stateColor.fill;
+            strokeColor = "#1D4ED8";
+            strokeWidth = 1.5;
+            labelColor = "#0F2744";
+            haloColor = stateColor.halo;
           }
 
           const hasLeader =

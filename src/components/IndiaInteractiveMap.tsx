@@ -138,7 +138,10 @@ export function IndiaInteractiveMap({
               : "West Bengal Pilot (Deep District & Facility Coverage)"}
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-3 w-3 rounded bg-white border border-slate-300" aria-hidden="true" />
+            <span
+              className="inline-block h-3 w-3 rounded bg-gradient-to-br from-[#FCD5A8] via-[#BFE6C8] to-[#BBDDF5] border border-slate-400/70"
+              aria-hidden="true"
+            />
             {isHi
               ? "अखिल भारतीय + विस्तारित राज्य कवरेज"
               : "All-India + Expanding State Coverage"}

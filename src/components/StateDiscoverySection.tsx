@@ -132,7 +132,10 @@ export function StateDiscoverySection({
               {ui.homepage.stateDiscoveryPilotLabel}
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block h-3 w-3 rounded bg-white border border-slate-300" aria-hidden="true" />
+              <span
+                className="inline-block h-3 w-3 rounded bg-gradient-to-br from-[#FCD5A8] via-[#BFE6C8] to-[#BBDDF5] border border-slate-400/70"
+                aria-hidden="true"
+              />
               {ui.homepage.stateDiscoveryExpandingLabel}
             </span>
           </div>
