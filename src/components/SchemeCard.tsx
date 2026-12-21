@@ -295,10 +295,6 @@ export function SchemeCard({
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
             <span className="font-semibold text-[#0F2744]">{levelLabel}</span>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <span className="truncate">{catLabel}</span>
           </div>
 
           <span className="inline-flex items-center gap-1 font-medium shrink-0">
