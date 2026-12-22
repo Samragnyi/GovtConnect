@@ -108,7 +108,7 @@ export const UI_BN: FullUiDictionary = {
     login: "লগইন",
     register: "রেজিস্টার",
     dashboard: "ড্যাশবোর্ড",
-    assistant: "ভয়েস AI সহায়ক",
+    assistant: "AI সহায়ক",
     accessibility: "সহজ মোড",
     citizenFallback: "নাগরিক",
     primaryNavigation: "মূল নেভিগেশন",
@@ -1340,7 +1340,7 @@ export const UI_BN: FullUiDictionary = {
     title: "ভয়েস-সক্ষম AI সরকারি সহায়ক",
     subtitle:
       "ইংরেজি, হিন্দি বা বাংলায় বলে বা লিখে প্রশ্ন করুন এবং যাচাইকৃত প্রকল্পের উত্তর শুনুন।",
-    roleTitle: "ভয়েস AI সহায়ক",
+    roleTitle: "AI সহায়ক",
     privacyBanner:
       "নিরাপত্তা নিয়ম: এখানে কখনোই Aadhaar নম্বর, OTP, পাসওয়ার্ড বা ব্যাংকের তথ্য দেবেন না।",
     privacyReminderShort:
@@ -1360,7 +1360,7 @@ export const UI_BN: FullUiDictionary = {
       "এই ব্রাউজারে ভয়েস মাইক্রোফোন সাপোর্ট নেই। আপনি লিখে প্রশ্ন করতে ও উত্তর শুনতে পারবেন।",
     responseLangLabel: "উত্তর ও ভয়েস ভাষা",
     welcomeMessage:
-      "GovtConnect ভয়েস AI সহায়কে স্বাগতম। শিক্ষাবৃত্তি, Swasthya Sathi, কৃষক বন্ধু, পেনশন, নথি বা বাংলা সহায়তা কেন্দ্র (BSK) সম্পর্কে প্রশ্ন করুন।",
+      "GovtConnect AI সহায়কে স্বাগতম। শিক্ষাবৃত্তি, Swasthya Sathi, কৃষক বন্ধু, পেনশন, নথি বা বাংলা সহায়তা কেন্দ্র (BSK) সম্পর্কে প্রশ্ন করুন।",
     clearChat: "কথোপকথন মুছুন",
     matchedSchemesLabel: "উল্লিখিত প্রকল্পসমূহ",
     verificationNotesLabel: "যাচাইকরণ ও উৎস নোট",
@@ -1393,7 +1393,7 @@ export const UI_BN: FullUiDictionary = {
     compareSchemes: "প্রকল্প তুলনা",
     applicationTracker: "আবেদন ট্র্যাকার",
     documentAssistant: "নথি সহায়ক",
-    voiceAiAssistant: "ভয়েস AI সহায়ক",
+    voiceAiAssistant: "AI সহায়ক",
     accessibilityMode: "সহজ ব্যবহার মোড",
     supportHeading: "স্বচ্ছতা ও সহায়তা",
     aboutLink: "আমাদের পরিচয়",
@@ -1487,7 +1487,7 @@ export const UI_BN: FullUiDictionary = {
     pathEligibility: "১. আমার প্রকল্প যোগ্যতা যাচাই করুন",
     pathEligibilityDesc:
       "আপনার পরিবারের উপযোগী সরকারি সুবিধা খুঁজতে সহজ প্রশ্নের উত্তর দিন।",
-    pathVoiceAi: "২. ভয়েস AI সহায়কের সাথে কথা বলুন",
+    pathVoiceAi: "২. AI সহায়কের সাথে কথা বলুন",
     pathVoiceAiDesc:
       "ইংরেজি, হিন্দি বা বাংলায় প্রশ্ন বলুন এবং নির্দেশিকা শুনুন।",
     pathSchemes: "৩. সমস্ত সরকারি প্রকল্প দেখুন",

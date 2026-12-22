@@ -106,7 +106,7 @@ export const UI_EN = {
     login: "Login",
     register: "Register",
     dashboard: "Dashboard",
-    assistant: "Voice AI Assistant",
+    assistant: "AI Assistant",
     accessibility: "Accessibility",
     citizenFallback: "Citizen",
     primaryNavigation: "Primary Navigation",
@@ -1334,7 +1334,7 @@ export const UI_EN = {
     title: "Voice-Enabled AI Government Assistant",
     subtitle:
       "Type or speak your question in English, Hindi, or Bengali. Receive grounded answers with scheme IDs, verification status, and spoken playback.",
-    roleTitle: "Voice AI Assistant",
+    roleTitle: "AI Assistant",
     privacyBanner:
       "Safety & Privacy Rule: Never speak or type Aadhaar numbers, OTPs, passwords, or bank credentials. GovtConnect automatically blocks sensitive IDs or OTP patterns.",
     privacyReminderShort:
@@ -1392,7 +1392,7 @@ export const UI_EN = {
     compareSchemes: "Compare Schemes",
     applicationTracker: "Application Tracker",
     documentAssistant: "Document Assistant",
-    voiceAiAssistant: "Voice AI Assistant",
+    voiceAiAssistant: "AI Assistant",
     accessibilityMode: "Accessibility Mode",
     supportHeading: "Transparency & Support",
     aboutLink: "About",
@@ -1486,7 +1486,7 @@ export const UI_EN = {
     pathEligibility: "1. Check My Scheme Eligibility",
     pathEligibilityDesc:
       "Answer simple questions to find government benefits that match your household.",
-    pathVoiceAi: "2. Talk to Voice AI Assistant",
+    pathVoiceAi: "2. Talk to AI Assistant",
     pathVoiceAiDesc:
       "Speak your question in English, Hindi, or Bengali and listen to spoken guidance.",
     pathSchemes: "3. Browse All Government Schemes",
