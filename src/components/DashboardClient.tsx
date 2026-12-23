@@ -921,7 +921,7 @@ export function DashboardClient({
                 className="min-h-[44px] flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs font-semibold text-[#0F2744] hover:border-blue-300 hover:bg-[#F5F9FF]"
               >
                 <MessageSquareText className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
-                <span>Ask AI Assistant</span>
+                <span>Ask Assistant</span>
               </Link>
               <Link
                 href="/services"

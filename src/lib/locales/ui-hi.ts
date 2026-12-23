@@ -108,7 +108,7 @@ export const UI_HI: FullUiDictionary = {
     login: "लॉगिन",
     register: "रजिस्टर",
     dashboard: "डैशबोर्ड",
-    assistant: "AI सहायक",
+    assistant: "सहायक",
     accessibility: "सुगम्यता मोड",
     citizenFallback: "नागरिक",
     primaryNavigation: "मुख्य नेविगेशन",
@@ -550,7 +550,7 @@ export const UI_HI: FullUiDictionary = {
     part2Subtitle:
       "सरल-भाषा व्याख्या, तैयारी चेकलिस्ट और स्थानीय सहायता मार्गदर्शन — आधिकारिक वैधानिक शर्तों से अलग",
     readEditorialDisclaimer: "संपादकीय अस्वीकरण पढ़ें",
-    askAssistantArrow: "इस योजना के बारे में AI सहायक से पूछें →",
+    askAssistantArrow: "इस योजना के बारे में सहायक से पूछें →",
     locateServiceCentreArrow: "नजदीकी सेवा केंद्र खोजें →",
     prepareDocChecklistArrow: "दस्तावेज चेकलिस्ट तैयार करें →",
     allServiceCentresArrow: "सभी सेवा केंद्र व मानचित्र →",
@@ -1343,7 +1343,7 @@ export const UI_HI: FullUiDictionary = {
     title: "वॉयस-सक्षम AI सरकारी सहायक",
     subtitle:
       "अंग्रेजी, हिंदी या बांग्ला में बोलकर या लिखकर प्रश्न पूछें और सत्यापित योजनाओं की जानकारी सुनें।",
-    roleTitle: "AI सहायक",
+    roleTitle: "सहायक",
     privacyBanner:
       "सुरक्षा नियम: चैट या वॉयस में कभी भी Aadhaar नंबर, OTP, पासवर्ड या बैंक विवरण न दें।",
     privacyReminderShort:
@@ -1362,13 +1362,13 @@ export const UI_HI: FullUiDictionary = {
       "इस ब्राउज़र में माइक्रोफ़ोन वॉयस इनपुट समर्थित नहीं है। आप प्रश्न टाइप कर सकते हैं और उत्तर सुन सकते हैं।",
     responseLangLabel: "उत्तर और आवाज की भाषा",
     welcomeMessage:
-      "GovtConnect AI सहायक में स्वागत है। आप छात्रवृत्ति, स्वास्थ्य सेवा, किसान सहायता, पेंशन, दस्तावेज या नजदीकी BSK/CSC केंद्र के बारे में पूछ सकते हैं।",
+      "GovtConnect सहायक में स्वागत है। आप छात्रवृत्ति, स्वास्थ्य सेवा, किसान सहायता, पेंशन, दस्तावेज या नजदीकी BSK/CSC केंद्र के बारे में पूछ सकते हैं।",
     clearChat: "बातचीत साफ करें",
     matchedSchemesLabel: "संदर्भित योजनाएं",
     verificationNotesLabel: "सत्यापन एवं स्रोत नोट्स",
     openFullAssistant: "पूर्ण वॉयस सहायक खोलें",
     minimizeAssistant: "सहायक बंद करें",
-    quickHelpBtn: "AI सहायक से पूछें",
+    quickHelpBtn: "सहायक से पूछें",
     starterPrompt1:
       "पश्चिम बंगाल में कॉलेज छात्रों के लिए कौन सी छात्रवृत्ति उपलब्ध है?",
     starterPrompt2: "छोटे किसानों के लिए कौन सी सरकारी योजनाएं हैं?",
@@ -1396,7 +1396,7 @@ export const UI_HI: FullUiDictionary = {
     compareSchemes: "योजनाओं की तुलना",
     applicationTracker: "आवेदन ट्रैकर",
     documentAssistant: "दस्तावेज सहायक",
-    voiceAiAssistant: "AI सहायक",
+    voiceAiAssistant: "सहायक",
     accessibilityMode: "सुगम्यता मोड",
     supportHeading: "पारदर्शिता एवं सहायता",
     aboutLink: "परिचय",
@@ -1492,7 +1492,7 @@ export const UI_HI: FullUiDictionary = {
     pathEligibility: "1. मेरी योजना पात्रता जांचें",
     pathEligibilityDesc:
       "अपने परिवार के अनुकूल सरकारी लाभ खोजने के लिए सरल प्रश्नों के उत्तर दें।",
-    pathVoiceAi: "2. AI सहायक से बात करें",
+    pathVoiceAi: "2. सहायक से बात करें",
     pathVoiceAiDesc:
       "अंग्रेजी, हिंदी या बांग्ला में बोलकर प्रश्न पूछें और मार्गदर्शन सुनें।",
     pathSchemes: "3. सभी सरकारी योजनाएं देखें",

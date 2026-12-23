@@ -106,7 +106,7 @@ export const UI_EN = {
     login: "Login",
     register: "Register",
     dashboard: "Dashboard",
-    assistant: "AI Assistant",
+    assistant: "Assistant",
     accessibility: "Accessibility",
     citizenFallback: "Citizen",
     primaryNavigation: "Primary Navigation",
@@ -543,7 +543,7 @@ export const UI_EN = {
     part2Subtitle:
       "Plain-language explanations, preparation checklist, and local facilitation guidance — separate from official statutory terms",
     readEditorialDisclaimer: "Read Editorial Disclaimer",
-    askAssistantArrow: "Ask AI Assistant about this scheme →",
+    askAssistantArrow: "Ask Assistant about this scheme →",
     locateServiceCentreArrow: "Locate Nearest Service Centre →",
     prepareDocChecklistArrow: "Prepare Document Checklist →",
     allServiceCentresArrow: "All Service Centres & Map →",
@@ -1334,7 +1334,7 @@ export const UI_EN = {
     title: "Voice-Enabled AI Government Assistant",
     subtitle:
       "Type or speak your question in English, Hindi, or Bengali. Receive grounded answers with scheme IDs, verification status, and spoken playback.",
-    roleTitle: "AI Assistant",
+    roleTitle: "Assistant",
     privacyBanner:
       "Safety & Privacy Rule: Never speak or type Aadhaar numbers, OTPs, passwords, or bank credentials. GovtConnect automatically blocks sensitive IDs or OTP patterns.",
     privacyReminderShort:
@@ -1355,13 +1355,13 @@ export const UI_EN = {
       "Voice microphone input is not available in this browser. You can still type questions and listen to replies using Read Aloud.",
     responseLangLabel: "Reply & Voice Language",
     welcomeMessage:
-      "Welcome to the GovtConnect Voice-Enabled AI Assistant. Speak or type questions about scholarships, healthcare, farmer aid, pensions, required documents, or local assistance centres.",
+      "Welcome to the GovtConnect Assistant. Speak or type questions about scholarships, healthcare, farmer aid, pensions, required documents, or local assistance centres.",
     clearChat: "Clear Conversation",
     matchedSchemesLabel: "Referenced Schemes",
     verificationNotesLabel: "Verification & Source Notes",
     openFullAssistant: "Open Full Voice Assistant",
     minimizeAssistant: "Close assistant",
-    quickHelpBtn: "Ask AI Assistant",
+    quickHelpBtn: "Ask Assistant",
     starterPrompt1:
       "What scholarships are available for undergraduate students in West Bengal?",
     starterPrompt2: "Which schemes support small farmers in West Bengal?",
@@ -1392,7 +1392,7 @@ export const UI_EN = {
     compareSchemes: "Compare Schemes",
     applicationTracker: "Application Tracker",
     documentAssistant: "Document Assistant",
-    voiceAiAssistant: "AI Assistant",
+    voiceAiAssistant: "Assistant",
     accessibilityMode: "Accessibility Mode",
     supportHeading: "Transparency & Support",
     aboutLink: "About",
@@ -1486,7 +1486,7 @@ export const UI_EN = {
     pathEligibility: "1. Check My Scheme Eligibility",
     pathEligibilityDesc:
       "Answer simple questions to find government benefits that match your household.",
-    pathVoiceAi: "2. Talk to AI Assistant",
+    pathVoiceAi: "2. Talk to Assistant",
     pathVoiceAiDesc:
       "Speak your question in English, Hindi, or Bengali and listen to spoken guidance.",
     pathSchemes: "3. Browse All Government Schemes",

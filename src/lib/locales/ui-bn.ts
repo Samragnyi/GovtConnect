@@ -108,7 +108,7 @@ export const UI_BN: FullUiDictionary = {
     login: "লগইন",
     register: "রেজিস্টার",
     dashboard: "ড্যাশবোর্ড",
-    assistant: "AI সহায়ক",
+    assistant: "সহায়ক",
     accessibility: "সহজ মোড",
     citizenFallback: "নাগরিক",
     primaryNavigation: "মূল নেভিগেশন",
@@ -548,7 +548,7 @@ export const UI_BN: FullUiDictionary = {
     part2Subtitle:
       "সহজ ভাষায় ব্যাখ্যা, প্রস্তুতি চেকলিস্ট ও স্থানীয় সহায়তা নির্দেশিকা — সরকারি বিধিবদ্ধ শর্তাবলী থেকে পৃথক",
     readEditorialDisclaimer: "সম্পাদকীয় দাবিত্যাগ পড়ুন",
-    askAssistantArrow: "এই প্রকল্প সম্পর্কে AI সহায়ককে জিজ্ঞাসা করুন →",
+    askAssistantArrow: "এই প্রকল্প সম্পর্কে সহায়ককে জিজ্ঞাসা করুন →",
     locateServiceCentreArrow: "নিকটস্থ সহায়তা কেন্দ্র খুঁজুন →",
     prepareDocChecklistArrow: "নথি চেকলিস্ট প্রস্তুত করুন →",
     allServiceCentresArrow: "সকল সহায়তা কেন্দ্র ও মানচিত্র →",
@@ -1262,7 +1262,7 @@ export const UI_BN: FullUiDictionary = {
     refreshAiBtn: "সহজ ব্যাখ্যা রিফ্রেশ করুন",
     generatingAiBtn: "ব্যাখ্যা তৈরি হচ্ছে...",
     aiUnavailable: "সহজ-ভাষার AI ব্যাখ্যা উপলব্ধ নয়",
-    aiGuideHeading: "সহজ ভাষায় ব্যাখ্যা (AI সহায়ক)",
+    aiGuideHeading: "সহজ ভাষায় ব্যাখ্যা (সহায়ক)",
     aiVerifiedNote: "শুধুমাত্র যাচাইকৃত নিয়মের ফলাফল ব্যাখ্যা করে",
     whyThisStatus: "এই অবস্থার কারণ:",
     recommendedNextSteps: "প্রস্তাবিত পরবর্তী ধাপ",
@@ -1340,7 +1340,7 @@ export const UI_BN: FullUiDictionary = {
     title: "ভয়েস-সক্ষম AI সরকারি সহায়ক",
     subtitle:
       "ইংরেজি, হিন্দি বা বাংলায় বলে বা লিখে প্রশ্ন করুন এবং যাচাইকৃত প্রকল্পের উত্তর শুনুন।",
-    roleTitle: "AI সহায়ক",
+    roleTitle: "সহায়ক",
     privacyBanner:
       "নিরাপত্তা নিয়ম: এখানে কখনোই Aadhaar নম্বর, OTP, পাসওয়ার্ড বা ব্যাংকের তথ্য দেবেন না।",
     privacyReminderShort:
@@ -1360,13 +1360,13 @@ export const UI_BN: FullUiDictionary = {
       "এই ব্রাউজারে ভয়েস মাইক্রোফোন সাপোর্ট নেই। আপনি লিখে প্রশ্ন করতে ও উত্তর শুনতে পারবেন।",
     responseLangLabel: "উত্তর ও ভয়েস ভাষা",
     welcomeMessage:
-      "GovtConnect AI সহায়কে স্বাগতম। শিক্ষাবৃত্তি, Swasthya Sathi, কৃষক বন্ধু, পেনশন, নথি বা বাংলা সহায়তা কেন্দ্র (BSK) সম্পর্কে প্রশ্ন করুন।",
+      "GovtConnect সহায়কে স্বাগতম। শিক্ষাবৃত্তি, Swasthya Sathi, কৃষক বন্ধু, পেনশন, নথি বা বাংলা সহায়তা কেন্দ্র (BSK) সম্পর্কে প্রশ্ন করুন।",
     clearChat: "কথোপকথন মুছুন",
     matchedSchemesLabel: "উল্লিখিত প্রকল্পসমূহ",
     verificationNotesLabel: "যাচাইকরণ ও উৎস নোট",
     openFullAssistant: "সম্পূর্ণ ভয়েস সহায়ক খুলুন",
     minimizeAssistant: "সহায়ক বন্ধ করুন",
-    quickHelpBtn: "AI সহায়ককে জিজ্ঞাসা করুন",
+    quickHelpBtn: "সহায়ককে জিজ্ঞাসা করুন",
     starterPrompt1: "পশ্চিমবঙ্গের কলেজ ছাত্রছাত্রীদের জন্য কী কী বৃত্তি আছে?",
     starterPrompt2: "ছোট কৃষকদের জন্য কোন সরকারি প্রকল্প রয়েছে?",
     starterPrompt3: "Swasthya Sathi ও আয়ুষ্মান ভারত PM-JAY প্রকল্প সম্পর্কে বলুন।",
@@ -1393,7 +1393,7 @@ export const UI_BN: FullUiDictionary = {
     compareSchemes: "প্রকল্প তুলনা",
     applicationTracker: "আবেদন ট্র্যাকার",
     documentAssistant: "নথি সহায়ক",
-    voiceAiAssistant: "AI সহায়ক",
+    voiceAiAssistant: "সহায়ক",
     accessibilityMode: "সহজ ব্যবহার মোড",
     supportHeading: "স্বচ্ছতা ও সহায়তা",
     aboutLink: "আমাদের পরিচয়",
@@ -1487,7 +1487,7 @@ export const UI_BN: FullUiDictionary = {
     pathEligibility: "১. আমার প্রকল্প যোগ্যতা যাচাই করুন",
     pathEligibilityDesc:
       "আপনার পরিবারের উপযোগী সরকারি সুবিধা খুঁজতে সহজ প্রশ্নের উত্তর দিন।",
-    pathVoiceAi: "২. AI সহায়কের সাথে কথা বলুন",
+    pathVoiceAi: "২. সহায়কের সাথে কথা বলুন",
     pathVoiceAiDesc:
       "ইংরেজি, হিন্দি বা বাংলায় প্রশ্ন বলুন এবং নির্দেশিকা শুনুন।",
     pathSchemes: "৩. সমস্ত সরকারি প্রকল্প দেখুন",
