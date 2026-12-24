@@ -56,7 +56,10 @@ interface CategoryConfig {
   labelEn: string;
   labelHi: string;
   labelBn: string;
+  searchMode: "nearby" | "text";
   types: string[];
+  textQuery?: string;
+  includedType?: string;
   color: string;
   borderColor: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -68,6 +71,7 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
     labelEn: "Govt Offices",
     labelHi: "सरकारी कार्यालय",
     labelBn: "সরকারি অফিস",
+    searchMode: "nearby",
     types: ["local_government_office", "city_hall", "courthouse"],
     color: "#0F2744",
     borderColor: "#09182B",
@@ -75,29 +79,36 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
   },
   {
     key: "hospital",
-    labelEn: "Hospitals",
-    labelHi: "अस्पताल",
-    labelBn: "হাসপাতাল",
+    labelEn: "Govt Hospitals",
+    labelHi: "सरकारी अस्पताल",
+    labelBn: "সরকারি হাসপাতাল",
+    searchMode: "text",
     types: ["hospital"],
+    textQuery: "government hospital primary health centre",
+    includedType: "hospital",
     color: "#DC2626",
     borderColor: "#991B1B",
     icon: Stethoscope,
   },
   {
     key: "school",
-    labelEn: "Schools & Colleges",
-    labelHi: "स्कूल व कॉलेज",
-    labelBn: "স্কুল ও কলেজ",
+    labelEn: "Govt Schools",
+    labelHi: "सरकारी स्कूल",
+    labelBn: "সরকারি স্কুল",
+    searchMode: "text",
     types: ["school", "university"],
+    textQuery: "government school kendriya vidyalaya",
+    includedType: "school",
     color: "#059669",
     borderColor: "#065F46",
     icon: GraduationCap,
   },
   {
     key: "post_office",
-    labelEn: "Post Offices",
-    labelHi: "डाकघर",
-    labelBn: "ডাকঘর",
+    labelEn: "India Post Offices",
+    labelHi: "भारतीय डाकघर",
+    labelBn: "ভারতীয় ডাকঘর",
+    searchMode: "nearby",
     types: ["post_office"],
     color: "#D97706",
     borderColor: "#92400E",
@@ -108,6 +119,7 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
     labelEn: "Police Stations",
     labelHi: "पुलिस स्टेशन",
     labelBn: "থানা / পুলিশ",
+    searchMode: "nearby",
     types: ["police"],
     color: "#1D4ED8",
     borderColor: "#1E40AF",
@@ -115,15 +127,99 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
   },
   {
     key: "bank",
-    labelEn: "Banks",
-    labelHi: "बैंक",
-    labelBn: "ব্যাংক",
+    labelEn: "Govt / PSU Banks",
+    labelHi: "सरकारी बैंक",
+    labelBn: "সরকারি ব্যাংক",
+    searchMode: "text",
     types: ["bank"],
+    textQuery: "State Bank of India Punjab National Bank Bank of Baroda Canara Bank",
+    includedType: "bank",
     color: "#4F46E5",
     borderColor: "#3730A3",
     icon: Building2,
   },
 ];
+
+// Strip trailing directional hints like "near govt hospital" so private entities don't pass allowlists
+function normalizeNameForGovtCheck(rawName: string): string {
+  return rawName
+    .toLowerCase()
+    .replace(
+      /\b(near|opp\.?|opposite|behind|beside|next\s+to|adjacent\s+to|in\s+front\s+of|close\s+to)\s+.+$/i,
+      ""
+    )
+    .trim();
+}
+
+const PRIVATE_BLOCKLIST_BY_CATEGORY: Record<SearchableCategoryKey, RegExp> = {
+  govt_office:
+    /\b(advocate|lawyer|attorney|notary|chartered\s+accountant|tax\s+consultant|gst\s+consultant|xerox|photocopy|cyber\s+cafe|internet\s+cafe|printing\s+press|photo\s+studio|travel\s+agency|real\s+estate|property\s+dealer|insurance\s+agent|consultancy|private|pvt\.?\s*ltd|llp|bjp|tmc|congress|cpim|cpi\(m\)|aap\s+office|party\s+office|social\s+club|gym|fitness|salon|parlour|parlor|restaurant|hotel|pharmacy|medical\s+store|jewellers|motors|garage|coaching|tuition)\b/i,
+  hospital:
+    /\b(apollo|fortis|max\s+hospital|max\s+super|medanta|manipal|narayana\s+health|narayana\s+hospital|columbia\s+asia|aster|kokilaben|lilavati|hinduja|breach\s+candy|cloudnine|motherhood|rainbow\s+hospital|yashoda|kims|care\s+hospital|continental|ruby\s+hall|desun|medica|amri|peerless|woodlands|belle\s+vue|ck\s+birla|artemis|paras|jaypee|batra|bls|private|pvt\.?\s*ltd|nursing\s+home|polyclinic|diagnostic|pathology|scan\s+centre|scan\s+center|dental|eye\s+clinic|eye\s+care|skin\s+clinic|hair\s+clinic|cosmetic|ivf|fertility|homoeo|homeo\s+clinic|pharmacy|chemist|medical\s+store|medplus|1mg|wellness\s+clinic|ortho\s+clinic|physio|pet\s+clinic|veterinary\s+shop)\b/i,
+  school:
+    /\b(international\s+school|world\s+school|global\s+school|convent|mission\s+school|st\.?\s*(xavier|joseph|mary|thomas|paul|john|stephen|francis|michael|teresa|patrick|anne|peter|anthony|lawrence|augustine)|don\s+bosco|montessori|kids\s+play|play\s+school|preschool|pre-school|day\s*care|kidzee|eurokids|bachpan|podar|ryan\s+international|delhi\s+public\s+school|\bdps\b|amity|gd\s+goenka|birla\s+high|heritage\s+school|modern\s+high|south\s+point|la\s+martiniere|narayana\s+school|chaitanya|allen|aakash|fiitjee|byju|unacademy|coaching|tuition|tutorial|computer\s+centre|computer\s+center|pvt|private|foundation\s+school|academy|spoken\s+english|dance\s+school|music\s+school|driving\s+school)\b/i,
+  post_office:
+    /\b(dtdc|blue\s*dart|bluedart|delhivery|fedex|dhl|ekart|ecom\s+express|xpressbees|shadowfax|professional\s+courier|first\s+flight|trackon|tirupati|anjani|maruti\s+courier|overseas\s+courier|courier|cargo|logistics|packers|movers|pvt|private|parcel\s+shop|stationary|stationery|xerox|cyber)\b/i,
+  police:
+    /\b(private\s+security|security\s+service|security\s+agency|detective|uniform\s+shop|tailor|bazar|market|colony|quarter|park|bus\s+stop|auto\s+stand|crossing|chowk|club|restaurant|hotel|pharmacy)\b/i,
+  bank:
+    /\b(hdfc|icici|axis\s+bank|kotak|indusind|yes\s+bank|idfc|bandhan|federal\s+bank|rbl\s+bank|south\s+indian\s+bank|karur\s+vysya|city\s+union|dhanlaxmi|dcb\s+bank|csb\s+bank|karnataka\s+bank|equitas|au\s+small|ujjivan|jana\s+small|suryoday|utkarsh|esaf|fincare|capital\s+small|shivalik|unity\s+small|airtel\s+payments|paytm|fino|muthoot|manappuram|bajaj\s+finserv|shriram|mahindra\s+finance|aditya\s+birla|tata\s+capital|hsbc|citibank|citi\s+bank|standard\s+chartered|deutsche\s+bank|barclays|dbs\s+bank|e-?lobby|cdm\b|kiosk|csp\b|customer\s+service\s+point|bc\s+point|loan\s+agency|finserv|finance\s+ltd|nidhi|microfinance|private|\batm\b)\b/i,
+};
+
+const GOVT_ALLOWLIST_BY_CATEGORY: Record<SearchableCategoryKey, RegExp | null> =
+  {
+    // local_government_office / city_hall / courthouse are inherently govt types; rely primarily on blocklist + reject empty/generic private names
+    govt_office: null,
+    hospital:
+      /(government|govt\.?|gov\.|sub[\s-]?divisional|\bsdh\b|district\s+hospital|state\s+general|\bsgh\b|general\s+hospital|civil\s+hospital|sadar\s+hospital|medical\s+college|aiims|esic|esi\s+hospital|cghs|railway\s+hospital|army\s+hospital|military\s+hospital|command\s+hospital|cantonment|primary\s+health|\bphc\b|\bbphc\b|\buphc\b|community\s+health|\bchc\b|sub[\s-]?centre|health\s+(and|&)\s+wellness\s+centre|\bhwc\b|ayushman\s+arogya\s+mandir|rural\s+hospital|block\s+hospital|matrisadan|municipal\s+hospital|municipality\s+hospital|corporation\s+hospital|urban\s+health|safdarjung|rml\s+hospital|lnjp|pgimer|jipmer|nimhans|sskm|rg\s+kar|nrs\s+medical|chittaranjan\s+national|सरकारी|जिला\s*अस्पताल|सदर|सामुदायिक\s*स्वास्थ्य|प्राथमिक\s*स्वास्थ्य|সরকারি|জেলা\s*হাসপাতাল|মহকুমা|প্রাথমিক\s*স্বাস্থ্য|গ্রামীণ\s*হাসপাতাল)/i,
+    school:
+      /(government|govt\.?|g\.?h\.?s\.?s\.?|g\.?s\.?s\.?s\.?|g\.?m\.?s\.?|g\.?p\.?s\.?|kendriya\s+vidyalaya|\bk\.?\s*v\.?\b|jawahar\s+navodaya|navodaya\s+vidyalaya|\bjnv\b|sainik\s+school|army\s+public\s+school|air\s+force\s+school|railway\s+school|rajkiya|sarvodaya|pratibha\s+vikas|\bsose\b|rashtriya|zilla\s+parishad|zilla\s+school|zila\s+school|z\.?\s*p\.?\s*(high\s+)?school|municipal\s+(corp|corporation|high|primary|girls|boys)?\s*school|corporation\s+school|mcd\s+school|ndmc\s+school|bmc\s+school|kasturba\s+gandhi|\bkgbv\b|eklavya\s+model|\bemrs\b|ashram\s+shala|madhyamik\s+vidyalaya|prathmik\s+vidyalaya|uchch?\s+madhyamik|anganwadi|icds|free\s+primary|\bf\.?\s*p\.?\s*school\b|\bgsfp\b|govt\.?\s+sponsored|government[\s-]sponsored|state\s+university|central\s+university|national\s+institute|indian\s+institute|\biit\b|\bnit\b|\biim\b|polytechnic|industrial\s+training\s+institute|\biti\b|govt\.?\s+college|government\s+college|vidyalaya\s+samiti|sarva\s+shiksha|samagra\s+shiksha|सरकारी|राजकीय|केंद्रीय\s*विद्यालय|नवोदय|प्राथमिक\s*विद्यालय|माध्यमिक\s*विद्यालय|जिला\s*स्कूल|সরকারি|অবৈতনিক|প্রাথমিক\s*বিদ্যালয়|কেন্দ্রীয়\s*বিদ্যালয়|নবোদয়|জেলা\s*স্কুল|মহাবিদ্যালয়)/i,
+    post_office:
+      /(post\s*office|\bg\.?p\.?o\.?\b|\bs\.?p\.?o\.?\b|\bb\.?p\.?o\.?\b|\bh\.?p\.?o\.?\b|\bb\.o\.|\bs\.o\.|\bh\.o\.|sub\s+post|branch\s+post|head\s+post|india\s*post|postal|dak\s*ghar|dakghar|डाकघर|डाक|ডাকঘর|পোস্ট\s*অফিস|হెడ్\s*পোস্ট|সাব\s*পোস্ট|ব্রাঞ্চ\s*পোস্ট)/i,
+    police:
+      /(police|thana|kotwali|outpost|chowki|fari|\bgrp\b|\brpf\b|\bcrpf\b|\bbsf\b|\bcisf\b|\bssb\b|\bitbp\b|cyber\s+cell|traffic\s+guard|superintendent|sp\s+office|dsp\s+office|dcp\s+office|acp\s+office|sdpo|commissionerate|पुलिस|थाना|कोतवाली|পুলিশ|থানা|ফাঁড়ি)/i,
+    bank:
+      /(state\s+bank\s+of\s+india|\bsbi\b|punjab\s+national\s+bank|\bpnb\b|bank\s+of\s+baroda|\bbob\b|canara\s+bank|union\s+bank\s+of\s+india|bank\s+of\s+india|\bboi\b|indian\s+bank|central\s+bank\s+of\s+india|indian\s+overseas\s+bank|\biob\b|uco\s+bank|bank\s+of\s+maharashtra|punjab\s+(&|and)\s+sind\s+bank|india\s+post\s+payments\s+bank|\bippb\b|reserve\s+bank\s+of\s+india|\brbi\b|\bnabard\b|\bsidbi\b|bangiya\s+gramin|paschim\s+banga\s+gramin|uttarbanga\s+kshetriya|gramin\s+bank|grameena\s+bank|kshetriya\s+gramin|regional\s+rural\s+bank|state\s+co-?operative\s+bank|district\s+central\s+co-?operative|भारतीय\s*स्टेट\s*बैंक|पंजाब\s*नेशनल\s*बैंक|बैंक\s*ऑफ\s*बड़ौदा|ভারতীয়\s*স্টেট\s*ব্যাংক|পাঞ্জাব\s*ন্যাশনাল\s*ব্যাংক|বঙ্গীয়\s*গ্রামীণ)/i,
+  };
+
+function isStrictlyGovernmentFacility(
+  name: string,
+  category: SearchableCategoryKey
+): boolean {
+  const cleaned = normalizeNameForGovtCheck(name);
+  if (!cleaned) return false;
+
+  const blocklist = PRIVATE_BLOCKLIST_BY_CATEGORY[category];
+  if (blocklist.test(cleaned)) {
+    // Allow explicit "public school" only if it is Army/Air Force/Navy Public School
+    if (
+      category === "school" &&
+      /(army|air\s+force|navy|naval|kendriya|navodaya|sainik)/i.test(cleaned)
+    ) {
+      // pass through to allowlist check
+    } else {
+      return false;
+    }
+  }
+
+  // Explicitly block generic private "public school" labels unless defence/central govt school
+  if (
+    category === "school" &&
+    /\bpublic\s+school\b/i.test(cleaned) &&
+    !/(army|air\s+force|navy|naval|kendriya|navodaya|sainik|govt|government|rajkiya|sarvodaya)/i.test(
+      cleaned
+    )
+  ) {
+    return false;
+  }
+
+  const allowlist = GOVT_ALLOWLIST_BY_CATEGORY[category];
+  if (allowlist && !allowlist.test(cleaned)) {
+    return false;
+  }
+
+  return true;
+}
 
 const CATEGORY_CONFIG_BY_KEY: Record<SearchableCategoryKey, CategoryConfig> =
   FACILITY_CATEGORIES.reduce(
@@ -526,7 +622,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
   const activeCenterLng = center?.lng ?? null;
   const centerKey =
     activeCenterLat !== null && activeCenterLng !== null
-      ? `${activeCenterLat.toFixed(4)},${activeCenterLng.toFixed(4)},${Math.min(
+      ? `govt_only_v2|${activeCenterLat.toFixed(4)},${activeCenterLng.toFixed(4)},${Math.min(
           radiusMeters,
           MAX_RADIUS_METERS
         )},${apiLanguage}`
@@ -591,17 +687,45 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
       const failedCategories: SearchableCategoryKey[] = [];
       let hitQuota = false;
 
+      const latDelta = clampedRadius / 111320;
+      const lngDelta =
+        clampedRadius /
+        (111320 * Math.max(Math.cos((searchCenter.lat * Math.PI) / 180), 0.2));
+      const boundsLiteral: google.maps.LatLngBoundsLiteral = {
+        south: searchCenter.lat - latDelta,
+        north: searchCenter.lat + latDelta,
+        west: searchCenter.lng - lngDelta,
+        east: searchCenter.lng + lngDelta,
+      };
+
       const settled = await Promise.allSettled(
         FACILITY_CATEGORIES.map(async (cfg) => {
-          const request: google.maps.places.SearchNearbyRequest = {
-            fields: [
-              "id",
-              "displayName",
-              "location",
-              "formattedAddress",
-              "businessStatus",
-              "googleMapsURI",
-            ],
+          const fields = [
+            "id",
+            "displayName",
+            "location",
+            "formattedAddress",
+            "businessStatus",
+            "googleMapsURI",
+          ];
+
+          if (cfg.searchMode === "text" && cfg.textQuery) {
+            const textRequest: google.maps.places.SearchByTextRequest = {
+              textQuery: cfg.textQuery,
+              fields,
+              includedType: cfg.includedType,
+              locationRestriction: boundsLiteral,
+              maxResultCount: MAX_RESULTS_PER_CATEGORY,
+              language: apiLanguage,
+              region: "in",
+              internalUsageAttributionIds: [ATTRIBUTION_ID],
+            };
+            const { places } = await placesLib.Place.searchByText(textRequest);
+            return { key: cfg.key, places: places || [] };
+          }
+
+          const nearbyRequest: google.maps.places.SearchNearbyRequest = {
+            fields,
             locationRestriction: {
               center: searchCenter,
               radius: clampedRadius,
@@ -613,7 +737,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
             region: "in",
             internalUsageAttributionIds: [ATTRIBUTION_ID],
           };
-          const { places } = await placesLib.Place.searchNearby(request);
+          const { places } = await placesLib.Place.searchNearby(nearbyRequest);
           return { key: cfg.key, places: places || [] };
         })
       );
@@ -625,6 +749,10 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
           const mapped: FacilityItem[] = [];
           for (const place of res.value.places) {
             if (!place.location || !place.id) continue;
+            const rawName = (place.displayName || "").trim();
+            if (!rawName || !isStrictlyGovernmentFacility(rawName, cfgKey)) {
+              continue;
+            }
             const lat =
               typeof place.location.lat === "function"
                 ? place.location.lat()
@@ -636,9 +764,10 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
             if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
             const loc = { lat, lng };
             const dist = getDistanceMeters(searchCenter, loc);
+            if (dist > clampedRadius) continue;
             mapped.push({
               id: place.id,
-              name: place.displayName || getCategoryLabel(FACILITY_CATEGORIES[i]),
+              name: rawName,
               category: cfgKey,
               address: place.formattedAddress || "",
               location: loc,
@@ -650,7 +779,8 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
           mapped.sort((a, b) => a.distanceMeters - b.distanceMeters);
           byCategory[cfgKey] = mapped;
           cappedByCategory[cfgKey] =
-            res.value.places.length >= MAX_RESULTS_PER_CATEGORY;
+            res.value.places.length >= MAX_RESULTS_PER_CATEGORY &&
+            mapped.length >= MAX_RESULTS_PER_CATEGORY;
         } else {
           failedCategories.push(cfgKey);
           if (isQuotaError(res.reason)) {
@@ -971,9 +1101,9 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
           </h2>
           <p className="mt-2 text-sm sm:text-base text-slate-600 max-w-2xl">
             {pick(
-              "Use your location or search any town, city, or PIN code in India to see how many government offices, hospitals, schools, post offices, police stations, and banks are near you.",
-              "अपना स्थान साझा करें या किसी भी शहर, कस्बे या पिन कोड को खोजें ताकि आप देख सकें कि आपके आस-पास कितने सरकारी कार्यालय, अस्पताल, स्कूल, डाकघर, पुलिस स्टेशन और बैंक हैं।",
-              "আপনার অবস্থান ব্যবহার করুন অথবা যেকোনো শহর, এলাকা বা পিন কোড অনুসন্ধান করে দেখুন আপনার আশেপাশে কতগুলি সরকারি অফিস, হাসপাতাল, স্কুল, ডাকঘর, থানা ও ব্যাংক রয়েছে।"
+              "Use your location or search any town, city, or PIN code in India to count and locate government-only offices, hospitals, schools, India Post offices, police stations, and public-sector banks. Private entities are excluded.",
+              "अपना स्थान साझा करें या किसी भी शहर, कस्बे या पिन कोड को खोजें ताकि केवल सरकारी कार्यालय, सरकारी अस्पताल, सरकारी स्कूल, भारतीय डाकघर, पुलिस स्टेशन और सरकारी बैंक दिखें। निजी संस्थान शामिल नहीं हैं।",
+              "আপনার অবস্থান ব্যবহার করুন অথবা যেকোনো শহর, এলাকা বা পিন কোড অনুসন্ধান করে কেবলমাত্র সরকারি অফিস, সরকারি হাসপাতাল, সরকারি স্কুল, ভারতীয় ডাকঘর, থানা ও সরকারি ব্যাংক দেখুন। বেসরকারি প্রতিষ্ঠান বাদ দেওয়া হয়েছে।"
             )}
           </p>
         </div>
@@ -1272,6 +1402,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
             mapTypeControl={false}
             streetViewControl={false}
             fullscreenControl={true}
+            clickableIcons={false}
             internalUsageAttributionIds={[ATTRIBUTION_ID]}
             style={{ width: "100%", height: "100%" }}
           >
@@ -1547,9 +1678,9 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
 
       <p className="mt-3 text-[11px] text-slate-500">
         {pick(
-          "Powered by Google Maps live data. Verify official office timings, services, and eligibility on respective government portals before visiting.",
-          "Google Maps के लाइव डेटा द्वारा संचालित। विज़िट करने से पहले संबंधित सरकारी पोर्टल पर समय और पात्रता की पुष्टि करें।",
-          "Google Maps-এর লাইভ ডেটা দ্বারা পরিচালিত। যাওয়ার আগে সংশ্লিষ্ট সরকারি পোর্টালে অফিসের সময়সূচি ও যোগ্যতা যাচাই করে নিন।"
+          "Strict government-only filter active: private hospitals, private schools, private banks, and private couriers are excluded from all counts and pins. Powered by Google Maps live data — please verify official status and timings before visiting.",
+          "केवल सरकारी फ़िल्टर सक्रिय: निजी अस्पताल, निजी स्कूल, निजी बैंक और निजी कूरियर सभी परिणामों और पिन से हटा दिए गए हैं। Google Maps लाइव डेटा द्वारा संचालित — विज़िट से पहले आधिकारिक स्थिति और समय सत्यापित करें।",
+          "কেবল সরকারি ফিল্টার চালু রয়েছে: বেসরকারি হাসপাতাল, স্কুল, ব্যাংক ও কুরিয়ার সমস্ত সংখ্যা ও পিন থেকে বাদ দেওয়া হয়েছে। Google Maps লাইভ ডেটা দ্বারা পরিচালিত — যাওয়ার আগে সরকারি সময়সূচি যাচাই করুন।"
         )}
       </p>
     </section>
