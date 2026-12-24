@@ -10,19 +10,12 @@ import {
   ExternalLink,
   FileText,
   Landmark,
-  MapPin,
   Phone,
   RotateCcw,
   Search,
   Wallet,
 } from "lucide-react";
-import { INDIAN_STATES_AND_UTS, getDistrictsForState } from "@/lib/constants/geography";
 import { useTouchHighlight } from "@/lib/use-touch-highlight";
-import {
-  getSupportedLocalBodies,
-  mergePublicFacilities,
-  type PublicFacilityType,
-} from "@/lib/constants/location-explorer";
 import {
   PUBLIC_SERVICES,
   SERVICE_CATEGORIES,
@@ -30,16 +23,11 @@ import {
   type PublicServiceItem,
   type ServiceCategorySlug,
 } from "@/lib/constants/public-services";
-import type { ServiceCenter } from "@/lib/types";
-import { FacilityMapExplorer } from "@/components/FacilityMapExplorer";
 import { useApp } from "@/components/AppProvider";
-import type { AreaTypeFilter } from "@/lib/location-filtering";
 import {
-  localizeDistrictName,
   localizeOption,
   localizePublicService,
   localizeServiceCategory,
-  localizeServiceCenter,
   localizeStateName,
 } from "@/lib/locales/helpers";
 
@@ -47,11 +35,6 @@ interface ServiceDirectorySnapshot {
   q: string;
   category: "All" | ServiceCategorySlug;
   govLevel: "All" | "Central" | "State" | "Local";
-  facilityState: string;
-  facilityDistrict: string;
-  facilityBlock: string;
-  facilityArea: AreaTypeFilter;
-  facilitySearch: string;
 }
 
 const SERVICE_SYNONYMS: Record<string, string[]> = {
@@ -100,11 +83,7 @@ function matchesServiceSearch(service: PublicServiceItem, rawQuery: string): boo
   });
 }
 
-export function ServiceDirectoryClient({
-  initialCenters,
-}: {
-  initialCenters: ServiceCenter[];
-}) {
+export function ServiceDirectoryClient() {
   const { isClientHydrated, currentNavId, getEntryPageState, setEntryPageState, language } =
     useApp();
   const isHi = language === "hi";
@@ -120,11 +99,6 @@ export function ServiceDirectoryClient({
     [language]
   );
 
-  const localizedCenters = useMemo(
-    () => initialCenters.map((c) => localizeServiceCenter(c, language)),
-    [initialCenters, language]
-  );
-
   const initialSaved = isClientHydrated
     ? getEntryPageState<ServiceDirectorySnapshot>("services_v2")
     : null;
@@ -138,26 +112,6 @@ export function ServiceDirectoryClient({
   );
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
 
-  // Facility finder states
-  const [facilityState, setFacilityState] = useState(
-    () => initialSaved?.facilityState || "West Bengal"
-  );
-  const [facilityDistrict, setFacilityDistrict] = useState(
-    () => initialSaved?.facilityDistrict || "All"
-  );
-  const [facilityBlock, setFacilityBlock] = useState(
-    () => initialSaved?.facilityBlock || "All"
-  );
-  const [facilityArea, setFacilityArea] = useState<AreaTypeFilter>(
-    () => initialSaved?.facilityArea || "all"
-  );
-  const [facilitySearch, setFacilitySearch] = useState(
-    () => initialSaved?.facilitySearch || ""
-  );
-  const [facilityTypeHighlight, setFacilityTypeHighlight] = useState<
-    PublicFacilityType[] | null
-  >(null);
-
   useLayoutEffect(() => {
     const saved = getEntryPageState<ServiceDirectorySnapshot>("services_v2");
     if (!saved) return;
@@ -165,11 +119,6 @@ export function ServiceDirectoryClient({
       setQ(saved.q || "");
       setCategory(saved.category || "All");
       setGovLevel(saved.govLevel || "All");
-      setFacilityState(saved.facilityState || "West Bengal");
-      setFacilityDistrict(saved.facilityDistrict || "All");
-      setFacilityBlock(saved.facilityBlock || "All");
-      setFacilityArea(saved.facilityArea || "all");
-      setFacilitySearch(saved.facilitySearch || "");
     });
   }, [currentNavId, getEntryPageState]);
 
@@ -179,29 +128,8 @@ export function ServiceDirectoryClient({
       q,
       category,
       govLevel,
-      facilityState,
-      facilityDistrict,
-      facilityBlock,
-      facilityArea,
-      facilitySearch,
     });
-  }, [
-    isClientHydrated,
-    q,
-    category,
-    govLevel,
-    facilityState,
-    facilityDistrict,
-    facilityBlock,
-    facilityArea,
-    facilitySearch,
-    setEntryPageState,
-  ]);
-
-  const allFacilities = useMemo(
-    () => mergePublicFacilities(localizedCenters),
-    [localizedCenters]
-  );
+  }, [isClientHydrated, q, category, govLevel, setEntryPageState]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -219,58 +147,10 @@ export function ServiceDirectoryClient({
     });
   }, [localizedServices, category, govLevel, q]);
 
-  const searchedFacilities = useMemo(() => {
-    const fq = facilitySearch.trim().toLowerCase();
-    return allFacilities.filter((f) => {
-      if (
-        facilityTypeHighlight &&
-        facilityTypeHighlight.length > 0 &&
-        !facilityTypeHighlight.includes(f.facilityType)
-      ) {
-        return false;
-      }
-      if (!fq) return true;
-      const hay = `${f.name} ${f.facilityType} ${f.facilityTypeLabel} ${f.address} ${f.district} ${f.blockOrMunicipality || ""} ${f.state} ${f.sourceName} ${f.contactInfo} ${(f.services || []).join(" ")}`.toLowerCase();
-      if (hay.includes(fq)) return true;
-      // Preserve relevant nationwide official locators when searching generic facility keywords
-      if (f.isNationalLocator) {
-        const keywordMap: Record<PublicFacilityType, string[]> = {
-          school: ["school", "vidyalaya", "college", "education", "shiksha", "study"],
-          hospital: ["hospital", "health", "clinic", "medical", "phc", "chc", "doctor"],
-          service_centre: ["bsk", "csc", "seva", "centre", "center", "kendra", "service"],
-          govt_office: ["office", "bdo", "sdo", "dm", "collectorate", "block", "municipal", "govt", "government"],
-          employment_centre: ["job", "employment", "career", "exchange", "work", "skill"],
-          other: ["facility", "centre", "center", "office"],
-        };
-        const typeKeys = keywordMap[f.facilityType] || [];
-        return typeKeys.some((k) => fq.includes(k) || k.includes(fq));
-      }
-      return false;
-    });
-  }, [allFacilities, facilitySearch, facilityTypeHighlight]);
-
-  const districts = useMemo(
-    () => getDistrictsForState(facilityState),
-    [facilityState]
-  );
-
-  const localBodies = useMemo(
-    () => getSupportedLocalBodies(facilityState, facilityDistrict),
-    [facilityState, facilityDistrict]
-  );
-
   function toggleExpanded(id: string) {
     setExpandedIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
-  }
-
-  function handleJumpToFacility(types: PublicFacilityType[]) {
-    setFacilityTypeHighlight(types);
-    if (typeof document !== "undefined") {
-      const el = document.getElementById("nearest-facility-finder");
-      el?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
   }
 
   function handleResetServiceFilters() {
@@ -346,12 +226,6 @@ export function ServiceDirectoryClient({
                 ? "सत्यापित सरकारी अस्पताल, विद्यालय, बांग्ला सहायता केंद्र (BSK), सीएससी, रोजगार कार्यालय और नगरपालिका डेस्क।"
                 : "Verified brick-and-mortar Government Hospitals, Schools, BSKs, CSCs, Employment Exchanges, and Municipal Offices."}
             </p>
-            <a
-              href="#nearest-facility-finder"
-              className="inline-block font-semibold text-[#1D4ED8] hover:underline pt-0.5"
-            >
-              {isHi ? "नजदीकी सत्यापित केंद्र खोजें →" : "Find Nearest Verified Facility →"}
-            </a>
           </div>
 
           <div className="space-y-1">
@@ -713,15 +587,6 @@ export function ServiceDirectoryClient({
                           </>
                         )}
                       </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleJumpToFacility(svc.relatedFacilityTypes)}
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <MapPin className="h-3.5 w-3.5 text-[#1D4ED8]" aria-hidden="true" />
-                        <span>{isHi ? "नजदीकी केंद्र" : "Nearest Facility"}</span>
-                      </button>
                     </div>
 
                     {svc.officialPortalUrl ? (
@@ -745,140 +610,6 @@ export function ServiceDirectoryClient({
             })}
           </div>
         )}
-      </section>
-
-      {/* Nearest Verified Government Facility Finder */}
-      <section
-        id="nearest-facility-finder"
-        aria-labelledby="nearest-facility-heading"
-        className="space-y-4 pt-4 border-t border-slate-200"
-      >
-        <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2
-                id="nearest-facility-heading"
-                className="font-display text-xl font-bold text-[#0F2744]"
-              >
-                {isHi
-                  ? "नजदीकी सत्यापित सरकारी सुविधा केंद्र खोजें"
-                  : "Find Nearest Verified Government Facility"}
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-600">
-                {isHi
-                  ? "सत्यापित बांग्ला सहायता केंद्र, अस्पताल, विद्यालय, रोजगार कार्यालय और प्रशासनिक डेस्क खोजने के लिए अपना राज्य और जिला चुनें।"
-                  : "Select your State, District, and Block or Municipality (where mapped) to locate verified Bangla Sahayata Kendras, Hospitals, Schools, Employment Exchanges, and Offices."}
-              </p>
-            </div>
-
-            {facilityTypeHighlight && (
-              <button
-                type="button"
-                onClick={() => setFacilityTypeHighlight(null)}
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-              >
-                {isHi ? "सभी सुविधा प्रकार दिखाएं" : "Show All Facility Types"}
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <div className="lg:col-span-2 relative">
-              <Search
-                className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={facilitySearch}
-                onChange={(e) => setFacilitySearch(e.target.value)}
-                aria-label={isHi ? "नजदीकी केंद्र खोजें" : "Search nearest verified facility"}
-                placeholder={
-                  isHi
-                    ? "अस्पताल, बीएसके, सीएससी, रोजगार कार्यालय खोजें..."
-                    : "Search hospital, BSK, CSC, employment exchange..."
-                }
-                className="w-full min-h-[40px] rounded-lg border border-slate-200 pl-9 pr-3 py-2 text-xs focus:border-[#1D4ED8] focus:outline-none"
-              />
-            </div>
-
-            <select
-              aria-label={isHi ? "सुविधा राज्य" : "Facility state"}
-              value={facilityState}
-              onChange={(e) => {
-                setFacilityState(e.target.value);
-                setFacilityDistrict("All");
-                setFacilityBlock("All");
-              }}
-              className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
-            >
-              {INDIAN_STATES_AND_UTS.map((s) => (
-                <option key={s.code} value={s.name}>
-                  {localizeStateName(s.name, language)}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label={isHi ? "सुविधा जिला" : "Facility district"}
-              value={facilityDistrict}
-              onChange={(e) => {
-                setFacilityDistrict(e.target.value);
-                setFacilityBlock("All");
-              }}
-              className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none"
-            >
-              <option value="All">
-                {isHi ? `सभी जिले (${districts.length})` : `All Districts (${districts.length})`}
-              </option>
-              {districts.map((d) => (
-                <option key={d} value={d}>
-                  {localizeDistrictName(d, language)}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label={isHi ? "सुविधा प्रखंड या निकाय" : "Facility block or municipality"}
-              value={facilityBlock}
-              disabled={localBodies.length === 0}
-              onChange={(e) => setFacilityBlock(e.target.value)}
-              className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-[#0F2744] focus:border-[#1D4ED8] focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
-            >
-              {facilityDistrict === "All" ? (
-                <option value="All">{isHi ? "सभी प्रखंड / निकाय" : "All Blocks / ULBs"}</option>
-              ) : localBodies.length === 0 ? (
-                <option value="All">{isHi ? "अभी मैप नहीं हुआ" : "Not mapped yet"}</option>
-              ) : (
-                <>
-                  <option value="All">
-                    {isHi ? "सभी मैप किए गए प्रखंड / निकाय" : "All Mapped Blocks / ULBs"}
-                  </option>
-                  {localBodies.map((lb) => (
-                    <option key={lb.name} value={lb.name}>
-                      {localizeDistrictName(lb.name, language)}
-                    </option>
-                  ))}
-                </>
-              )}
-            </select>
-          </div>
-        </div>
-
-        <FacilityMapExplorer
-          facilities={searchedFacilities}
-          selectedState={facilityState}
-          selectedDistrict={facilityDistrict}
-          selectedBlock={facilityBlock}
-          areaType={facilityArea}
-          title={isHi ? "सत्यापित सार्वजनिक सुविधाएं एवं नागरिक सेवा केंद्र" : "Verified Public Facilities & Service Centres"}
-          onResetFilters={() => {
-            setFacilitySearch("");
-            setFacilityBlock("All");
-            setFacilityArea("all");
-            setFacilityTypeHighlight(null);
-          }}
-        />
       </section>
     </div>
   );
