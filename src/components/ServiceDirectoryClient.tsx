@@ -220,6 +220,7 @@ export function ServiceDirectoryClient({
   }, [localizedServices, category, govLevel, q]);
 
   const searchedFacilities = useMemo(() => {
+    const fq = facilitySearch.trim().toLowerCase();
     return allFacilities.filter((f) => {
       if (
         facilityTypeHighlight &&
@@ -228,10 +229,23 @@ export function ServiceDirectoryClient({
       ) {
         return false;
       }
-      const fq = facilitySearch.trim().toLowerCase();
       if (!fq) return true;
-      const hay = `${f.name} ${f.facilityTypeLabel} ${f.address} ${f.district} ${f.state} ${f.sourceName}`.toLowerCase();
-      return hay.includes(fq);
+      const hay = `${f.name} ${f.facilityType} ${f.facilityTypeLabel} ${f.address} ${f.district} ${f.blockOrMunicipality || ""} ${f.state} ${f.sourceName} ${f.contactInfo} ${(f.services || []).join(" ")}`.toLowerCase();
+      if (hay.includes(fq)) return true;
+      // Preserve relevant nationwide official locators when searching generic facility keywords
+      if (f.isNationalLocator) {
+        const keywordMap: Record<PublicFacilityType, string[]> = {
+          school: ["school", "vidyalaya", "college", "education", "shiksha", "study"],
+          hospital: ["hospital", "health", "clinic", "medical", "phc", "chc", "doctor"],
+          service_centre: ["bsk", "csc", "seva", "centre", "center", "kendra", "service"],
+          govt_office: ["office", "bdo", "sdo", "dm", "collectorate", "block", "municipal", "govt", "government"],
+          employment_centre: ["job", "employment", "career", "exchange", "work", "skill"],
+          other: ["facility", "centre", "center", "office"],
+        };
+        const typeKeys = keywordMap[f.facilityType] || [];
+        return typeKeys.some((k) => fq.includes(k) || k.includes(fq));
+      }
+      return false;
     });
   }, [allFacilities, facilitySearch, facilityTypeHighlight]);
 
@@ -858,6 +872,12 @@ export function ServiceDirectoryClient({
           selectedBlock={facilityBlock}
           areaType={facilityArea}
           title={isHi ? "सत्यापित सार्वजनिक सुविधाएं एवं नागरिक सेवा केंद्र" : "Verified Public Facilities & Service Centres"}
+          onResetFilters={() => {
+            setFacilitySearch("");
+            setFacilityBlock("All");
+            setFacilityArea("all");
+            setFacilityTypeHighlight(null);
+          }}
         />
       </section>
     </div>

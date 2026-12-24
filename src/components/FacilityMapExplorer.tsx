@@ -115,6 +115,7 @@ export function FacilityMapExplorer({
   selectedBlock = "All",
   areaType = "all",
   title,
+  onResetFilters,
 }: {
   facilities: PublicFacility[];
   selectedState: string;
@@ -122,6 +123,7 @@ export function FacilityMapExplorer({
   selectedBlock?: string;
   areaType?: AreaTypeFilter;
   title?: string;
+  onResetFilters?: () => void;
 }) {
   const { language } = useApp();
   const isHi = language === "hi";
@@ -301,9 +303,22 @@ export function FacilityMapExplorer({
           </p>
           <p className="text-xs text-slate-600 leading-relaxed">
             {isHi
-              ? "GovtConnect केवल पुष्टि किए गए स्रोतों वाले सत्यापित सरकारी अस्पतालों, विद्यालयों, कार्यालयों और सुविधा केंद्रों को ही प्रदर्शित करता है। नीचे दी गई आधिकारिक राष्ट्रीय लोकेटर निर्देशिकाओं का उपयोग करें।"
-              : `GovtConnect only displays verified public hospitals, schools, offices, and facilitation centres with confirmed sources—and never invents street addresses, opening hours, or availability. Use the official national locator directories below to find authorized centres in ${locationLabel}.`}
+              ? "GovtConnect केवल पुष्टि किए गए स्रोतों वाले सत्यापित सरकारी अस्पतालों, विद्यालयों, कार्यालयों और सुविधा केंद्रों को ही प्रदर्शित करता है।"
+              : `GovtConnect only displays verified public hospitals, schools, offices, and facilitation centres with confirmed sources—and never invents street addresses, opening hours, or availability.${
+                  nationalLocators.length > 0
+                    ? ` Use the official national locator directories below to find authorized centres in ${locationLabel}.`
+                    : " Try clearing your search filter or switching to All Blocks / ULBs to view mapped centres and official locators."
+                }`}
           </p>
+          {onResetFilters && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="mt-1 inline-flex min-h-[36px] items-center rounded-lg bg-[#0F2744] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors cursor-pointer"
+            >
+              {isHi ? "फ़िल्टर रीसेट करें" : "Reset Search & Show All Facilities"}
+            </button>
+          )}
         </div>
       ) : viewMode === "map" ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
@@ -437,7 +452,7 @@ export function FacilityMapExplorer({
                     onClick={() => setSelectedFacilityId(fac.id)}
                     className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer max-w-[210px] truncate ${
                       isSelected
-                        ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1D4ED8] font-semibold"
+                        ? "border-[#0F2744] bg-[#0F2744] text-white font-semibold"
                         : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                   >
@@ -497,44 +512,46 @@ export function FacilityMapExplorer({
                       <span>{isHi ? "कार्य समय" : "Working Hours"}</span>
                     </dt>
                     <dd className="mt-0.5 text-slate-700 font-medium">
-                      {activeFacility.workingHours}
+                      {activeFacility.workingHours || activeFacility.openingHours}
                     </dd>
                   </div>
 
-                  {activeFacility.helpline && (
+                  {(activeFacility.helpline || activeFacility.contactInfo) && (
                     <div>
                       <dt className="font-medium text-slate-500 flex items-center gap-1.5">
                         <Phone className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                         <span>{isHi ? "हेल्पलाइन / संपर्क" : "Helpline / Contact"}</span>
                       </dt>
                       <dd className="mt-0.5 text-slate-700 font-mono font-semibold">
-                        {activeFacility.helpline}
+                        {activeFacility.helpline || activeFacility.contactInfo}
+                      </dd>
+                    </div>
+                  )}
+
+                  {(activeFacility.services || []).length > 0 && (
+                    <div>
+                      <dt className="font-medium text-slate-500">
+                        {isHi ? "उपलब्ध सेवाएं" : "Services Offered"}
+                      </dt>
+                      <dd className="mt-1 flex flex-wrap gap-1">
+                        {(activeFacility.services || []).map((svc, i) => (
+                          <span
+                            key={i}
+                            className="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700"
+                          >
+                            {svc}
+                          </span>
+                        ))}
                       </dd>
                     </div>
                   )}
 
                   <div>
                     <dt className="font-medium text-slate-500">
-                      {isHi ? "उपलब्ध सेवाएं" : "Services Offered"}
-                    </dt>
-                    <dd className="mt-1 flex flex-wrap gap-1">
-                      {(activeFacility.services || []).map((svc, i) => (
-                        <span
-                          key={i}
-                          className="rounded bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700"
-                        >
-                          {svc}
-                        </span>
-                      ))}
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt className="font-medium text-slate-500">
-                      {isHi ? "नागरिक सलाह" : "Citizen Advisory"}
+                      {isHi ? "स्रोत / विवरण" : "Official Source"}
                     </dt>
                     <dd className="mt-0.5 text-slate-600 leading-relaxed">
-                      {activeFacility.eligibilityOrNote}
+                      {activeFacility.eligibilityOrNote || activeFacility.sourceName}
                     </dd>
                   </div>
                 </dl>
@@ -545,9 +562,9 @@ export function FacilityMapExplorer({
               </p>
             )}
 
-            {activeFacility?.officialPortal && (
+            {(activeFacility?.officialPortal || activeFacility?.sourceUrl) && (
               <a
-                href={activeFacility.officialPortal}
+                href={activeFacility.officialPortal || activeFacility.sourceUrl || undefined}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="min-h-[40px] inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors"
@@ -594,32 +611,38 @@ export function FacilityMapExplorer({
 
                 <p className="text-xs text-slate-600 flex items-center gap-1.5">
                   <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" aria-hidden="true" />
-                  <span>{fac.workingHours}</span>
+                  <span>{fac.workingHours || fac.openingHours}</span>
                 </p>
 
-                <div className="flex flex-wrap gap-1 pt-1">
-                  {(fac.services || []).slice(0, 3).map((s, i) => (
-                    <span
-                      key={i}
-                      className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700"
-                    >
-                      {s}
-                    </span>
-                  ))}
-                  {(fac.services || []).length > 3 && (
-                    <span className="text-[10px] text-slate-500 self-center">
-                      +{(fac.services || []).length - 3} {isHi ? "और" : "more"}
-                    </span>
-                  )}
-                </div>
+                {(fac.services || []).length > 0 ? (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {(fac.services || []).slice(0, 3).map((s, i) => (
+                      <span
+                        key={i}
+                        className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-700"
+                      >
+                        {s}
+                      </span>
+                    ))}
+                    {(fac.services || []).length > 3 && (
+                      <span className="text-[10px] text-slate-500 self-center">
+                        +{(fac.services || []).length - 3} {isHi ? "और" : "more"}
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500 pt-1">
+                    {fac.eligibilityOrNote || fac.sourceName}
+                  </p>
+                )}
               </div>
 
-              {fac.officialPortal && (
+              {(fac.officialPortal || fac.sourceUrl) && (
                 <a
-                  href={fac.officialPortal}
+                  href={fac.officialPortal || fac.sourceUrl || undefined}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-[#0F2744] hover:border-blue-300 hover:text-[#1D4ED8] transition-colors"
+                  className="min-h-[34px] inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#0F2744] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white transition-colors"
                 >
                   <span>{isHi ? "आधिकारिक स्रोत" : "Official Source"}</span>
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -642,18 +665,18 @@ export function FacilityMapExplorer({
             {nationalLocators.map((loc) => (
               <a
                 key={loc.id}
-                href={loc.officialPortal || "#"}
+                href={loc.officialPortal || loc.sourceUrl || "#"}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-lg border border-slate-200 bg-white p-3 hover:border-blue-300 transition-colors flex items-start justify-between gap-2 text-xs"
+                className="rounded-lg border border-slate-200 bg-white p-3 hover:border-[#0F2744] transition-colors flex items-start justify-between gap-2 text-xs"
               >
                 <div>
                   <p className="font-semibold text-[#0F2744]">{loc.name}</p>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    {loc.eligibilityOrNote}
+                    {loc.eligibilityOrNote || loc.address}
                   </p>
                 </div>
-                <ExternalLink className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
+                <ExternalLink className="h-3.5 w-3.5 text-[#0F2744] shrink-0 mt-0.5" aria-hidden="true" />
               </a>
             ))}
           </div>
