@@ -11,7 +11,6 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
-  ExternalLink,
   FileCheck2,
   GraduationCap,
   HeartHandshake,
@@ -28,11 +27,8 @@ import { HeroIllustration } from "@/components/HeroIllustration";
 import { LifeStageDiscoverySection } from "@/components/LifeStageDiscoverySection";
 import { StateDiscoverySection } from "@/components/StateDiscoverySection";
 import { WhatIsGovtConnectSection } from "@/components/WhatIsGovtConnectSection";
-import {
-  localizeOption,
-  localizeScheme,
-  localizeStateName,
-} from "@/lib/locales/helpers";
+import { NearbyFacilitiesFinder } from "@/components/NearbyFacilitiesFinder";
+import { localizeScheme, localizeStateName } from "@/lib/locales/helpers";
 import { evaluateSchemeSearch } from "@/lib/scheme-search";
 import { useTouchHighlight } from "@/lib/use-touch-highlight";
 
@@ -192,10 +188,12 @@ export function HomePageClient({
   schemes,
   serviceCenters,
   categoryCounts,
+  googleMapsApiKey = "",
 }: {
   schemes: Scheme[];
   serviceCenters: ServiceCenter[];
   categoryCounts?: Record<string, number>;
+  googleMapsApiKey?: string;
 }) {
   const router = useRouter();
   const { t, ui, language } = useApp();
@@ -215,29 +213,6 @@ export function HomePageClient({
       .slice(0, 5)
       .map((x) => localizeScheme(x.scheme, language));
   }, [query, schemes, language]);
-
-  const featuredSchemes = useMemo(() => {
-    return [...schemes]
-      .filter((s) => s.verification_status !== "unverified" && s.official_url)
-      .sort((a, b) => {
-        if (
-          a.verification_status === "verified_official" &&
-          b.verification_status !== "verified_official"
-        ) {
-          return -1;
-        }
-        if (
-          b.verification_status === "verified_official" &&
-          a.verification_status !== "verified_official"
-        ) {
-          return 1;
-        }
-        return (b.last_verified_date || "").localeCompare(
-          a.last_verified_date || ""
-        );
-      })
-      .slice(0, 6);
-  }, [schemes]);
 
   const recentlyVerified = useMemo(() => {
     return [...schemes]
@@ -618,161 +593,8 @@ export function HomePageClient({
         </div>
       </section>
 
-      {/* 4. FEATURED GOVERNMENT SCHEMES */}
-      <section
-        aria-labelledby="featured-schemes-heading"
-        className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8"
-      >
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-          <div>
-            <h2
-              id="featured-schemes-heading"
-              className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F2744]"
-            >
-              {t.sections.featuredTitle}
-            </h2>
-            <p className="mt-2 text-sm sm:text-base text-slate-600 max-w-2xl">
-              {t.sections.featuredSubtitle}
-            </p>
-          </div>
-          <Link
-            href="/schemes"
-            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-[#0F2744] hover:bg-slate-50 whitespace-nowrap shrink-0"
-          >
-            {t.hero.secondaryCta}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {featuredSchemes.map((rawScheme) => {
-            const scheme = localizeScheme(rawScheme, language);
-            const statusLabel =
-              rawScheme.verification_status === "verified_official"
-                ? ui.common.verifiedReference
-                : ui.common.demoSample;
-            const levelLabel = localizeOption(
-              "governmentLevel",
-              rawScheme.government_level,
-              language
-            );
-            const stateLabel = localizeStateName(
-              rawScheme.state_coverage,
-              language
-            );
-
-            const featuredTouchKey = `featured:${scheme.scheme_id}`;
-            const featuredTouched = isTouched(featuredTouchKey);
-
-            return (
-              <article
-                key={scheme.scheme_id}
-                {...getTouchProps(featuredTouchKey)}
-                className={`flex flex-col justify-between rounded-xl border bg-white p-6 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-100 ease-out will-change-transform motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.01] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.01] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/25 ${
-                  featuredTouched
-                    ? "relative z-10 -translate-y-1.5 scale-[1.015] border-[#1D4ED8] ring-2 ring-[#1D4ED8]/35 shadow-lg shadow-blue-900/15"
-                    : "border-slate-200"
-                }`}
-              >
-                <div className="space-y-3">
-                  {/* Quiet 1-line unboxed metadata */}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-                    <span className="font-medium text-[#1D4ED8]">
-                      {statusLabel}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span>{levelLabel}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{stateLabel}</span>
-                  </div>
-
-                  {/* Scheme Name */}
-                  <h3 className="text-lg font-bold text-[#0F2744] leading-snug">
-                    <Link
-                      href={`/schemes/${scheme.slug}`}
-                      className="hover:text-[#1D4ED8] transition-colors"
-                    >
-                      {scheme.name}
-                    </Link>
-                  </h3>
-
-                  {/* Department */}
-                  <p className="text-xs font-medium text-slate-600">
-                    {scheme.department}
-                  </p>
-
-                  {/* Structured details list */}
-                  <dl className="space-y-2 border-t border-slate-100 pt-3 text-xs sm:text-sm">
-                    <div>
-                      <dt className="text-xs font-semibold text-slate-500">
-                        {pick("Benefit summary", "लाभ सारांश", "সুবিধার সারসংক্ষেপ")}
-                      </dt>
-                      <dd className="text-slate-800 mt-0.5 leading-snug">
-                        {scheme.financial_assistance}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs font-semibold text-slate-500">
-                        {pick("Eligible audience", "पात्र लाभार्थी", "যোগ্য উপভোক্তা")}
-                      </dt>
-                      <dd className="text-slate-700 mt-0.5">
-                        {scheme.target_beneficiaries.join(", ")}
-                      </dd>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3 pt-1">
-                      <div>
-                        <dt className="text-xs font-semibold text-slate-500">
-                          {pick("State coverage", "राज्य कवरेज", "রাজ্য পরিধি")}
-                        </dt>
-                        <dd className="text-slate-700 mt-0.5">{stateLabel}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs font-semibold text-slate-500">
-                          {pick("Official source", "आधिकारिक स्रोत", "সরকারি উৎস")}
-                        </dt>
-                        <dd className="text-slate-700 mt-0.5 truncate">
-                          {scheme.official_url ? (
-                            <a
-                              href={scheme.official_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline"
-                            >
-                              {new URL(scheme.official_url).hostname.replace(
-                                /^www\./,
-                                ""
-                              )}
-                              <ExternalLink
-                                className="h-3 w-3 shrink-0"
-                                aria-hidden="true"
-                              />
-                            </a>
-                          ) : (
-                            scheme.official_source
-                          )}
-                        </dd>
-                      </div>
-                    </div>
-                  </dl>
-                </div>
-
-                <div className="mt-5 border-t border-slate-100 pt-4 flex items-center justify-between gap-3">
-                  <span className="font-mono text-xs text-slate-500 tabular-nums">
-                    {scheme.scheme_id}
-                  </span>
-                  <Link
-                    href={`/schemes/${scheme.slug}`}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap"
-                  >
-                    {ui.common.viewDetails}
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      </section>
+      {/* 4. NEARBY GOVERNMENT FACILITIES FINDER */}
+      <NearbyFacilitiesFinder apiKey={googleMapsApiKey} />
 
       {/* 5. STATE-BASED DISCOVERY */}
       <div className="border-t border-slate-200 bg-[#F7FAFC]">

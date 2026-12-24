@@ -1,0 +1,1597 @@
+"use client";
+
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  APIProvider,
+  AdvancedMarker,
+  InfoWindow,
+  Map,
+  Pin,
+  useAdvancedMarkerRef,
+  useMap,
+  useMapsLibrary,
+} from "@vis.gl/react-google-maps";
+import {
+  Building2,
+  Crosshair,
+  ExternalLink,
+  GraduationCap,
+  Landmark,
+  Loader2,
+  Mail,
+  MapPin,
+  RotateCcw,
+  Search,
+  Shield,
+  Stethoscope,
+  X,
+} from "lucide-react";
+import { useApp } from "@/components/AppProvider";
+
+const ATTRIBUTION_ID = "gmp_mcp_codeassist_v1_aistudio";
+const DEFAULT_INDIA_CENTER = { lat: 22.9734, lng: 78.6569 };
+const DEFAULT_INDIA_ZOOM = 5;
+const MAX_RESULTS_PER_CATEGORY = 20;
+const MAX_RADIUS_METERS = 50000;
+
+export type FacilityCategoryKey =
+  | "all"
+  | "govt_office"
+  | "hospital"
+  | "school"
+  | "post_office"
+  | "police"
+  | "bank";
+
+type SearchableCategoryKey = Exclude<FacilityCategoryKey, "all">;
+
+interface CategoryConfig {
+  key: SearchableCategoryKey;
+  labelEn: string;
+  labelHi: string;
+  labelBn: string;
+  types: string[];
+  color: string;
+  borderColor: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const FACILITY_CATEGORIES: CategoryConfig[] = [
+  {
+    key: "govt_office",
+    labelEn: "Govt Offices",
+    labelHi: "सरकारी कार्यालय",
+    labelBn: "সরকারি অফিস",
+    types: ["local_government_office", "city_hall", "courthouse"],
+    color: "#0F2744",
+    borderColor: "#09182B",
+    icon: Landmark,
+  },
+  {
+    key: "hospital",
+    labelEn: "Hospitals",
+    labelHi: "अस्पताल",
+    labelBn: "হাসপাতাল",
+    types: ["hospital"],
+    color: "#DC2626",
+    borderColor: "#991B1B",
+    icon: Stethoscope,
+  },
+  {
+    key: "school",
+    labelEn: "Schools & Colleges",
+    labelHi: "स्कूल व कॉलेज",
+    labelBn: "স্কুল ও কলেজ",
+    types: ["school", "university"],
+    color: "#059669",
+    borderColor: "#065F46",
+    icon: GraduationCap,
+  },
+  {
+    key: "post_office",
+    labelEn: "Post Offices",
+    labelHi: "डाकघर",
+    labelBn: "ডাকঘর",
+    types: ["post_office"],
+    color: "#D97706",
+    borderColor: "#92400E",
+    icon: Mail,
+  },
+  {
+    key: "police",
+    labelEn: "Police Stations",
+    labelHi: "पुलिस स्टेशन",
+    labelBn: "থানা / পুলিশ",
+    types: ["police"],
+    color: "#1D4ED8",
+    borderColor: "#1E40AF",
+    icon: Shield,
+  },
+  {
+    key: "bank",
+    labelEn: "Banks",
+    labelHi: "बैंक",
+    labelBn: "ব্যাংক",
+    types: ["bank"],
+    color: "#4F46E5",
+    borderColor: "#3730A3",
+    icon: Building2,
+  },
+];
+
+const CATEGORY_CONFIG_BY_KEY: Record<SearchableCategoryKey, CategoryConfig> =
+  FACILITY_CATEGORIES.reduce(
+    (acc, item) => {
+      acc[item.key] = item;
+      return acc;
+    },
+    {} as Record<SearchableCategoryKey, CategoryConfig>
+  );
+
+const RADIUS_OPTIONS = [
+  { meters: 1000, label: "1 km" },
+  { meters: 2000, label: "2 km" },
+  { meters: 5000, label: "5 km" },
+  { meters: 10000, label: "10 km" },
+  { meters: 25000, label: "25 km" },
+];
+
+interface LatLngPoint {
+  lat: number;
+  lng: number;
+}
+
+interface FacilityItem {
+  id: string;
+  name: string;
+  category: SearchableCategoryKey;
+  address: string;
+  location: LatLngPoint;
+  distanceMeters: number;
+  businessStatus: string | null;
+  googleMapsURI: string | null;
+}
+
+interface CachedSearchResult {
+  byCategory: Record<SearchableCategoryKey, FacilityItem[]>;
+  cappedByCategory: Record<SearchableCategoryKey, boolean>;
+  failedCategories: SearchableCategoryKey[];
+}
+
+function isQuotaError(err: unknown): boolean {
+  if (!err) return false;
+  const text =
+    err instanceof Error
+      ? `${err.name} ${err.message}`
+      : typeof err === "object"
+      ? JSON.stringify(err)
+      : String(err);
+  return /429|RESOURCE_EXHAUSTED|OVER_QUERY_LIMIT|QuotaExceededError|OverQuotaMapError/i.test(
+    text
+  );
+}
+
+function emitQuotaExceeded() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("gmp-quota-exceeded"));
+  }
+}
+
+function getDistanceMeters(a: LatLngPoint, b: LatLngPoint): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const lat1 = toRad(a.lat);
+  const lat2 = toRad(b.lat);
+  const sinDLat = Math.sin(dLat / 2);
+  const sinDLng = Math.sin(dLng / 2);
+  const h =
+    sinDLat * sinDLat +
+    Math.cos(lat1) * Math.cos(lat2) * sinDLng * sinDLng;
+  return 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+function formatDistance(meters: number): string {
+  if (meters < 1000) {
+    return `${Math.round(meters)} m`;
+  }
+  return `${(meters / 1000).toFixed(1)} km`;
+}
+
+function formatBusinessStatus(
+  status: string | null,
+  pick: (en: string, hi: string, bn: string) => string
+): { label: string; toneClass: string } | null {
+  if (!status) return null;
+  if (status === "OPERATIONAL") {
+    return {
+      label: pick("Operational", "संचालित", "চালু"),
+      toneClass: "text-emerald-700",
+    };
+  }
+  if (status === "CLOSED_TEMPORARILY") {
+    return {
+      label: pick("Temporarily closed", "अस्थायी रूप से बंद", "সাময়িকভাবে বন্ধ"),
+      toneClass: "text-amber-700",
+    };
+  }
+  if (status === "CLOSED_PERMANENTLY") {
+    return {
+      label: pick("Permanently closed", "स्थायी रूप से बंद", "স্থায়ীভাবে বন্ধ"),
+      toneClass: "text-red-700",
+    };
+  }
+  return null;
+}
+
+function RadiusCircle({
+  center,
+  radiusMeters,
+}: {
+  center: LatLngPoint | null;
+  radiusMeters: number;
+}) {
+  const map = useMap();
+  const circleRef = useRef<google.maps.Circle | null>(null);
+  const centerLat = center?.lat ?? null;
+  const centerLng = center?.lng ?? null;
+
+  useEffect(() => {
+    if (!map || centerLat === null || centerLng === null) {
+      if (circleRef.current) {
+        circleRef.current.setMap(null);
+        circleRef.current = null;
+      }
+      return;
+    }
+
+    const point = { lat: centerLat, lng: centerLng };
+    if (!circleRef.current) {
+      circleRef.current = new google.maps.Circle({
+        map,
+        center: point,
+        radius: radiusMeters,
+        strokeColor: "#0F2744",
+        strokeOpacity: 0.45,
+        strokeWeight: 1.5,
+        fillColor: "#1D4ED8",
+        fillOpacity: 0.08,
+        clickable: false,
+      });
+    } else {
+      circleRef.current.setMap(map);
+      circleRef.current.setCenter(point);
+      circleRef.current.setRadius(radiusMeters);
+    }
+
+    return () => {
+      if (circleRef.current) {
+        circleRef.current.setMap(null);
+        circleRef.current = null;
+      }
+    };
+  }, [map, centerLat, centerLng, radiusMeters]);
+
+  return null;
+}
+
+function MapViewportController({
+  center,
+  radiusMeters,
+  selectedFacility,
+  fitVersion,
+}: {
+  center: LatLngPoint | null;
+  radiusMeters: number;
+  selectedFacility: FacilityItem | null;
+  fitVersion: number;
+}) {
+  const map = useMap();
+  const coreLib = useMapsLibrary("core");
+  const lastFitVersionRef = useRef(-1);
+  const centerLat = center?.lat ?? null;
+  const centerLng = center?.lng ?? null;
+  const selLat = selectedFacility?.location.lat ?? null;
+  const selLng = selectedFacility?.location.lng ?? null;
+  const selId = selectedFacility?.id ?? null;
+
+  useEffect(() => {
+    if (!map) return;
+    if (centerLat === null || centerLng === null) {
+      map.panTo(DEFAULT_INDIA_CENTER);
+      map.setZoom(DEFAULT_INDIA_ZOOM);
+      return;
+    }
+    if (lastFitVersionRef.current === fitVersion) return;
+    lastFitVersionRef.current = fitVersion;
+
+    if (coreLib?.LatLngBounds) {
+      const latDelta = radiusMeters / 111320;
+      const lngDelta =
+        radiusMeters /
+        (111320 * Math.max(Math.cos((centerLat * Math.PI) / 180), 0.2));
+      const bounds = new coreLib.LatLngBounds(
+        { lat: centerLat - latDelta, lng: centerLng - lngDelta },
+        { lat: centerLat + latDelta, lng: centerLng + lngDelta }
+      );
+      map.fitBounds(bounds, 36);
+    } else {
+      map.panTo({ lat: centerLat, lng: centerLng });
+      map.setZoom(radiusMeters <= 2000 ? 14 : radiusMeters <= 5000 ? 13 : 11);
+    }
+  }, [map, coreLib, centerLat, centerLng, radiusMeters, fitVersion]);
+
+  useEffect(() => {
+    if (!map || !selId || selLat === null || selLng === null) return;
+    map.panTo({ lat: selLat, lng: selLng });
+    const currentZoom = map.getZoom() ?? 13;
+    if (currentZoom < 14) {
+      map.setZoom(14);
+    }
+  }, [map, selId, selLat, selLng]);
+
+  return null;
+}
+
+function FacilityMarker({
+  facility,
+  categoryLabel,
+  isSelected,
+  onSelect,
+  onClose,
+  pick,
+}: {
+  facility: FacilityItem;
+  categoryLabel: string;
+  isSelected: boolean;
+  onSelect: (facility: FacilityItem) => void;
+  onClose: () => void;
+  pick: (en: string, hi: string, bn: string) => string;
+}) {
+  const [markerRef, marker] = useAdvancedMarkerRef();
+  const cfg = CATEGORY_CONFIG_BY_KEY[facility.category];
+  const statusInfo = formatBusinessStatus(facility.businessStatus, pick);
+
+  return (
+    <>
+      <AdvancedMarker
+        ref={markerRef}
+        position={facility.location}
+        title={facility.name}
+        zIndex={isSelected ? 50 : 10}
+        onClick={() => onSelect(facility)}
+      >
+        <Pin
+          background={cfg.color}
+          borderColor={cfg.borderColor}
+          glyphColor="#FFFFFF"
+          scale={isSelected ? 1.2 : 0.95}
+        />
+      </AdvancedMarker>
+      {isSelected && marker && (
+        <InfoWindow
+          anchor={marker}
+          maxWidth={270}
+          onCloseClick={onClose}
+        >
+          <div className="space-y-1.5 text-[#0F2744] pr-1">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+              <span
+                className="inline-block h-2 w-2 rounded-full shrink-0"
+                style={{ backgroundColor: cfg.color }}
+                aria-hidden="true"
+              />
+              <span style={{ color: cfg.color }}>{categoryLabel}</span>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span className="text-slate-600 tabular-nums">
+                {formatDistance(facility.distanceMeters)}
+              </span>
+            </div>
+            <p className="text-sm font-bold leading-snug text-[#0F2744]">
+              {facility.name}
+            </p>
+            {facility.address && (
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {facility.address}
+              </p>
+            )}
+            {statusInfo && (
+              <p className={`text-[11px] font-medium ${statusInfo.toneClass}`}>
+                {statusInfo.label}
+              </p>
+            )}
+            {facility.googleMapsURI && (
+              <a
+                href={facility.googleMapsURI}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 pt-1 text-xs font-semibold text-[#1D4ED8] hover:underline"
+              >
+                {pick(
+                  "Open in Google Maps",
+                  "Google Maps में खोलें",
+                  "Google Maps-এ খুলুন"
+                )}
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        </InfoWindow>
+      )}
+    </>
+  );
+}
+
+interface FinderInnerProps {
+  apiLanguage: string;
+}
+
+function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
+  const { language } = useApp();
+  const pick = useCallback(
+    (en: string, hi: string, bn: string) =>
+      language === "hi" ? hi : language === "bn" ? bn : en,
+    [language]
+  );
+
+  const placesLib = useMapsLibrary("places");
+
+  const [center, setCenter] = useState<LatLngPoint | null>(null);
+  const [locationLabel, setLocationLabel] = useState<string>("");
+  const [radiusMeters, setRadiusMeters] = useState<number>(5000);
+  const [activeCategory, setActiveCategory] =
+    useState<FacilityCategoryKey>("all");
+  const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(
+    null
+  );
+  const [fitVersion, setFitVersion] = useState(0);
+
+  const [searchInput, setSearchInput] = useState("");
+  const [suggestions, setSuggestions] = useState<
+    google.maps.places.AutocompleteSuggestion[]
+  >([]);
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [searchingLocation, setSearchingLocation] = useState(false);
+  const [geolocating, setGeolocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+
+  const [loadingFacilities, setLoadingFacilities] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [results, setResults] = useState<CachedSearchResult | null>(null);
+
+  const sessionTokenRef =
+    useRef<google.maps.places.AutocompleteSessionToken | null>(null);
+  const lastAutocompleteKeyRef = useRef<string>("");
+  const lastFetchedKeyRef = useRef<string>("");
+  const inFlightRef = useRef<{
+    key: string;
+    promise: Promise<void>;
+  } | null>(null);
+  const cacheRef = useRef<Record<string, CachedSearchResult>>({});
+  const listContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const getCategoryLabel = useCallback(
+    (cfg: CategoryConfig) => pick(cfg.labelEn, cfg.labelHi, cfg.labelBn),
+    [pick]
+  );
+
+  // Debounced Places API (New) Autocomplete suggestions
+  useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (!placesLib || trimmed.length < 2) {
+      return;
+    }
+    const key = `${trimmed.toLowerCase()}|${apiLanguage}`;
+    if (lastAutocompleteKeyRef.current === key) return;
+
+    const timer = window.setTimeout(async () => {
+      try {
+        if (!sessionTokenRef.current) {
+          sessionTokenRef.current = new placesLib.AutocompleteSessionToken();
+        }
+        const { suggestions: nextSuggestions } =
+          await placesLib.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+            input: trimmed,
+            includedRegionCodes: ["in"],
+            language: apiLanguage,
+            region: "in",
+            sessionToken: sessionTokenRef.current,
+          });
+        lastAutocompleteKeyRef.current = key;
+        setSuggestions(nextSuggestions.slice(0, 5));
+        setSuggestionsOpen(true);
+      } catch (err) {
+        lastAutocompleteKeyRef.current = key;
+        if (isQuotaError(err)) {
+          emitQuotaExceeded();
+        }
+        setSuggestions([]);
+      }
+    }, 320);
+
+    return () => window.clearTimeout(timer);
+  }, [placesLib, searchInput, apiLanguage]);
+
+  // Fetch nearby government facilities for all 6 categories once per location+radius
+  const activeCenterLat = center?.lat ?? null;
+  const activeCenterLng = center?.lng ?? null;
+  const centerKey =
+    activeCenterLat !== null && activeCenterLng !== null
+      ? `${activeCenterLat.toFixed(4)},${activeCenterLng.toFixed(4)},${Math.min(
+          radiusMeters,
+          MAX_RADIUS_METERS
+        )},${apiLanguage}`
+      : "";
+
+  useEffect(() => {
+    if (
+      !placesLib ||
+      activeCenterLat === null ||
+      activeCenterLng === null ||
+      !centerKey
+    ) {
+      return;
+    }
+
+    const cached = cacheRef.current[centerKey];
+    if (cached) {
+      lastFetchedKeyRef.current = centerKey;
+      queueMicrotask(() => {
+        setResults(cached);
+        setSearchError(null);
+        setLoadingFacilities(false);
+      });
+      return;
+    }
+
+    if (
+      lastFetchedKeyRef.current === centerKey ||
+      inFlightRef.current?.key === centerKey
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+    const clampedRadius = Math.min(radiusMeters, MAX_RADIUS_METERS);
+    const searchCenter = { lat: activeCenterLat, lng: activeCenterLng };
+
+    queueMicrotask(() => {
+      if (!cancelled) {
+        setLoadingFacilities(true);
+        setSearchError(null);
+      }
+    });
+
+    const run = async () => {
+      const byCategory: Record<SearchableCategoryKey, FacilityItem[]> = {
+        govt_office: [],
+        hospital: [],
+        school: [],
+        post_office: [],
+        police: [],
+        bank: [],
+      };
+      const cappedByCategory: Record<SearchableCategoryKey, boolean> = {
+        govt_office: false,
+        hospital: false,
+        school: false,
+        post_office: false,
+        police: false,
+        bank: false,
+      };
+      const failedCategories: SearchableCategoryKey[] = [];
+      let hitQuota = false;
+
+      const settled = await Promise.allSettled(
+        FACILITY_CATEGORIES.map(async (cfg) => {
+          const request: google.maps.places.SearchNearbyRequest = {
+            fields: [
+              "id",
+              "displayName",
+              "location",
+              "formattedAddress",
+              "businessStatus",
+              "googleMapsURI",
+            ],
+            locationRestriction: {
+              center: searchCenter,
+              radius: clampedRadius,
+            },
+            includedPrimaryTypes: cfg.types,
+            maxResultCount: MAX_RESULTS_PER_CATEGORY,
+            rankPreference: placesLib.SearchNearbyRankPreference.DISTANCE,
+            language: apiLanguage,
+            region: "in",
+            internalUsageAttributionIds: [ATTRIBUTION_ID],
+          };
+          const { places } = await placesLib.Place.searchNearby(request);
+          return { key: cfg.key, places: places || [] };
+        })
+      );
+
+      for (let i = 0; i < settled.length; i++) {
+        const res = settled[i];
+        const cfgKey = FACILITY_CATEGORIES[i].key;
+        if (res.status === "fulfilled") {
+          const mapped: FacilityItem[] = [];
+          for (const place of res.value.places) {
+            if (!place.location || !place.id) continue;
+            const lat =
+              typeof place.location.lat === "function"
+                ? place.location.lat()
+                : Number(place.location.lat);
+            const lng =
+              typeof place.location.lng === "function"
+                ? place.location.lng()
+                : Number(place.location.lng);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+            const loc = { lat, lng };
+            const dist = getDistanceMeters(searchCenter, loc);
+            mapped.push({
+              id: place.id,
+              name: place.displayName || getCategoryLabel(FACILITY_CATEGORIES[i]),
+              category: cfgKey,
+              address: place.formattedAddress || "",
+              location: loc,
+              distanceMeters: dist,
+              businessStatus: place.businessStatus ?? null,
+              googleMapsURI: place.googleMapsURI ?? null,
+            });
+          }
+          mapped.sort((a, b) => a.distanceMeters - b.distanceMeters);
+          byCategory[cfgKey] = mapped;
+          cappedByCategory[cfgKey] =
+            res.value.places.length >= MAX_RESULTS_PER_CATEGORY;
+        } else {
+          failedCategories.push(cfgKey);
+          if (isQuotaError(res.reason)) {
+            hitQuota = true;
+          }
+        }
+      }
+
+      if (hitQuota) {
+        emitQuotaExceeded();
+      }
+
+      if (cancelled) return;
+
+      lastFetchedKeyRef.current = centerKey;
+      inFlightRef.current = null;
+
+      if (failedCategories.length === FACILITY_CATEGORIES.length) {
+        setSearchError(
+          hitQuota
+            ? pick(
+                "Nearby search quota reached right now. Please try again later.",
+                "अभी निकटवर्ती खोज की सीमा पूरी हो गई है। कृपया बाद में पुनः प्रयास करें।",
+                "এই মুহূর্তে নিকটবর্তী অনুসন্ধানের সীমা পূর্ণ হয়েছে। অনুগ্রহ করে পরে আবার চেষ্টা করুন।"
+              )
+            : pick(
+                "Unable to load nearby government facilities for this area. Please check your connection or try another location.",
+                "इस क्षेत्र के सरकारी केंद्र लोड नहीं हो सके। कृपया अपना कनेक्शन जांचें या दूसरा स्थान चुनें।",
+                "এই এলাকার সরকারি কেন্দ্রগুলি লোড করা যায়নি। অনুগ্রহ করে অন্য কোনো এলাকা চেষ্টা করুন।"
+              )
+        );
+        setResults(null);
+      } else {
+        const nextResult: CachedSearchResult = {
+          byCategory,
+          cappedByCategory,
+          failedCategories,
+        };
+        cacheRef.current[centerKey] = nextResult;
+        setResults(nextResult);
+        setSelectedFacilityId(null);
+      }
+      setLoadingFacilities(false);
+    };
+
+    const promise = run();
+    inFlightRef.current = { key: centerKey, promise };
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    placesLib,
+    centerKey,
+    activeCenterLat,
+    activeCenterLng,
+    radiusMeters,
+    apiLanguage,
+    getCategoryLabel,
+    pick,
+  ]);
+
+  const applyLocation = useCallback((point: LatLngPoint, label: string) => {
+    setLocationError(null);
+    setSearchError(null);
+    setSelectedFacilityId(null);
+    setCenter(point);
+    setLocationLabel(label);
+    setFitVersion((v) => v + 1);
+  }, []);
+
+  const handleUseMyLocation = useCallback(() => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocationError(
+        pick(
+          "Your browser does not support location detection. Please search your city or PIN code.",
+          "आपका ब्राउज़र लोकेशन का समर्थन नहीं करता। कृपया अपना शहर या पिन कोड खोजें।",
+          "আপনার ব্রাউজার লোকেশন সাপোর্ট করে না। অনুগ্রহ করে শহর বা পিন কোড লিখুন।"
+        )
+      );
+      return;
+    }
+    setGeolocating(true);
+    setLocationError(null);
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGeolocating(false);
+        const point = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        };
+        const label = pick(
+          "Your Current Location",
+          "आपका वर्तमान स्थान",
+          "আপনার বর্তমান অবস্থান"
+        );
+        setSearchInput("");
+        setSuggestions([]);
+        setSuggestionsOpen(false);
+        applyLocation(point, label);
+      },
+      (err) => {
+        setGeolocating(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setLocationError(
+            pick(
+              "Location permission was denied. You can search any city, town, or PIN code instead.",
+              "लोकेशन अनुमति अस्वीकार की गई। इसके बजाय आप अपना शहर, कस्बा या पिन कोड खोज सकते हैं।",
+              "লোকেশনের অনুমতি পাওয়া যায়নি। এর পরিবর্তে শহর, এলাকা বা পিন কোড অনুসন্ধান করুন।"
+            )
+          );
+        } else {
+          setLocationError(
+            pick(
+              "Could not determine your current location. Please search your area below.",
+              "आपका वर्तमान स्थान पता नहीं लग सका। कृपया नीचे अपना क्षेत्र खोजें।",
+              "আপনার বর্তমান অবস্থান নির্ধারণ করা যায়নি। অনুগ্রহ করে নিচে আপনার এলাকা খুঁজুন।"
+            )
+          );
+        }
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 }
+    );
+  }, [applyLocation, pick]);
+
+  const handleSelectSuggestion = useCallback(
+    async (suggestion: google.maps.places.AutocompleteSuggestion) => {
+      const prediction = suggestion.placePrediction;
+      if (!prediction) return;
+      const displayLabel = prediction.text?.text || searchInput;
+      setSuggestionsOpen(false);
+      setSuggestions([]);
+      setSearchInput(displayLabel);
+      setSearchingLocation(true);
+      setLocationError(null);
+
+      try {
+        const place = prediction.toPlace();
+        await place.fetchFields({
+          fields: ["displayName", "formattedAddress", "location"],
+        });
+        sessionTokenRef.current = null;
+        if (!place.location) {
+          setLocationError(
+            pick(
+              "Coordinates not available for that selection. Try a nearby town or PIN code.",
+              "इस स्थान के निर्देशांक उपलब्ध नहीं हैं। कृपया कोई नजदीकी शहर या पिन कोड चुनें।",
+              "এই স্থানের অবস্থান পাওয়া যায়নি। অনুগ্রহ করে নিকটবর্তী শহর বা পিন কোড চেষ্টা করুন।"
+            )
+          );
+          return;
+        }
+        const lat =
+          typeof place.location.lat === "function"
+            ? place.location.lat()
+            : Number(place.location.lat);
+        const lng =
+          typeof place.location.lng === "function"
+            ? place.location.lng()
+            : Number(place.location.lng);
+        applyLocation(
+          { lat, lng },
+          place.formattedAddress || place.displayName || displayLabel
+        );
+      } catch (err) {
+        sessionTokenRef.current = null;
+        if (isQuotaError(err)) {
+          emitQuotaExceeded();
+        }
+        setLocationError(
+          pick(
+            "Unable to load that location. Please try another search.",
+            "यह स्थान लोड नहीं हो सका। कृपया दूसरी खोज करें।",
+            "এই এলাকা লোড করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+          )
+        );
+      } finally {
+        setSearchingLocation(false);
+      }
+    },
+    [applyLocation, pick, searchInput]
+  );
+
+  const handleSearchSubmit = useCallback(
+    async (e: React.FormEvent) => {
+      e.preventDefault();
+      const trimmed = searchInput.trim();
+      if (!trimmed || !placesLib) return;
+      setSuggestionsOpen(false);
+      setSearchingLocation(true);
+      setLocationError(null);
+
+      try {
+        const { places } = await placesLib.Place.searchByText({
+          textQuery: trimmed,
+          fields: ["displayName", "formattedAddress", "location"],
+          region: "in",
+          language: apiLanguage,
+          maxResultCount: 1,
+          internalUsageAttributionIds: [ATTRIBUTION_ID],
+        });
+        sessionTokenRef.current = null;
+        const first = places?.[0];
+        if (!first?.location) {
+          setLocationError(
+            pick(
+              `No location found for "${trimmed}". Try a city, district, or 6-digit PIN code.`,
+              `"${trimmed}" के लिए कोई स्थान नहीं मिला। कृपया शहर, जिला या 6 अंकों का पिन कोड लिखें।`,
+              `"${trimmed}" এর জন্য কোনো অবস্থান পাওয়া যায়নি। শহর, জেলা বা ৬ সংখ্যার পিন কোড লিখুন।`
+            )
+          );
+          return;
+        }
+        const lat =
+          typeof first.location.lat === "function"
+            ? first.location.lat()
+            : Number(first.location.lat);
+        const lng =
+          typeof first.location.lng === "function"
+            ? first.location.lng()
+            : Number(first.location.lng);
+        const label = first.formattedAddress || first.displayName || trimmed;
+        setSearchInput(label);
+        applyLocation({ lat, lng }, label);
+      } catch (err) {
+        if (isQuotaError(err)) {
+          emitQuotaExceeded();
+        }
+        setLocationError(
+          pick(
+            "Unable to search that location right now. Please try again.",
+            "अभी इस स्थान को खोजा नहीं जा सका। कृपया पुनः प्रयास करें।",
+            "এই মুহূর্তে অবস্থান খোঁজা যাচ্ছে না। অনুগ্রহ করে আবার চেষ্টা করুন।"
+          )
+        );
+      } finally {
+        setSearchingLocation(false);
+      }
+    },
+    [apiLanguage, applyLocation, pick, placesLib, searchInput]
+  );
+
+  const handleClearLocation = useCallback(() => {
+    setCenter(null);
+    setLocationLabel("");
+    setSearchInput("");
+    setSuggestions([]);
+    setResults(null);
+    setSearchError(null);
+    setLocationError(null);
+    setSelectedFacilityId(null);
+    setActiveCategory("all");
+    lastFetchedKeyRef.current = "";
+    setFitVersion((v) => v + 1);
+  }, []);
+
+  const handleRadiusChange = useCallback((nextRadius: number) => {
+    setRadiusMeters(nextRadius);
+    setSelectedFacilityId(null);
+    setFitVersion((v) => v + 1);
+  }, []);
+
+  const allUniqueFacilities = useMemo(() => {
+    if (!results) return [];
+    const seen: Record<string, true> = {};
+    const combined: FacilityItem[] = [];
+    for (const cfg of FACILITY_CATEGORIES) {
+      const items = results.byCategory[cfg.key] || [];
+      for (const item of items) {
+        if (seen[item.id]) continue;
+        seen[item.id] = true;
+        combined.push(item);
+      }
+    }
+    combined.sort((a, b) => a.distanceMeters - b.distanceMeters);
+    return combined;
+  }, [results]);
+
+  const anyCategoryCapped = useMemo(() => {
+    if (!results) return false;
+    return FACILITY_CATEGORIES.some((cfg) => results.cappedByCategory[cfg.key]);
+  }, [results]);
+
+  const visibleFacilities = useMemo(() => {
+    if (!results) return [];
+    if (activeCategory === "all") return allUniqueFacilities;
+    return results.byCategory[activeCategory] || [];
+  }, [results, activeCategory, allUniqueFacilities]);
+
+  const selectedFacility = useMemo(() => {
+    if (!selectedFacilityId) return null;
+    return visibleFacilities.find((f) => f.id === selectedFacilityId) || null;
+  }, [selectedFacilityId, visibleFacilities]);
+
+  const activeRadiusLabel =
+    RADIUS_OPTIONS.find((r) => r.meters === radiusMeters)?.label ||
+    `${Math.round(radiusMeters / 1000)} km`;
+
+  return (
+    <section
+      id="nearby-government-facilities"
+      aria-labelledby="nearby-facilities-heading"
+      className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8"
+    >
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+        <div>
+          <h2
+            id="nearby-facilities-heading"
+            className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F2744]"
+          >
+            {pick(
+              "Government Facilities Near You",
+              "आपके नजदीकी सरकारी केंद्र और सुविधाएं",
+              "আপনার কাছাকাছি সরকারি প্রতিষ্ঠান ও কেন্দ্র"
+            )}
+          </h2>
+          <p className="mt-2 text-sm sm:text-base text-slate-600 max-w-2xl">
+            {pick(
+              "Use your location or search any town, city, or PIN code in India to see how many government offices, hospitals, schools, post offices, police stations, and banks are near you.",
+              "अपना स्थान साझा करें या किसी भी शहर, कस्बे या पिन कोड को खोजें ताकि आप देख सकें कि आपके आस-पास कितने सरकारी कार्यालय, अस्पताल, स्कूल, डाकघर, पुलिस स्टेशन और बैंक हैं।",
+              "আপনার অবস্থান ব্যবহার করুন অথবা যেকোনো শহর, এলাকা বা পিন কোড অনুসন্ধান করে দেখুন আপনার আশেপাশে কতগুলি সরকারি অফিস, হাসপাতাল, স্কুল, ডাকঘর, থানা ও ব্যাংক রয়েছে।"
+            )}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleUseMyLocation}
+          disabled={geolocating}
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+        >
+          {geolocating ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Crosshair className="h-4 w-4" aria-hidden="true" />
+          )}
+          <span>
+            {geolocating
+              ? pick("Locating...", "स्थान खोजा जा रहा है...", "অবস্থান খোঁজা হচ্ছে...")
+              : pick("Use My Location", "मेरा स्थान उपयोग करें", "আমার অবস্থান ব্যবহার করুন")}
+          </span>
+        </button>
+      </div>
+
+      {/* Controls Card */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+          {/* Location Search with Autocomplete */}
+          <form
+            onSubmit={handleSearchSubmit}
+            className="md:col-span-7 relative flex gap-2"
+            role="search"
+            aria-label={pick(
+              "Search area for nearby government facilities",
+              "निकटवर्ती सरकारी केंद्रों के लिए क्षेत्र खोजें",
+              "কাছাকাছি সরকারি কেন্দ্রের জন্য এলাকা খুঁজুন"
+            )}
+          >
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearchInput(val);
+                  if (val.trim().length < 2) {
+                    setSuggestions([]);
+                    setSuggestionsOpen(false);
+                  }
+                }}
+                onFocus={() => {
+                  if (suggestions.length > 0) setSuggestionsOpen(true);
+                }}
+                onBlur={() => {
+                  window.setTimeout(() => setSuggestionsOpen(false), 180);
+                }}
+                placeholder={pick(
+                  "Search city, locality, or 6-digit PIN code (e.g. Ranaghat, Kolkata, 110001)",
+                  "शहर, इलाका या 6 अंकों का पिन कोड खोजें (जैसे रानाघाट, दिल्ली, 110001)",
+                  "শহর, এলাকা বা ৬ সংখ্যার পিন কোড লিখুন (যেমন রানাঘাট, কলকাতা, 741201)"
+                )}
+                className="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm text-[#0F2744] placeholder:text-slate-400 focus:border-[#0F2744] focus:outline-none"
+              />
+
+              {suggestionsOpen && suggestions.length > 0 && (
+                <ul
+                  role="listbox"
+                  className="absolute left-0 right-0 top-full z-30 mt-1 rounded-lg border border-slate-200 bg-white shadow-lg divide-y divide-slate-100 overflow-hidden"
+                >
+                  {suggestions.map((suggestion, idx) => {
+                    const text =
+                      suggestion.placePrediction?.text?.text ||
+                      suggestion.placePrediction?.mainText?.text ||
+                      "";
+                    if (!text) return null;
+                    return (
+                      <li key={`${suggestion.placePrediction?.placeId || idx}`}>
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => void handleSelectSuggestion(suggestion)}
+                          className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-sm text-[#0F2744] hover:bg-slate-50 cursor-pointer"
+                        >
+                          <MapPin
+                            className="h-3.5 w-3.5 text-slate-400 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">{text}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={searchingLocation || !searchInput.trim()}
+              className="min-h-[44px] rounded-lg bg-[#0F2744] px-4 py-2 text-sm font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+            >
+              {searchingLocation ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                pick("Search", "खोजें", "খুঁজুন")
+              )}
+            </button>
+          </form>
+
+          {/* Radius Selector */}
+          <div className="md:col-span-3 flex items-center gap-2">
+            <label
+              htmlFor="nearby-radius-select"
+              className="text-xs font-semibold text-slate-600 whitespace-nowrap"
+            >
+              {pick("Radius:", "दायरा:", "ব্যাসার্ধ:")}
+            </label>
+            <select
+              id="nearby-radius-select"
+              value={radiusMeters}
+              onChange={(e) => handleRadiusChange(Number(e.target.value))}
+              className="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-[#0F2744] focus:border-[#0F2744] focus:outline-none"
+            >
+              {RADIUS_OPTIONS.map((opt) => (
+                <option key={opt.meters} value={opt.meters}>
+                  {pick("Within", "भीतर", "মধ্যে")} {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Clear Active Location */}
+          <div className="md:col-span-2 flex items-center justify-end">
+            {center ? (
+              <button
+                type="button"
+                onClick={handleClearLocation}
+                className="inline-flex w-full md:w-auto min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-[#0F2744] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{pick("Clear location", "स्थान हटाएं", "অবস্থান সরান")}</span>
+              </button>
+            ) : (
+              <span className="text-xs text-slate-500">
+                {pick(
+                  "No location selected yet",
+                  "अभी कोई स्थान नहीं चुना गया",
+                  "এখনও কোনো অবস্থান বাছা হয়নি"
+                )}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {locationError && (
+          <div className="flex items-start justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+            <span>{locationError}</span>
+            <button
+              type="button"
+              onClick={() => setLocationError(null)}
+              aria-label="Dismiss message"
+              className="text-amber-700 hover:text-amber-950 cursor-pointer shrink-0"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Active Location Indicator & Live Count Breakdown */}
+        {center && (
+          <div className="pt-3 border-t border-slate-100 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+              <div className="flex items-center gap-2 text-[#0F2744]">
+                <MapPin
+                  className="h-4 w-4 text-[#0F2744] shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="font-semibold">{locationLabel}</span>
+                <span className="text-slate-500">
+                  · {pick("Within", "दायरे में:", "সীমা:")} {activeRadiusLabel}
+                </span>
+              </div>
+
+              {results && !loadingFacilities && (
+                <div className="font-bold text-[#0F2744] tabular-nums">
+                  {allUniqueFacilities.length}
+                  {anyCategoryCapped ? "+" : ""}{" "}
+                  {pick(
+                    allUniqueFacilities.length === 1
+                      ? "facility found near you"
+                      : "facilities found near you",
+                    "सरकारी केंद्र व सुविधाएं मिलीं",
+                    "টি সরকারি প্রতিষ্ঠান পাওয়া গেছে"
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Category Count Tiles */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveCategory("all");
+                  setSelectedFacilityId(null);
+                }}
+                aria-pressed={activeCategory === "all"}
+                className={`rounded-lg border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                  activeCategory === "all"
+                    ? "border-[#0F2744] bg-[#0F2744] text-white"
+                    : "border-slate-200 bg-white text-[#0F2744] hover:border-[#0F2744]"
+                }`}
+              >
+                <div className="text-[11px] font-medium opacity-85 truncate">
+                  {pick("All Nearby", "सभी नजदीकी", "সব কাছাকাছি")}
+                </div>
+                <div className="mt-0.5 text-lg font-bold tabular-nums">
+                  {loadingFacilities
+                    ? "…"
+                    : results
+                    ? `${allUniqueFacilities.length}${anyCategoryCapped ? "+" : ""}`
+                    : "—"}
+                </div>
+              </button>
+
+              {FACILITY_CATEGORIES.map((cfg) => {
+                const Icon = cfg.icon;
+                const active = activeCategory === cfg.key;
+                const count = results?.byCategory[cfg.key]?.length ?? 0;
+                const capped = results?.cappedByCategory[cfg.key] ?? false;
+                return (
+                  <button
+                    key={cfg.key}
+                    type="button"
+                    onClick={() => {
+                      setActiveCategory(cfg.key);
+                      setSelectedFacilityId(null);
+                    }}
+                    aria-pressed={active}
+                    className={`rounded-lg border px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                      active
+                        ? "border-[#0F2744] bg-[#0F2744] text-white"
+                        : "border-slate-200 bg-white text-[#0F2744] hover:border-[#0F2744]"
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium opacity-90">
+                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{getCategoryLabel(cfg)}</span>
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <span
+                        className="inline-block h-2 w-2 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: active ? "#FFFFFF" : cfg.color,
+                        }}
+                        aria-hidden="true"
+                      />
+                      <span className="text-lg font-bold tabular-nums">
+                        {loadingFacilities
+                          ? "…"
+                          : results
+                          ? `${count}${capped ? "+" : ""}`
+                          : "—"}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {results && anyCategoryCapped && (
+              <p className="text-[11px] text-slate-500">
+                {pick(
+                  "Categories marked with + reached the per-search display limit of 20 results. Reduce the radius for tighter local counts.",
+                  "+ चिह्न वाली श्रेणियाँ 20 परिणामों की खोज सीमा तक पहुँच गई हैं। अधिक सटीक स्थानीय गिनती के लिए दायरा कम करें।",
+                  "+ চিহ্নিত বিভাগগুলিতে সর্বোচ্চ ২০টি ফলাফল দেখানো হয়েছে। আরও নির্দিষ্ট সংখ্যার জন্য ব্যাসার্ধ কমান।"
+                )}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Map + Results Panel */}
+      <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Interactive Google Map */}
+        <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-slate-100 overflow-hidden h-[420px] sm:h-[480px]">
+          <Map
+            mapId="DEMO_MAP_ID"
+            defaultCenter={DEFAULT_INDIA_CENTER}
+            defaultZoom={DEFAULT_INDIA_ZOOM}
+            gestureHandling="greedy"
+            mapTypeControl={false}
+            streetViewControl={false}
+            fullscreenControl={true}
+            internalUsageAttributionIds={[ATTRIBUTION_ID]}
+            style={{ width: "100%", height: "100%" }}
+          >
+            <MapViewportController
+              center={center}
+              radiusMeters={radiusMeters}
+              selectedFacility={selectedFacility}
+              fitVersion={fitVersion}
+            />
+            <RadiusCircle center={center} radiusMeters={radiusMeters} />
+
+            {/* User Location Marker */}
+            {center && (
+              <AdvancedMarker
+                position={center}
+                title={locationLabel || "Selected location"}
+                zIndex={100}
+              >
+                <div
+                  className="h-4 w-4 rounded-full border-2 border-white bg-[#1D4ED8] shadow-md ring-4 ring-[#1D4ED8]/25"
+                  aria-hidden="true"
+                />
+              </AdvancedMarker>
+            )}
+
+            {/* Facility Markers */}
+            {visibleFacilities.map((facility) => {
+              const cfg = CATEGORY_CONFIG_BY_KEY[facility.category];
+              return (
+                <FacilityMarker
+                  key={`${facility.category}:${facility.id}`}
+                  facility={facility}
+                  categoryLabel={getCategoryLabel(cfg)}
+                  isSelected={selectedFacilityId === facility.id}
+                  onSelect={(item) => {
+                    setSelectedFacilityId(item.id);
+                  }}
+                  onClose={() => setSelectedFacilityId(null)}
+                  pick={pick}
+                />
+              );
+            })}
+          </Map>
+        </div>
+
+        {/* Right-Side Live List / Prompt */}
+        <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white flex flex-col h-[420px] sm:h-[480px] overflow-hidden">
+          {!center ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-4">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-[#0F2744]">
+                <MapPin className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5 max-w-sm">
+                <h3 className="text-base font-bold text-[#0F2744]">
+                  {pick(
+                    "See how many facilities are near you",
+                    "देखें आपके पास कितने सरकारी केंद्र हैं",
+                    "দেখুন আপনার আশেপাশে কতগুলি সরকারি কেন্দ্র আছে"
+                  )}
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  {pick(
+                    "Click below to use your current location or search your town/PIN code above. Counts and directions are fetched live from Google Maps.",
+                    "अपना वर्तमान स्थान उपयोग करने के लिए नीचे क्लिक करें या ऊपर अपना शहर/पिन कोड खोजें। गिनती और दिशा-निर्देश Google Maps से लाइव मिलते हैं।",
+                    "আপনার বর্তমান অবস্থান ব্যবহার করতে নিচে ক্লিক করুন অথবা উপরে শহর/পিন কোড লিখুন। সংখ্যা ও দিকনির্দেশ সরাসরি Google Maps থেকে দেখানো হয়।"
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleUseMyLocation}
+                disabled={geolocating}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {geolocating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Crosshair className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>
+                  {pick(
+                    "Find Facilities Near Me",
+                    "मेरे आस-पास के केंद्र खोजें",
+                    "আমার কাছের কেন্দ্র খুঁজুন"
+                  )}
+                </span>
+              </button>
+              <p className="text-[11px] text-slate-500 max-w-xs">
+                {pick(
+                  "Your location is only used in your browser to search nearby facilities and is never stored on our servers.",
+                  "आपका स्थान केवल आपके ब्राउज़र में आस-पास के केंद्र खोजने के लिए उपयोग होता है और कभी सहेजा नहीं जाता।",
+                  "আপনার অবস্থান শুধুমাত্র ব্রাউজারে কাছাকাছি কেন্দ্র খোঁজার জন্য ব্যবহৃত হয় এবং সংরক্ষিত হয় না।"
+                )}
+              </p>
+            </div>
+          ) : loadingFacilities ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
+              <Loader2
+                className="h-7 w-7 animate-spin text-[#0F2744]"
+                aria-hidden="true"
+              />
+              <p className="text-sm font-semibold text-[#0F2744]">
+                {pick(
+                  "Checking nearby government facilities...",
+                  "आपके आस-पास के सरकारी केंद्र खोजे जा रहे हैं...",
+                  "কাছাকাছি সরকারি কেন্দ্রগুলি খোঁজা হচ্ছে..."
+                )}
+              </p>
+              <p className="text-xs text-slate-500">
+                {pick(
+                  `Searching within ${activeRadiusLabel}`,
+                  `${activeRadiusLabel} के दायरे में खोज`,
+                  `${activeRadiusLabel} ব্যাসার্ধের মধ্যে খোঁজা হচ্ছে`
+                )}
+              </p>
+            </div>
+          ) : searchError ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
+              <p className="text-sm font-semibold text-[#0F2744]">
+                {searchError}
+              </p>
+              <button
+                type="button"
+                onClick={handleClearLocation}
+                className="inline-flex min-h-[38px] items-center rounded-lg border border-[#0F2744] bg-white px-4 py-2 text-xs font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white cursor-pointer"
+              >
+                {pick("Try another location", "दूसरा स्थान चुनें", "অন্য এলাকা চেষ্টা করুন")}
+              </button>
+            </div>
+          ) : visibleFacilities.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
+              <p className="text-sm font-semibold text-[#0F2744]">
+                {pick(
+                  `No facilities found in this category within ${activeRadiusLabel}.`,
+                  `${activeRadiusLabel} के भीतर इस श्रेणी में कोई केंद्र नहीं मिला।`,
+                  `${activeRadiusLabel} ব্যাসার্ধের মধ্যে এই বিভাগে কোনো কেন্দ্র পাওয়া যায়নি।`
+                )}
+              </p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {activeCategory !== "all" && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveCategory("all")}
+                    className="inline-flex min-h-[38px] items-center rounded-lg border border-[#0F2744] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white cursor-pointer"
+                  >
+                    {pick("Show all categories", "सभी श्रेणियां देखें", "সব বিভাগ দেখুন")}
+                  </button>
+                )}
+                {radiusMeters < 25000 && (
+                  <button
+                    type="button"
+                    onClick={() => handleRadiusChange(25000)}
+                    className="inline-flex min-h-[38px] items-center rounded-lg bg-[#0F2744] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#16365D] cursor-pointer"
+                  >
+                    {pick("Expand to 25 km", "दायरा 25 km बढ़ाएं", "ব্যাসার্ধ ২৫ কিমি করুন")}
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="border-b border-slate-100 px-4 py-3 flex items-center justify-between gap-2 bg-slate-50/70">
+                <span className="text-xs font-semibold text-[#0F2744]">
+                  {activeCategory === "all"
+                    ? pick("Nearest Facilities", "सबसे नजदीकी केंद्र", "সবচেয়ে কাছের কেন্দ্র")
+                    : getCategoryLabel(CATEGORY_CONFIG_BY_KEY[activeCategory])}
+                </span>
+                <span className="text-xs text-slate-600 tabular-nums">
+                  {visibleFacilities.length}{" "}
+                  {pick("sorted by distance", "दूरी के अनुसार", "দূরত্ব অনুযায়ী")}
+                </span>
+              </div>
+
+              <div
+                ref={listContainerRef}
+                className="flex-1 overflow-y-auto divide-y divide-slate-100"
+              >
+                {visibleFacilities.map((facility) => {
+                  const cfg = CATEGORY_CONFIG_BY_KEY[facility.category];
+                  const isSelected = selectedFacilityId === facility.id;
+                  const statusInfo = formatBusinessStatus(
+                    facility.businessStatus,
+                    pick
+                  );
+                  return (
+                    <div
+                      key={`${facility.category}:${facility.id}`}
+                      className={`p-4 space-y-2 transition-colors ${
+                        isSelected ? "bg-slate-50" : "hover:bg-slate-50/70"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold">
+                            <span
+                              className="inline-block h-2 w-2 rounded-full shrink-0"
+                              style={{ backgroundColor: cfg.color }}
+                              aria-hidden="true"
+                            />
+                            <span style={{ color: cfg.color }}>
+                              {getCategoryLabel(cfg)}
+                            </span>
+                            {statusInfo && (
+                              <>
+                                <span
+                                  aria-hidden="true"
+                                  className="text-slate-300"
+                                >
+                                  ·
+                                </span>
+                                <span className={statusInfo.toneClass}>
+                                  {statusInfo.label}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          <h3 className="mt-0.5 text-sm font-bold text-[#0F2744] leading-snug">
+                            {facility.name}
+                          </h3>
+                        </div>
+                        <span className="text-xs font-semibold text-[#0F2744] tabular-nums whitespace-nowrap shrink-0">
+                          {formatDistance(facility.distanceMeters)}
+                        </span>
+                      </div>
+
+                      {facility.address && (
+                        <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                          {facility.address}
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedFacilityId(facility.id)}
+                          className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                            isSelected
+                              ? "border-[#0F2744] bg-[#0F2744] text-white"
+                              : "border-[#0F2744] bg-white text-[#0F2744] hover:bg-[#0F2744] hover:text-white"
+                          }`}
+                        >
+                          <MapPin className="h-3 w-3" aria-hidden="true" />
+                          <span>
+                            {pick("Show on Map", "मानचित्र पर देखें", "মানচিত্রে দেখুন")}
+                          </span>
+                        </button>
+
+                        {facility.googleMapsURI && (
+                          <a
+                            href={facility.googleMapsURI}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex min-h-[32px] items-center gap-1 rounded-lg bg-[#0F2744] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors"
+                          >
+                            <span>
+                              {pick("Directions", "दिशा-निर्देश", "দিকনির্দেশ")}
+                            </span>
+                            <ExternalLink
+                              className="h-3 w-3"
+                              aria-hidden="true"
+                            />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <p className="mt-3 text-[11px] text-slate-500">
+        {pick(
+          "Powered by Google Maps live data. Verify official office timings, services, and eligibility on respective government portals before visiting.",
+          "Google Maps के लाइव डेटा द्वारा संचालित। विज़िट करने से पहले संबंधित सरकारी पोर्टल पर समय और पात्रता की पुष्टि करें।",
+          "Google Maps-এর লাইভ ডেটা দ্বারা পরিচালিত। যাওয়ার আগে সংশ্লিষ্ট সরকারি পোর্টালে অফিসের সময়সূচি ও যোগ্যতা যাচাই করে নিন।"
+        )}
+      </p>
+    </section>
+  );
+}
+
+export function NearbyFacilitiesFinder({ apiKey }: { apiKey: string }) {
+  const { language } = useApp();
+  const apiLanguage =
+    language === "hi" ? "hi" : language === "bn" ? "bn" : "en";
+
+  if (!apiKey) {
+    return (
+      <section
+        id="nearby-government-facilities"
+        aria-labelledby="nearby-facilities-heading"
+        className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8"
+      >
+        <div className="rounded-xl border border-slate-200 bg-white p-6 text-center space-y-2">
+          <h2
+            id="nearby-facilities-heading"
+            className="text-xl font-bold text-[#0F2744]"
+          >
+            Government Facilities Near You
+          </h2>
+          <p className="text-sm text-slate-600">
+            Maps service is currently unavailable. Please configure your Google
+            Maps API key and reload the page.
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <APIProvider
+      apiKey={apiKey}
+      language={apiLanguage}
+      region="IN"
+      libraries={["places", "marker"]}
+    >
+      <NearbyFacilitiesFinderInner apiLanguage={apiLanguage} />
+    </APIProvider>
+  );
+}

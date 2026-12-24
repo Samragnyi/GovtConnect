@@ -64,6 +64,11 @@ export default function HomePage() {
         schemes={allSchemes}
         serviceCenters={serviceCenters}
         categoryCounts={categoryCounts}
+        googleMapsApiKey={
+          process.env.VITE_GOOGLE_MAPS_API_KEY ||
+          process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ||
+          ""
+        }
       />
     </>
   );
