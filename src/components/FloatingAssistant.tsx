@@ -332,10 +332,11 @@ export function FloatingAssistant() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-2 rounded-full bg-[#0F2744] px-4 py-3 text-sm font-semibold text-white shadow-lg hover:bg-[#16365D] transition cursor-pointer"
+          aria-label={t.nav.assistant}
+          title={t.nav.assistant}
+          className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#0F2744] text-white shadow-lg hover:bg-[#16365D] transition cursor-pointer"
         >
-          <Mic className="h-4 w-4" aria-hidden="true" />
-          <span>{t.nav.assistant}</span>
+          <Mic className="h-5 w-5" aria-hidden="true" />
         </button>
       )}
     </div>
