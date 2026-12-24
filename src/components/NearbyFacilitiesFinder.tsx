@@ -273,25 +273,37 @@ function isStrictlyGovernmentFacility(
 // Verified official government hospitals included when Google Places caps or omits them locally
 const VERIFIED_SUPPLEMENTAL_FACILITIES: Array<{
   id: string;
-  name: string;
+  nameEn: string;
+  nameHi: string;
+  nameBn: string;
   category: SearchableCategoryKey;
-  address: string;
+  addressEn: string;
+  addressHi: string;
+  addressBn: string;
   location: LatLngPoint;
   googleMapsURI: string;
   matchPattern: RegExp;
 }> = [
   {
     id: "verified-wb-ranaghat-sdh-anulia",
-    name: "Ranaghat Sub-Divisional Hospital (Anulia Hospital)",
+    nameEn: "Ranaghat Sub-Divisional Hospital (Anulia Hospital)",
+    nameHi: "राणाघाट उप-विभागीय अस्पताल (अनुलिया अस्पताल)",
+    nameBn: "রানাঘাট মহকুমা হাসপাতাল (অনুলিয়া হাসপাতাল)",
     category: "hospital",
-    address:
+    addressEn:
       "5H83+QCR, Subhas Avenue, Sreenath Pur, Anulia, Ranaghat, Nadia, West Bengal 741201",
+    addressHi:
+      "5H83+QCR, सुभाष एवेन्यू, श्रीनाथपुर, अनुलिया, राणाघाट, नदिया, पश्चिम बंगाल 741201",
+    addressBn:
+      "5H83+QCR, সুভাষ অ্যাভিনিউ, শ্রীনাথপুর, অনুলিয়া, রানাঘাট, নদিয়া, পশ্চিমবঙ্গ ৭৪১২০১",
     location: { lat: 23.166987, lng: 88.553516 },
     googleMapsURI:
       "https://www.google.com/maps/search/?api=1&query=Ranaghat+Sub-Divisional+Hospital+Anulia+5H83%2BQCR",
-    matchPattern: /(ranaghat.*(sub[\s-]?divisional|s\.?\s*d\.?)|anuli[ya]+a)/i,
+    matchPattern: /(ranaghat.*(sub[\s-]?divisional|s\.?\s*d\.?)|anuli[ya]+a|রাণাঘাট.*মহকুমা|রানাঘাট.*মহকুমা|অনুলিয়া)/i,
   },
 ];
+
+const FINDER_STATE_STORAGE_KEY = "gc_nearby_finder_state_v1";
 
 const CATEGORY_CONFIG_BY_KEY: Record<SearchableCategoryKey, CategoryConfig> =
   FACILITY_CATEGORIES.reduce(
@@ -302,13 +314,26 @@ const CATEGORY_CONFIG_BY_KEY: Record<SearchableCategoryKey, CategoryConfig> =
     {} as Record<SearchableCategoryKey, CategoryConfig>
   );
 
-const RADIUS_OPTIONS = [
-  { meters: 1000, label: "1 km" },
-  { meters: 2000, label: "2 km" },
-  { meters: 5000, label: "5 km" },
-  { meters: 10000, label: "10 km" },
-  { meters: 25000, label: "25 km" },
-];
+const RADIUS_METERS_OPTIONS = [1000, 2000, 5000, 10000, 25000];
+
+function localizeDigits(input: string | number, language: string): string {
+  const str = String(input);
+  if (language === "hi") {
+    return str.replace(/\d/g, (d) => "०१२३४५६७८९"[+d]);
+  }
+  if (language === "bn") {
+    return str.replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[+d]);
+  }
+  return str;
+}
+
+function formatRadiusLabel(meters: number, language: string): string {
+  const km = Math.round(meters / 1000);
+  const num = localizeDigits(km, language);
+  if (language === "hi") return `${num} किमी`;
+  if (language === "bn") return `${num} কিমি`;
+  return `${num} km`;
+}
 
 interface LatLngPoint {
   lat: number;
@@ -366,11 +391,21 @@ function getDistanceMeters(a: LatLngPoint, b: LatLngPoint): number {
   return 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 }
 
-function formatDistance(meters: number): string {
+function formatDistance(meters: number, language: string): string {
   if (meters < 1000) {
-    return `${Math.round(meters)} m`;
+    const val = localizeDigits(Math.round(meters), language);
+    return language === "hi"
+      ? `${val} मी`
+      : language === "bn"
+      ? `${val} মি`
+      : `${val} m`;
   }
-  return `${(meters / 1000).toFixed(1)} km`;
+  const val = localizeDigits((meters / 1000).toFixed(1), language);
+  return language === "hi"
+    ? `${val} किमी`
+    : language === "bn"
+    ? `${val} কিমি`
+    : `${val} km`;
 }
 
 function formatBusinessStatus(
@@ -515,6 +550,7 @@ function FacilityMarker({
   onSelect,
   onClose,
   pick,
+  language,
 }: {
   facility: FacilityItem;
   categoryLabel: string;
@@ -522,6 +558,7 @@ function FacilityMarker({
   onSelect: (facility: FacilityItem) => void;
   onClose: () => void;
   pick: (en: string, hi: string, bn: string) => string;
+  language: string;
 }) {
   const [markerRef, marker] = useAdvancedMarkerRef();
   const cfg = CATEGORY_CONFIG_BY_KEY[facility.category];
@@ -561,7 +598,7 @@ function FacilityMarker({
                 ·
               </span>
               <span className="text-slate-600 tabular-nums">
-                {formatDistance(facility.distanceMeters)}
+                {formatDistance(facility.distanceMeters, language)}
               </span>
             </div>
             <p className="text-sm font-bold leading-snug text-[#0F2744]">
@@ -586,8 +623,8 @@ function FacilityMarker({
               >
                 {pick(
                   "Open in Google Maps",
-                  "Google Maps में खोलें",
-                  "Google Maps-এ খুলুন"
+                  "गूगल मैप्स में खोलें",
+                  "গুগল ম্যাপসে খুলুন"
                 )}
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </a>
@@ -615,6 +652,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
 
   const [center, setCenter] = useState<LatLngPoint | null>(null);
   const [locationLabel, setLocationLabel] = useState<string>("");
+  const [isCurrentLocation, setIsCurrentLocation] = useState(false);
   const [radiusMeters, setRadiusMeters] = useState<number>(5000);
   const [activeCategory, setActiveCategory] =
     useState<FacilityCategoryKey>("all");
@@ -646,6 +684,83 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
   } | null>(null);
   const cacheRef = useRef<Record<string, CachedSearchResult>>({});
   const listContainerRef = useRef<HTMLDivElement | null>(null);
+  const restoredStateRef = useRef(false);
+
+  // Restore last active finder state after a language-switch reload
+  useEffect(() => {
+    if (restoredStateRef.current || typeof window === "undefined") return;
+    restoredStateRef.current = true;
+    try {
+      const raw = window.sessionStorage.getItem(FINDER_STATE_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        center?: LatLngPoint;
+        locationLabel?: string;
+        isCurrentLocation?: boolean;
+        radiusMeters?: number;
+        activeCategory?: FacilityCategoryKey;
+      };
+      if (
+        parsed?.center &&
+        typeof parsed.center.lat === "number" &&
+        typeof parsed.center.lng === "number"
+      ) {
+        const nextRadius =
+          typeof parsed.radiusMeters === "number" &&
+          RADIUS_METERS_OPTIONS.includes(parsed.radiusMeters)
+            ? parsed.radiusMeters
+            : 5000;
+        const nextCategory: FacilityCategoryKey =
+          parsed.activeCategory &&
+          (parsed.activeCategory === "all" ||
+            parsed.activeCategory in CATEGORY_CONFIG_BY_KEY)
+            ? parsed.activeCategory
+            : "all";
+        const useCurr = Boolean(parsed.isCurrentLocation);
+        const restoredLabel = useCurr
+          ? pick(
+              "Your Current Location",
+              "आपका वर्तमान स्थान",
+              "আপনার বর্তমান অবস্থান"
+            )
+          : parsed.locationLabel || "";
+        queueMicrotask(() => {
+          setCenter(parsed.center!);
+          setIsCurrentLocation(useCurr);
+          setLocationLabel(restoredLabel);
+          if (!useCurr && restoredLabel) {
+            setSearchInput(restoredLabel);
+          }
+          setRadiusMeters(nextRadius);
+          setActiveCategory(nextCategory);
+          setFitVersion((v) => v + 1);
+        });
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [pick]);
+
+  const persistFinderState = useCallback(
+    (next: {
+      center: LatLngPoint;
+      locationLabel: string;
+      isCurrentLocation: boolean;
+      radiusMeters: number;
+      activeCategory: FacilityCategoryKey;
+    }) => {
+      if (typeof window === "undefined") return;
+      try {
+        window.sessionStorage.setItem(
+          FINDER_STATE_STORAGE_KEY,
+          JSON.stringify(next)
+        );
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    []
+  );
 
   const getCategoryLabel = useCallback(
     (cfg: CategoryConfig) => pick(cfg.labelEn, cfg.labelHi, cfg.labelBn),
@@ -899,9 +1014,9 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
         if (!alreadyPresent) {
           byCategory[sup.category].push({
             id: sup.id,
-            name: sup.name,
+            name: pick(sup.nameEn, sup.nameHi, sup.nameBn),
             category: sup.category,
-            address: sup.address,
+            address: pick(sup.addressEn, sup.addressHi, sup.addressBn),
             location: sup.location,
             distanceMeters: dist,
             businessStatus: null,
@@ -972,14 +1087,25 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
     pick,
   ]);
 
-  const applyLocation = useCallback((point: LatLngPoint, label: string) => {
-    setLocationError(null);
-    setSearchError(null);
-    setSelectedFacilityId(null);
-    setCenter(point);
-    setLocationLabel(label);
-    setFitVersion((v) => v + 1);
-  }, []);
+  const applyLocation = useCallback(
+    (point: LatLngPoint, label: string, currentLoc = false) => {
+      setLocationError(null);
+      setSearchError(null);
+      setSelectedFacilityId(null);
+      setCenter(point);
+      setIsCurrentLocation(currentLoc);
+      setLocationLabel(label);
+      setFitVersion((v) => v + 1);
+      persistFinderState({
+        center: point,
+        locationLabel: label,
+        isCurrentLocation: currentLoc,
+        radiusMeters,
+        activeCategory,
+      });
+    },
+    [activeCategory, persistFinderState, radiusMeters]
+  );
 
   const handleUseMyLocation = useCallback(() => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
@@ -1010,7 +1136,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
         setSearchInput("");
         setSuggestions([]);
         setSuggestionsOpen(false);
-        applyLocation(point, label);
+        applyLocation(point, label, true);
       },
       (err) => {
         setGeolocating(false);
@@ -1155,6 +1281,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
 
   const handleClearLocation = useCallback(() => {
     setCenter(null);
+    setIsCurrentLocation(false);
     setLocationLabel("");
     setSearchInput("");
     setSuggestions([]);
@@ -1165,13 +1292,49 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
     setActiveCategory("all");
     lastFetchedKeyRef.current = "";
     setFitVersion((v) => v + 1);
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.removeItem(FINDER_STATE_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+    }
   }, []);
 
-  const handleRadiusChange = useCallback((nextRadius: number) => {
-    setRadiusMeters(nextRadius);
-    setSelectedFacilityId(null);
-    setFitVersion((v) => v + 1);
-  }, []);
+  const handleRadiusChange = useCallback(
+    (nextRadius: number) => {
+      setRadiusMeters(nextRadius);
+      setSelectedFacilityId(null);
+      setFitVersion((v) => v + 1);
+      if (center) {
+        persistFinderState({
+          center,
+          locationLabel,
+          isCurrentLocation,
+          radiusMeters: nextRadius,
+          activeCategory,
+        });
+      }
+    },
+    [activeCategory, center, isCurrentLocation, locationLabel, persistFinderState]
+  );
+
+  const handleCategoryChange = useCallback(
+    (nextCategory: FacilityCategoryKey) => {
+      setActiveCategory(nextCategory);
+      setSelectedFacilityId(null);
+      if (center) {
+        persistFinderState({
+          center,
+          locationLabel,
+          isCurrentLocation,
+          radiusMeters,
+          activeCategory: nextCategory,
+        });
+      }
+    },
+    [center, isCurrentLocation, locationLabel, persistFinderState, radiusMeters]
+  );
 
   const allUniqueFacilities = useMemo(() => {
     if (!results) return [];
@@ -1205,9 +1368,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
     return visibleFacilities.find((f) => f.id === selectedFacilityId) || null;
   }, [selectedFacilityId, visibleFacilities]);
 
-  const activeRadiusLabel =
-    RADIUS_OPTIONS.find((r) => r.meters === radiusMeters)?.label ||
-    `${Math.round(radiusMeters / 1000)} km`;
+  const activeRadiusLabel = formatRadiusLabel(radiusMeters, language);
 
   return (
     <section
@@ -1258,11 +1419,11 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
 
       {/* Controls Card */}
       <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3">
           {/* Location Search with Autocomplete */}
           <form
             onSubmit={handleSearchSubmit}
-            className="md:col-span-7 relative flex gap-2"
+            className="flex-1 min-w-0 relative flex gap-2"
             role="search"
             aria-label={pick(
               "Search area for nearby government facilities",
@@ -1270,7 +1431,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
               "কাছাকাছি সরকারি কেন্দ্রের জন্য এলাকা খুঁজুন"
             )}
           >
-            <div className="relative flex-1">
+            <div className="relative flex-1 min-w-0">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
                 aria-hidden="true"
@@ -1294,8 +1455,8 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
                 }}
                 placeholder={pick(
                   "Search city, locality, or 6-digit PIN code (e.g. Ranaghat, Kolkata, 110001)",
-                  "शहर, इलाका या 6 अंकों का पिन कोड खोजें (जैसे रानाघाट, दिल्ली, 110001)",
-                  "শহর, এলাকা বা ৬ সংখ্যার পিন কোড লিখুন (যেমন রানাঘাট, কলকাতা, 741201)"
+                  "शहर, इलाका या 6 अंकों का पिन कोड खोजें (जैसे रानाघाट, दिल्ली, ११०००१)",
+                  "শহর, এলাকা বা ৬ সংখ্যার পিন কোড লিখুন (যেমন রানাঘাট, কলকাতা, ৭৪১২০১)"
                 )}
                 className="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm text-[#0F2744] placeholder:text-slate-400 focus:border-[#0F2744] focus:outline-none"
               />
@@ -1345,48 +1506,56 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
             </button>
           </form>
 
-          {/* Radius Selector */}
-          <div className="md:col-span-3 flex items-center gap-2">
-            <label
-              htmlFor="nearby-radius-select"
-              className="text-xs font-semibold text-slate-600 whitespace-nowrap"
-            >
-              {pick("Radius:", "दायरा:", "ব্যাসার্ধ:")}
-            </label>
-            <select
-              id="nearby-radius-select"
-              value={radiusMeters}
-              onChange={(e) => handleRadiusChange(Number(e.target.value))}
-              className="w-full min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-[#0F2744] focus:border-[#0F2744] focus:outline-none"
-            >
-              {RADIUS_OPTIONS.map((opt) => (
-                <option key={opt.meters} value={opt.meters}>
-                  {pick("Within", "भीतर", "মধ্যে")} {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Clear Active Location */}
-          <div className="md:col-span-2 flex items-center justify-end">
-            {center ? (
-              <button
-                type="button"
-                onClick={handleClearLocation}
-                className="inline-flex w-full md:w-auto min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-[#0F2744] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+          {/* Radius Selector + Clear Control */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 flex-1 sm:flex-initial">
+              <label
+                htmlFor="nearby-radius-select"
+                className="text-xs font-semibold text-slate-600 whitespace-nowrap"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{pick("Clear location", "स्थान हटाएं", "অবস্থান সরান")}</span>
-              </button>
-            ) : (
-              <span className="text-xs text-slate-500">
-                {pick(
-                  "No location selected yet",
-                  "अभी कोई स्थान नहीं चुना गया",
-                  "এখনও কোনো অবস্থান বাছা হয়নি"
-                )}
-              </span>
-            )}
+                {pick("Radius:", "दायरा:", "ব্যাসার্ধ:")}
+              </label>
+              <select
+                id="nearby-radius-select"
+                value={radiusMeters}
+                onChange={(e) => handleRadiusChange(Number(e.target.value))}
+                className="min-h-[44px] w-full sm:w-auto min-w-[138px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-[#0F2744] focus:border-[#0F2744] focus:outline-none"
+              >
+                {RADIUS_METERS_OPTIONS.map((meters) => {
+                  const radLabel = formatRadiusLabel(meters, language);
+                  return (
+                    <option key={meters} value={meters}>
+                      {pick(
+                        `Within ${radLabel}`,
+                        `${radLabel} के भीतर`,
+                        `${radLabel} এর মধ্যে`
+                      )}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div className="flex items-center justify-end shrink-0">
+              {center ? (
+                <button
+                  type="button"
+                  onClick={handleClearLocation}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-[#0F2744] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{pick("Clear location", "स्थान हटाएं", "অবস্থান সরান")}</span>
+                </button>
+              ) : (
+                <span className="text-xs text-slate-500 whitespace-nowrap">
+                  {pick(
+                    "No location selected yet",
+                    "अभी कोई स्थान नहीं चुना गया",
+                    "এখনও অবস্থান বাছা হয়নি"
+                  )}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -1396,7 +1565,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
             <button
               type="button"
               onClick={() => setLocationError(null)}
-              aria-label="Dismiss message"
+              aria-label={pick("Dismiss message", "संदेश बंद करें", "বার্তা বন্ধ করুন")}
               className="text-amber-700 hover:text-amber-950 cursor-pointer shrink-0"
             >
               <X className="h-3.5 w-3.5" />
@@ -1421,7 +1590,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
 
               {results && !loadingFacilities && (
                 <div className="font-bold text-[#0F2744] tabular-nums">
-                  {allUniqueFacilities.length}
+                  {localizeDigits(allUniqueFacilities.length, language)}
                   {anyCategoryCapped ? "+" : ""}{" "}
                   {pick(
                     allUniqueFacilities.length === 1
@@ -1438,10 +1607,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  setActiveCategory("all");
-                  setSelectedFacilityId(null);
-                }}
+                onClick={() => handleCategoryChange("all")}
                 aria-pressed={activeCategory === "all"}
                 className={`rounded-lg border px-3 py-2.5 text-left transition-colors cursor-pointer ${
                   activeCategory === "all"
@@ -1456,7 +1622,9 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
                   {loadingFacilities
                     ? "…"
                     : results
-                    ? `${allUniqueFacilities.length}${anyCategoryCapped ? "+" : ""}`
+                    ? `${localizeDigits(allUniqueFacilities.length, language)}${
+                        anyCategoryCapped ? "+" : ""
+                      }`
                     : "—"}
                 </div>
               </button>
@@ -1470,10 +1638,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
                   <button
                     key={cfg.key}
                     type="button"
-                    onClick={() => {
-                      setActiveCategory(cfg.key);
-                      setSelectedFacilityId(null);
-                    }}
+                    onClick={() => handleCategoryChange(cfg.key)}
                     aria-pressed={active}
                     className={`rounded-lg border px-3 py-2.5 text-left transition-colors cursor-pointer ${
                       active
@@ -1497,7 +1662,9 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
                         {loadingFacilities
                           ? "…"
                           : results
-                          ? `${count}${capped ? "+" : ""}`
+                          ? `${localizeDigits(count, language)}${
+                              capped ? "+" : ""
+                            }`
                           : "—"}
                       </span>
                     </div>
@@ -1510,7 +1677,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
               <p className="text-[11px] text-slate-500">
                 {pick(
                   "Categories marked with + reached the per-search display limit of 20 results. Reduce the radius for tighter local counts.",
-                  "+ चिह्न वाली श्रेणियाँ 20 परिणामों की खोज सीमा तक पहुँच गई हैं। अधिक सटीक स्थानीय गिनती के लिए दायरा कम करें।",
+                  "+ चिह्न वाली श्रेणियाँ २० परिणामों की खोज सीमा तक पहुँच गई हैं। अधिक सटीक स्थानीय गिनती के लिए दायरा कम करें।",
                   "+ চিহ্নিত বিভাগগুলিতে সর্বোচ্চ ২০টি ফলাফল দেখানো হয়েছে। আরও নির্দিষ্ট সংখ্যার জন্য ব্যাসার্ধ কমান।"
                 )}
               </p>
@@ -1547,7 +1714,10 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
             {center && (
               <AdvancedMarker
                 position={center}
-                title={locationLabel || "Selected location"}
+                title={
+                  locationLabel ||
+                  pick("Selected location", "चुना गया स्थान", "নির্বাচিত অবস্থান")
+                }
                 zIndex={100}
               >
                 <div
@@ -1571,6 +1741,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
                   }}
                   onClose={() => setSelectedFacilityId(null)}
                   pick={pick}
+                  language={language}
                 />
               );
             })}
@@ -1595,8 +1766,8 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                   {pick(
                     "Click below to use your current location or search your town/PIN code above. Counts and directions are fetched live from Google Maps.",
-                    "अपना वर्तमान स्थान उपयोग करने के लिए नीचे क्लिक करें या ऊपर अपना शहर/पिन कोड खोजें। गिनती और दिशा-निर्देश Google Maps से लाइव मिलते हैं।",
-                    "আপনার বর্তমান অবস্থান ব্যবহার করতে নিচে ক্লিক করুন অথবা উপরে শহর/পিন কোড লিখুন। সংখ্যা ও দিকনির্দেশ সরাসরি Google Maps থেকে দেখানো হয়।"
+                    "अपना वर्तमान स्थान उपयोग करने के लिए नीचे क्लिक करें या ऊपर अपना शहर/पिन कोड खोजें। गिनती और दिशा-निर्देश गूगल मैप्स से लाइव मिलते हैं।",
+                    "আপনার বর্তমান অবস্থান ব্যবহার করতে নিচে ক্লিক করুন অথবা উপরে শহর/পিন কোড লিখুন। সংখ্যা ও দিকনির্দেশ সরাসরি গুগল ম্যাপস থেকে দেখানো হয়।"
                   )}
                 </p>
               </div>
@@ -1674,7 +1845,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
                 {activeCategory !== "all" && (
                   <button
                     type="button"
-                    onClick={() => setActiveCategory("all")}
+                    onClick={() => handleCategoryChange("all")}
                     className="inline-flex min-h-[38px] items-center rounded-lg border border-[#0F2744] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white cursor-pointer"
                   >
                     {pick("Show all categories", "सभी श्रेणियां देखें", "সব বিভাগ দেখুন")}
@@ -1686,7 +1857,11 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
                     onClick={() => handleRadiusChange(25000)}
                     className="inline-flex min-h-[38px] items-center rounded-lg bg-[#0F2744] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#16365D] cursor-pointer"
                   >
-                    {pick("Expand to 25 km", "दायरा 25 km बढ़ाएं", "ব্যাসার্ধ ২৫ কিমি করুন")}
+                    {pick(
+                      "Expand to 25 km",
+                      "दायरा २५ किमी बढ़ाएं",
+                      "ব্যাসার্ধ ২৫ কিমি করুন"
+                    )}
                   </button>
                 )}
               </div>
@@ -1700,7 +1875,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
                     : getCategoryLabel(CATEGORY_CONFIG_BY_KEY[activeCategory])}
                 </span>
                 <span className="text-xs text-slate-600 tabular-nums">
-                  {visibleFacilities.length}{" "}
+                  {localizeDigits(visibleFacilities.length, language)}{" "}
                   {pick("sorted by distance", "दूरी के अनुसार", "দূরত্ব অনুযায়ী")}
                 </span>
               </div>
@@ -1753,7 +1928,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
                           </h3>
                         </div>
                         <span className="text-xs font-semibold text-[#0F2744] tabular-nums whitespace-nowrap shrink-0">
-                          {formatDistance(facility.distanceMeters)}
+                          {formatDistance(facility.distanceMeters, language)}
                         </span>
                       </div>
 
@@ -1860,6 +2035,8 @@ export function NearbyFacilitiesFinder({ apiKey }: { apiKey: string }) {
   const { language } = useApp();
   const apiLanguage =
     language === "hi" ? "hi" : language === "bn" ? "bn" : "en";
+  const pick = (en: string, hi: string, bn: string) =>
+    language === "hi" ? hi : language === "bn" ? bn : en;
 
   if (!apiKey) {
     return (
@@ -1873,11 +2050,18 @@ export function NearbyFacilitiesFinder({ apiKey }: { apiKey: string }) {
             id="nearby-facilities-heading"
             className="text-xl font-bold text-[#0F2744]"
           >
-            Government Facilities Near You
+            {pick(
+              "Government Facilities Near You",
+              "आपके नजदीकी सरकारी केंद्र और सुविधाएं",
+              "আপনার কাছাকাছি সরকারি প্রতিষ্ঠান ও কেন্দ্র"
+            )}
           </h2>
           <p className="text-sm text-slate-600">
-            Maps service is currently unavailable. Please configure your Google
-            Maps API key and reload the page.
+            {pick(
+              "Maps service is currently unavailable. Please configure your Google Maps API key and reload the page.",
+              "मैप्स सेवा अभी उपलब्ध नहीं है। कृपया अपनी गूगल मैप्स API कुंजी कॉन्फ़िगर करें और पेज रीलोड करें।",
+              "ম্যাপস পরিষেবা এই মুহূর্তে উপলব্ধ নয়। অনুগ্রহ করে গুগল ম্যাপস API কী সেট করে পেজটি পুনরায় লোড করুন।"
+            )}
           </p>
         </div>
       </section>

@@ -1224,6 +1224,7 @@ export function AppProvider({
 
   const setLanguage = useCallback(
     (lang: SupportedLanguage) => {
+      const prevLang = languageRef.current;
       const nextLang = normalizeLanguage(lang, DEFAULT_LANGUAGE);
       languageRef.current = nextLang;
       setLanguageState(nextLang);
@@ -1252,6 +1253,15 @@ export function AppProvider({
             }
           })
           .catch(() => {});
+      }
+      if (
+        prevLang !== nextLang &&
+        typeof window !== "undefined" &&
+        Boolean(
+          (window as Window & { google?: { maps?: unknown } }).google?.maps
+        )
+      ) {
+        window.location.reload();
       }
     },
     [user]
@@ -1456,16 +1466,28 @@ export function AppProvider({
       {gmpQuotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{" "}
+            {language === "hi"
+              ? "गूगल मैप्स प्लेटफ़ॉर्म कोटा समाप्त हो गया है। यदि आप ऐप के स्वामी हैं, तो खाता अपडेट करने के लिए "
+              : language === "bn"
+              ? "গুগল ম্যাপস প্ল্যাটফর্মের কোটা শেষ হয়েছে। আপনি অ্যাপের মালিক হলে অ্যাকাউন্ট আপডেট করতে "
+              : "Google Maps Platform quota reached. If you are the app owner, visit "}
             <a
               href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
               target="_blank"
               rel="noopener noreferrer"
               className="underline font-semibold text-amber-950 hover:text-amber-800"
             >
-              maps developer site
-            </a>{" "}
-            for instructions to update your account.
+              {language === "hi"
+                ? "मैप्स डेवलपर साइट"
+                : language === "bn"
+                ? "ম্যাপস ডেভেলপার সাইট"
+                : "maps developer site"}
+            </a>
+            {language === "hi"
+              ? " पर जाएं।"
+              : language === "bn"
+              ? " দেখুন।"
+              : " for instructions to update your account."}
           </span>
         </div>
       )}
