@@ -113,7 +113,10 @@ const LOCAL_SIMPLIFIED_KEY = "gc_simplified_mode";
 function writeLanguageCookie(lang: SupportedLanguage) {
   if (typeof document === "undefined") return;
   try {
-    document.cookie = `${LANGUAGE_COOKIE_NAME}=${lang}; path=/; max-age=31536000; SameSite=Lax`;
+    const isHttps =
+      typeof window !== "undefined" && window.location.protocol === "https:";
+    const sameSite = isHttps ? "SameSite=None; Secure" : "SameSite=Lax";
+    document.cookie = `${LANGUAGE_COOKIE_NAME}=${lang}; path=/; max-age=31536000; ${sameSite}`;
   } catch {
     // Ignore cookie errors
   }
@@ -1254,14 +1257,17 @@ export function AppProvider({
           })
           .catch(() => {});
       }
-      if (
-        prevLang !== nextLang &&
-        typeof window !== "undefined" &&
-        Boolean(
-          (window as Window & { google?: { maps?: unknown } }).google?.maps
-        )
-      ) {
-        window.location.reload();
+      if (prevLang !== nextLang && typeof window !== "undefined") {
+        const w = window as Window & {
+          google?: { maps?: unknown };
+          __gcMapsLoadedLang?: string;
+        };
+        const hasMapsScript =
+          typeof document !== "undefined" &&
+          Boolean(document.querySelector('script[src*="maps.googleapis.com"]'));
+        if (w.google?.maps || w.__gcMapsLoadedLang || hasMapsScript) {
+          window.location.reload();
+        }
       }
     },
     [user]

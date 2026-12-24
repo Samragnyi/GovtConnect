@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import {
   APIProvider,
@@ -2031,12 +2032,113 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
   );
 }
 
+const MAPS_RELOAD_GUARD_KEY = "gc_maps_lang_reloading";
+const subscribeClientReady = () => () => {};
+const getClientReady = () => true;
+const getServerReady = () => false;
+
+function readPersistedClientLanguage(): "en" | "hi" | "bn" | null {
+  if (typeof window !== "undefined") {
+    try {
+      const stored = window.localStorage.getItem("gc_language");
+      if (stored === "en" || stored === "hi" || stored === "bn") return stored;
+    } catch {
+      // ignore storage errors
+    }
+  }
+  if (typeof document !== "undefined") {
+    const match = document.cookie.match(/(?:^|;\s*)gc_language=(en|hi|bn)/);
+    if (match?.[1] === "en" || match?.[1] === "hi" || match?.[1] === "bn") {
+      return match[1];
+    }
+  }
+  return null;
+}
+
+function getLoadedMapsLanguage(): string | null {
+  if (typeof window === "undefined") return null;
+  const w = window as Window & { __gcMapsLoadedLang?: string };
+  if (w.__gcMapsLoadedLang) return w.__gcMapsLoadedLang;
+  if (typeof document !== "undefined") {
+    const script = document.querySelector<HTMLScriptElement>(
+      'script[src*="maps.googleapis.com"]'
+    );
+    if (script?.src) {
+      try {
+        return new URL(script.src).searchParams.get("language") || "en";
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
 export function NearbyFacilitiesFinder({ apiKey }: { apiKey: string }) {
   const { language } = useApp();
-  const apiLanguage =
-    language === "hi" ? "hi" : language === "bn" ? "bn" : "en";
+  const isClient = useSyncExternalStore(
+    subscribeClientReady,
+    getClientReady,
+    getServerReady
+  );
+
+  // Resolve persisted client language synchronously before injecting Google Maps SDK
+  // so the SDK never boots in stale SSR "en" inside cross-site iframes.
+  const persistedLang = isClient ? readPersistedClientLanguage() : null;
+  const resolvedLang: "en" | "hi" | "bn" =
+    persistedLang || (language === "hi" ? "hi" : language === "bn" ? "bn" : "en");
+  const apiLanguage: "en" | "hi" | "bn" =
+    language === "hi" || language === "bn" || language === "en"
+      ? language
+      : resolvedLang;
+
+  const effectiveLanguage =
+    persistedLang && persistedLang !== language ? persistedLang : apiLanguage;
+
   const pick = (en: string, hi: string, bn: string) =>
-    language === "hi" ? hi : language === "bn" ? bn : en;
+    effectiveLanguage === "hi" ? hi : effectiveLanguage === "bn" ? bn : en;
+
+  const loadedLang = isClient ? getLoadedMapsLanguage() : null;
+  const needsReload = Boolean(loadedLang && loadedLang !== effectiveLanguage);
+
+  useEffect(() => {
+    if (!isClient || !apiKey) return;
+    const currentLoaded = getLoadedMapsLanguage();
+    const w = window as Window & { __gcMapsLoadedLang?: string };
+    if (!currentLoaded) {
+      w.__gcMapsLoadedLang = effectiveLanguage;
+      try {
+        window.sessionStorage.removeItem(MAPS_RELOAD_GUARD_KEY);
+      } catch {
+        // ignore storage errors
+      }
+      return;
+    }
+    if (currentLoaded === effectiveLanguage) {
+      w.__gcMapsLoadedLang = effectiveLanguage;
+      try {
+        window.sessionStorage.removeItem(MAPS_RELOAD_GUARD_KEY);
+      } catch {
+        // ignore storage errors
+      }
+      return;
+    }
+    // Maps SDK was already loaded in a different language — reload once cleanly.
+    let guard: string | null = null;
+    try {
+      guard = window.sessionStorage.getItem(MAPS_RELOAD_GUARD_KEY);
+    } catch {
+      guard = null;
+    }
+    if (guard !== effectiveLanguage) {
+      try {
+        window.sessionStorage.setItem(MAPS_RELOAD_GUARD_KEY, effectiveLanguage);
+      } catch {
+        // ignore storage errors
+      }
+      window.location.reload();
+    }
+  }, [isClient, apiKey, effectiveLanguage]);
 
   if (!apiKey) {
     return (
@@ -2068,14 +2170,36 @@ export function NearbyFacilitiesFinder({ apiKey }: { apiKey: string }) {
     );
   }
 
+  if (!isClient || needsReload) {
+    return (
+      <section
+        id="nearby-government-facilities"
+        aria-labelledby="nearby-facilities-heading"
+        className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8"
+      >
+        <div className="rounded-xl border border-slate-200 bg-white p-8 flex items-center justify-center gap-3 text-sm text-slate-600 min-h-[420px]">
+          <Loader2 className="h-5 w-5 animate-spin text-[#1D4ED8]" aria-hidden="true" />
+          <span>
+            {pick(
+              "Loading map...",
+              "मैप लोड हो रहा है...",
+              "ম্যাপ লোড হচ্ছে..."
+            )}
+          </span>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <APIProvider
+      key={effectiveLanguage}
       apiKey={apiKey}
-      language={apiLanguage}
+      language={effectiveLanguage}
       region="IN"
       libraries={["places", "marker"]}
     >
-      <NearbyFacilitiesFinderInner apiLanguage={apiLanguage} />
+      <NearbyFacilitiesFinderInner apiLanguage={effectiveLanguage} />
     </APIProvider>
   );
 }
