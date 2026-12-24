@@ -20,18 +20,45 @@ import {
 } from "@/lib/constants/geography";
 import { LANGUAGE_OPTIONS, type SupportedLanguage } from "@/lib/i18n";
 import {
+  localizeApiMessage,
+  localizeDistrictName,
+  localizeOption,
+  localizeStateName,
+} from "@/lib/locales/helpers";
+import {
   computeAgeFromDob,
   containsSensitiveGovernmentId,
   formatMobileDisplay,
 } from "@/lib/validation";
 
+function localizeRole(role: string, language: SupportedLanguage): string {
+  const key = role.toLowerCase();
+  if (key === "citizen") {
+    return language === "hi" ? "नागरिक" : language === "bn" ? "নাগরিক" : "CITIZEN";
+  }
+  if (key === "admin") {
+    return language === "hi" ? "प्रशासक" : language === "bn" ? "অ্যাডমিন" : "ADMIN";
+  }
+  if (key === "verifier") {
+    return language === "hi" ? "सत्यापनकर्ता" : language === "bn" ? "যাচাইকারী" : "VERIFIER";
+  }
+  return role.toUpperCase();
+}
+
 export default function ProfilePage() {
-  const { user, profile, authLoading, authError, refreshAuth } = useApp();
+  const { user, profile, authLoading, authError, language, refreshAuth } =
+    useApp();
+  const pick = (en: string, hi: string, bn: string) =>
+    language === "hi" ? hi : language === "bn" ? bn : en;
 
   if (authLoading) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-12 text-sm text-slate-600">
-        Loading your profile...
+        {pick(
+          "Loading your profile...",
+          "आपकी प्रोफ़ाइल लोड हो रही है...",
+          "আপনার প্রোফাইল লোড হচ্ছে..."
+        )}
       </div>
     );
   }
@@ -41,7 +68,11 @@ export default function ProfilePage() {
       <div className="mx-auto max-w-xl px-4 py-16 text-center space-y-4">
         <div className="rounded-xl border border-amber-200 bg-white p-8 space-y-4">
           <h1 className="font-display text-xl font-bold text-[#0F2744]">
-            Unable to Load Your Profile
+            {pick(
+              "Unable to Load Your Profile",
+              "आपकी प्रोफ़ाइल लोड नहीं हो सकी",
+              "আপনার প্রোফাইল লোড করা যায়নি"
+            )}
           </h1>
           <p className="text-sm text-slate-600">{authError}</p>
           <button
@@ -49,7 +80,7 @@ export default function ProfilePage() {
             onClick={() => void refreshAuth()}
             className="inline-flex min-h-[44px] items-center rounded-lg bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] cursor-pointer"
           >
-            Retry
+            {pick("Retry", "पुनः प्रयास करें", "আবার চেষ্টা করুন")}
           </button>
         </div>
       </div>
@@ -61,23 +92,31 @@ export default function ProfilePage() {
       <div className="mx-auto max-w-xl px-4 py-16 text-center space-y-4">
         <div className="rounded-xl border border-slate-200 bg-white p-8 space-y-4">
           <h1 className="font-display text-2xl font-bold text-[#0F2744]">
-            Personalized Citizen Profile
+            {pick(
+              "Personalized Citizen Profile",
+              "व्यक्तिगत नागरिक प्रोफ़ाइल",
+              "ব্যক্তিগত নাগরিক প্রোফাইল"
+            )}
           </h1>
           <p className="text-sm text-slate-600">
-            Sign in or create a free account to save your profile, get automatic dashboard matches, and manage consent or data exports.
+            {pick(
+              "Sign in or create a free account to save your profile, get automatic dashboard matches, and manage consent or data exports.",
+              "अपनी प्रोफ़ाइल सहेजने, स्वचालित डैशबोर्ड सुझाव पाने और सहमति या डेटा एक्सपोर्ट प्रबंधित करने के लिए साइन इन करें या निःशुल्क खाता बनाएं।",
+              "আপনার প্রোফাইল সংরক্ষণ করতে, স্বয়ংক্রিয় ড্যাশবোর্ড মিল পেতে এবং সম্মতি বা ডেটা এক্সপোর্ট পরিচালনা করতে সাইন ইন করুন বা বিনামূল্যে অ্যাকাউন্ট তৈরি করুন।"
+            )}
           </p>
           <div className="flex justify-center gap-3 pt-2">
             <Link
               href="/auth/login"
               className="inline-flex min-h-[44px] items-center rounded-lg bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D]"
             >
-              Sign In
+              {pick("Sign In", "साइन इन करें", "সাইন ইন করুন")}
             </Link>
             <Link
               href="/auth/register"
               className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-[#0F2744] hover:bg-slate-50"
             >
-              Create Account
+              {pick("Create Account", "खाता बनाएं", "অ্যাকাউন্ট তৈরি করুন")}
             </Link>
           </div>
         </div>
@@ -103,6 +142,9 @@ function ProfileEditor({
 }) {
   const router = useRouter();
   const { language, refreshAuth, notify, setLanguage } = useApp();
+  const pick = (en: string, hi: string, bn: string) =>
+    language === "hi" ? hi : language === "bn" ? bn : en;
+  const selectLabel = pick("Select", "चुनें", "নির্বাচন করুন");
 
   const [age, setAge] = useState(
     profile?.age !== null && profile?.age !== undefined ? String(profile.age) : ""
@@ -188,7 +230,11 @@ function ProfileEditor({
     e.preventDefault();
     if (containsSensitiveGovernmentId(householdNote)) {
       notify(
-        "Do not store Aadhaar numbers or sensitive ID numbers in profile notes.",
+        pick(
+          "Do not store Aadhaar numbers or sensitive ID numbers in profile notes.",
+          "प्रोफ़ाइल नोट में आधार नंबर या संवेदनशील पहचान संख्या दर्ज न करें।",
+          "প্রোফাইল নোটে আধার নম্বর বা সংবেদনশীল পরিচয় নম্বর সংরক্ষণ করবেন না।"
+        ),
         "error"
       );
       return;
@@ -227,12 +273,28 @@ function ProfileEditor({
       });
       const data = await res.json();
       if (!res.ok) {
-        notify(data.error || "Unable to update profile.", "error");
+        notify(
+          data.error
+            ? localizeApiMessage(data.error, language)
+            : pick(
+                "Unable to update profile.",
+                "प्रोफ़ाइल अपडेट नहीं हो सकी।",
+                "প্রোফাইল আপডেট করা যায়নি।"
+              ),
+          "error"
+        );
         return;
       }
       setLanguage(preferredLanguage);
       await refreshAuth();
-      notify("Profile saved! Dashboard recommendations updated.", "success");
+      notify(
+        preferredLanguage === "hi"
+          ? "प्रोफ़ाइल सहेजी गई! डैशबोर्ड सुझाव अपडेट हो गए।"
+          : preferredLanguage === "bn"
+          ? "প্রোফাইল সংরক্ষিত হয়েছে! ড্যাশবোর্ড সুপারিশ আপডেট করা হয়েছে।"
+          : "Profile saved! Dashboard recommendations updated.",
+        "success"
+      );
     } finally {
       setSaving(false);
     }
@@ -251,12 +313,28 @@ function ProfileEditor({
       });
       const data = await res.json();
       if (!res.ok) {
-        notify(data.error || "Unable to update privacy preferences.", "error");
+        notify(
+          data.error
+            ? localizeApiMessage(data.error, language)
+            : pick(
+                "Unable to update privacy preferences.",
+                "गोपनीयता प्राथमिकताएं अपडेट नहीं हो सकीं।",
+                "গোপনীয়তা পছন্দসমূহ আপডেট করা যায়নি।"
+              ),
+          "error"
+        );
         return;
       }
       setLanguage(preferredLanguage);
       await refreshAuth();
-      notify("Consent and language preferences updated.", "success");
+      notify(
+        preferredLanguage === "hi"
+          ? "सहमति और भाषा प्राथमिकताएं अपडेट हो गईं।"
+          : preferredLanguage === "bn"
+          ? "সম্মতি ও ভাষার পছন্দ আপডেট হয়েছে।"
+          : "Consent and language preferences updated.",
+        "success"
+      );
     } finally {
       setSavingConsent(false);
     }
@@ -268,10 +346,24 @@ function ProfileEditor({
       const res = await fetch("/api/account", { method: "DELETE" });
       if (res.ok) {
         await refreshAuth();
-        notify("Account and personal data permanently deleted.", "info");
+        notify(
+          pick(
+            "Account and personal data permanently deleted.",
+            "खाता और व्यक्तिगत डेटा स्थायी रूप से हटा दिया गया।",
+            "অ্যাকাউন্ট এবং ব্যক্তিগত তথ্য স্থায়ীভাবে মুছে ফেলা হয়েছে।"
+          ),
+          "info"
+        );
         router.push("/");
       } else {
-        notify("Unable to delete account.", "error");
+        notify(
+          pick(
+            "Unable to delete account.",
+            "खाता हटाया नहीं जा सका।",
+            "অ্যাকাউন্ট মুছে ফেলা যায়নি।"
+          ),
+          "error"
+        );
       }
     } finally {
       setDeleting(false);
@@ -286,17 +378,28 @@ function ProfileEditor({
     .filter(Boolean)
     .join(" · ");
 
+  const localeTag =
+    language === "hi" ? "hi-IN" : language === "bn" ? "bn-IN" : "en-IN";
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#0F2744]">
-            Personalized Citizen Profile
+            {pick(
+              "Personalized Citizen Profile",
+              "व्यक्तिगत नागरिक प्रोफ़ाइल",
+              "ব্যক্তিগত নাগরিক প্রোফাইল"
+            )}
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Signed in as <strong>{user.full_name}</strong>
-            {contactSummary ? ` (${contactSummary})` : ""} · Role:{" "}
-            <span className="uppercase font-mono text-xs">{user.role}</span>
+            {pick("Signed in as", "साइन इन:", "সাইন ইন করেছেন:")}{" "}
+            <strong>{user.full_name}</strong>
+            {contactSummary ? ` (${contactSummary})` : ""} ·{" "}
+            {pick("Role:", "भूमिका:", "ভূমিকা:")}{" "}
+            <span className="uppercase font-mono text-xs">
+              {localizeRole(user.role, language)}
+            </span>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -305,13 +408,21 @@ function ProfileEditor({
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-[#0F2744] hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-[#1D4ED8]" />
-            Guided Setup Wizard
+            {pick(
+              "Guided Setup Wizard",
+              "मार्गदर्शित सेटअप विज़ार्ड",
+              "নির্দেশিত সেটআপ উইজার্ড"
+            )}
           </Link>
           <Link
             href="/dashboard"
             className="inline-flex min-h-[40px] items-center rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap shrink-0"
           >
-            View Matched Benefits →
+            {pick(
+              "View Matched Benefits →",
+              "मिलान किए गए लाभ देखें →",
+              "মিলে যাওয়া সুবিধা দেখুন →"
+            )}
           </Link>
         </div>
       </div>
@@ -326,7 +437,11 @@ function ProfileEditor({
               htmlFor="prof-dob"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              Date of Birth (Optional)
+              {pick(
+                "Date of Birth (Optional)",
+                "जन्म तिथि (वैकल्पिक)",
+                "জন্ম তারিখ (ঐচ্ছিক)"
+              )}
             </label>
             <input
               id="prof-dob"
@@ -343,7 +458,7 @@ function ProfileEditor({
               htmlFor="prof-age"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              Age (Years)
+              {pick("Age (Years)", "आयु (वर्षों में)", "বয়স (বছর)")}
             </label>
             <input
               id="prof-age"
@@ -361,7 +476,7 @@ function ProfileEditor({
               htmlFor="prof-gender"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              Gender (Optional)
+              {pick("Gender (Optional)", "लिंग (वैकल्पिक)", "লিঙ্গ (ঐচ্ছিক)")}
             </label>
             <select
               id="prof-gender"
@@ -369,11 +484,19 @@ function ProfileEditor({
               onChange={(e) => setGender(e.target.value)}
               className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
-              <option value="">Select</option>
-              <option value="female">Female</option>
-              <option value="male">Male</option>
-              <option value="other">Other</option>
-              <option value="prefer_not_to_say">Prefer not to say</option>
+              <option value="">{selectLabel}</option>
+              <option value="female">
+                {localizeOption("gender", "female", language)}
+              </option>
+              <option value="male">
+                {localizeOption("gender", "male", language)}
+              </option>
+              <option value="other">
+                {localizeOption("gender", "other", language)}
+              </option>
+              <option value="prefer_not_to_say">
+                {localizeOption("gender", "prefer_not_to_say", language)}
+              </option>
             </select>
           </div>
 
@@ -382,7 +505,11 @@ function ProfileEditor({
               htmlFor="prof-state"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              State / UT
+              {pick(
+                "State / UT",
+                "राज्य / केंद्र शासित प्रदेश",
+                "রাজ্য / কেন্দ্রশাসিত অঞ্চল"
+              )}
             </label>
             <select
               id="prof-state"
@@ -393,10 +520,16 @@ function ProfileEditor({
               }}
               className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
-              <option value="">Select State/UT</option>
+              <option value="">
+                {pick(
+                  "Select State/UT",
+                  "राज्य / केंद्र शासित प्रदेश चुनें",
+                  "রাজ্য / অঞ্চল নির্বাচন করুন"
+                )}
+              </option>
               {INDIAN_STATES_AND_UTS.map((s) => (
                 <option key={s.code} value={s.name}>
-                  {s.name}
+                  {localizeStateName(s.name, language)}
                 </option>
               ))}
             </select>
@@ -407,7 +540,7 @@ function ProfileEditor({
               htmlFor="prof-district"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              District
+              {pick("District", "जिला", "জেলা")}
             </label>
             <select
               id="prof-district"
@@ -415,10 +548,12 @@ function ProfileEditor({
               onChange={(e) => setDistrict(e.target.value)}
               className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
-              <option value="">Select District</option>
+              <option value="">
+                {pick("Select District", "जिला चुनें", "জেলা নির্বাচন করুন")}
+              </option>
               {districts.map((d) => (
                 <option key={d} value={d}>
-                  {d}
+                  {localizeDistrictName(d, language)}
                 </option>
               ))}
             </select>
@@ -429,7 +564,7 @@ function ProfileEditor({
               htmlFor="prof-residence"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              Area Type
+              {pick("Area Type", "क्षेत्र का प्रकार", "এলাকার ধরন")}
             </label>
             <select
               id="prof-residence"
@@ -437,9 +572,13 @@ function ProfileEditor({
               onChange={(e) => setResidenceType(e.target.value)}
               className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
-              <option value="">Select</option>
-              <option value="rural">Rural</option>
-              <option value="urban">Urban</option>
+              <option value="">{selectLabel}</option>
+              <option value="rural">
+                {pick("Rural", "ग्रामीण", "গ্রামীণ")}
+              </option>
+              <option value="urban">
+                {pick("Urban", "शहरी", "শহরাঞ্চল")}
+              </option>
             </select>
           </div>
 
@@ -448,7 +587,7 @@ function ProfileEditor({
               htmlFor="prof-occupation"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              Occupation
+              {pick("Occupation", "व्यवसाय", "পেশা")}
             </label>
             <select
               id="prof-occupation"
@@ -456,10 +595,10 @@ function ProfileEditor({
               onChange={(e) => setOccupation(e.target.value)}
               className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
-              <option value="">Select</option>
+              <option value="">{selectLabel}</option>
               {OCCUPATION_OPTIONS.map((o) => (
                 <option key={o} value={o}>
-                  {o}
+                  {localizeOption("occupation", o, language)}
                 </option>
               ))}
             </select>
@@ -470,7 +609,7 @@ function ProfileEditor({
               htmlFor="prof-education"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              Education Level
+              {pick("Education Level", "शिक्षा स्तर", "শিক্ষাগত স্তর")}
             </label>
             <select
               id="prof-education"
@@ -478,10 +617,10 @@ function ProfileEditor({
               onChange={(e) => setEducationLevel(e.target.value)}
               className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
-              <option value="">Select</option>
+              <option value="">{selectLabel}</option>
               {EDUCATION_OPTIONS.map((ed) => (
                 <option key={ed} value={ed}>
-                  {ed}
+                  {localizeOption("education", ed, language)}
                 </option>
               ))}
             </select>
@@ -492,7 +631,11 @@ function ProfileEditor({
               htmlFor="prof-marital"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              Marital Status (Optional)
+              {pick(
+                "Marital Status (Optional)",
+                "वैवाहिक स्थिति (वैकल्पिक)",
+                "বৈবাহিক অবস্থা (ঐচ্ছিক)"
+              )}
             </label>
             <select
               id="prof-marital"
@@ -502,7 +645,9 @@ function ProfileEditor({
             >
               {MARITAL_STATUS_OPTIONS.map((m) => (
                 <option key={m.value} value={m.value}>
-                  {m.label}
+                  {language === "en"
+                    ? m.label
+                    : localizeOption("maritalStatus", m.value, language)}
                 </option>
               ))}
             </select>
@@ -513,7 +658,11 @@ function ProfileEditor({
               htmlFor="prof-income-range"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              Annual Income Range
+              {pick(
+                "Annual Income Range",
+                "वार्षिक आय वर्ग",
+                "বার্ষিক আয়ের সীমা"
+              )}
             </label>
             <select
               id="prof-income-range"
@@ -523,7 +672,9 @@ function ProfileEditor({
             >
               {INCOME_RANGE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {language === "en"
+                    ? opt.label
+                    : localizeOption("incomeRange", opt.value, language)}
                 </option>
               ))}
             </select>
@@ -534,7 +685,11 @@ function ProfileEditor({
               htmlFor="prof-income"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              Annual Household Income (₹)
+              {pick(
+                "Annual Household Income (₹)",
+                "वार्षिक पारिवारिक आय (₹)",
+                "বার্ষিক পারিবারিক আয় (₹)"
+              )}
             </label>
             <input
               id="prof-income"
@@ -552,7 +707,11 @@ function ProfileEditor({
               htmlFor="prof-income-cat"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              Income / Ration Category
+              {pick(
+                "Income / Ration Category",
+                "आय / राशन श्रेणी",
+                "আয় / রেশন শ্রেণি"
+              )}
             </label>
             <select
               id="prof-income-cat"
@@ -562,7 +721,9 @@ function ProfileEditor({
             >
               {INCOME_CATEGORY_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {language === "en"
+                    ? opt.label
+                    : localizeOption("incomeCategory", opt.value, language)}
                 </option>
               ))}
             </select>
@@ -573,7 +734,11 @@ function ProfileEditor({
               htmlFor="prof-social"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              Social Category (Optional)
+              {pick(
+                "Social Category (Optional)",
+                "सामाजिक श्रेणी (वैकल्पिक)",
+                "সামাজিক শ্রেণি (ঐচ্ছিক)"
+              )}
             </label>
             <select
               id="prof-social"
@@ -581,10 +746,10 @@ function ProfileEditor({
               onChange={(e) => setSocialCategory(e.target.value)}
               className="w-full min-h-[42px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
             >
-              <option value="">Select</option>
+              <option value="">{selectLabel}</option>
               {SOCIAL_CATEGORY_OPTIONS.map((sc) => (
                 <option key={sc} value={sc}>
-                  {sc}
+                  {localizeOption("socialCategory", sc, language)}
                 </option>
               ))}
             </select>
@@ -595,7 +760,7 @@ function ProfileEditor({
               htmlFor="prof-language"
               className="block text-xs font-semibold text-[#0F2744] mb-1"
             >
-              Preferred Language
+              {pick("Preferred Language", "पसंदीदा भाषा", "পছন্দের ভাষা")}
             </label>
             <select
               id="prof-language"
@@ -624,7 +789,7 @@ function ProfileEditor({
               checked={isStudent}
               onChange={(e) => setIsStudent(e.target.checked)}
             />
-            Student
+            {pick("Student", "विद्यार्थी", "শিক্ষার্থী")}
           </label>
           <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
             <input
@@ -632,7 +797,7 @@ function ProfileEditor({
               checked={isFarmer}
               onChange={(e) => setIsFarmer(e.target.checked)}
             />
-            Farmer / Bargadar
+            {pick("Farmer / Bargadar", "किसान / बटाईदार", "কৃষক / বর্গাদার")}
           </label>
           <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
             <input
@@ -640,7 +805,11 @@ function ProfileEditor({
               checked={isEntrepreneur}
               onChange={(e) => setIsEntrepreneur(e.target.checked)}
             />
-            Entrepreneur / SHG
+            {pick(
+              "Entrepreneur / SHG",
+              "उद्यमी / स्वयं सहायता समूह",
+              "উদ্যোক্তা / স্বনির্ভর গোষ্ঠী"
+            )}
           </label>
           <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
             <input
@@ -648,7 +817,11 @@ function ProfileEditor({
               checked={hasDisability}
               onChange={(e) => setHasDisability(e.target.checked)}
             />
-            Person with Disability
+            {pick(
+              "Person with Disability",
+              "दिव्यांगजन",
+              "বিশেষভাবে সক্ষম ব্যক্তি"
+            )}
           </label>
           {hasDisability && (
             <input
@@ -657,7 +830,7 @@ function ProfileEditor({
               max={100}
               value={disabilityPct}
               onChange={(e) => setDisabilityPct(e.target.value)}
-              placeholder="Disability %"
+              placeholder={pick("Disability %", "दिव्यांगता %", "প্রতিবন্ধকতা %")}
               className="w-32 rounded-lg border border-slate-200 px-3 py-1 text-sm tabular-nums"
             />
           )}
@@ -668,14 +841,22 @@ function ProfileEditor({
             htmlFor="prof-note"
             className="block text-xs font-semibold text-[#0F2744] mb-1"
           >
-            Optional Household Context Note (Encrypted at rest with AES-256-GCM — Do NOT enter Aadhaar/PAN/Bank IDs)
+            {pick(
+              "Optional Household Context Note (Encrypted at rest with AES-256-GCM — Do NOT enter Aadhaar/PAN/Bank IDs)",
+              "वैकल्पिक पारिवारिक संदर्भ नोट (AES-256-GCM से एन्क्रिप्टेड — आधार/पैन/बैंक विवरण दर्ज न करें)",
+              "ঐচ্ছিক পারিবারিক নোট (AES-256-GCM দ্বারা এনক্রিপ্টেড — আধার/প্যান/ব্যাংক নম্বর লিখবেন না)"
+            )}
           </label>
           <textarea
             id="prof-note"
             rows={2}
             value={householdNote}
             onChange={(e) => setHouseholdNote(e.target.value)}
-            placeholder="e.g., Looking for postgraduate scholarships or family health insurance..."
+            placeholder={pick(
+              "e.g., Looking for postgraduate scholarships or family health insurance...",
+              "जैसे: स्नातकोत्तर छात्रवृत्ति या परिवार स्वास्थ्य बीमा की तलाश...",
+              "যেমন: স্নাতকোত্তর বৃত্তি বা পারিবারিক স্বাস্থ্য বীমা খুঁজছি..."
+            )}
             className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
           />
         </div>
@@ -687,7 +868,9 @@ function ProfileEditor({
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] cursor-pointer"
           >
             <Save className="h-4 w-4" />
-            {saving ? "Saving..." : "Save Profile"}
+            {saving
+              ? pick("Saving...", "सहेजा जा रहा है...", "সংরক্ষণ হচ্ছে...")
+              : pick("Save Profile", "प्रोफ़ाइल सहेजें", "প্রোফাইল সংরক্ষণ করুন")}
           </button>
         </div>
       </form>
@@ -699,16 +882,29 @@ function ProfileEditor({
       >
         <h2 className="font-display text-lg font-bold text-[#0F2744] flex items-center gap-2">
           <Lock className="h-5 w-5 text-[#1D4ED8]" />
-          Privacy Controls, Consent Management & Account Deletion
+          {pick(
+            "Privacy Controls, Consent Management & Account Deletion",
+            "गोपनीयता नियंत्रण, सहमति प्रबंधन और खाता हटाना",
+            "গোপনীয়তা নিয়ন্ত্রণ, সম্মতি পরিচালনা ও অ্যাকাউন্ট মুছে ফেলা"
+          )}
         </h2>
         <p className="text-xs text-slate-600 leading-relaxed">
-          Privacy Policy & Terms consent recorded:{" "}
+          {pick(
+            "Privacy Policy & Terms consent recorded:",
+            "गोपनीयता नीति और शर्तों की सहमति दर्ज:",
+            "গোপনীয়তা নীতি ও শর্তাবলীর সম্মতি নথিভুক্ত:"
+          )}{" "}
           <strong className="font-mono">
             {user.consent_accepted_at
-              ? new Date(user.consent_accepted_at).toLocaleString()
-              : "Active"}
+              ? new Date(user.consent_accepted_at).toLocaleString(localeTag)
+              : pick("Active", "सक्रिय", "সক্রিয়")}
           </strong>
-          . Your sensitive profile notes are encrypted before database storage. You control optional demographic matching, JSON exports, and permanent account deletion below.
+          .{" "}
+          {pick(
+            "Your sensitive profile notes are encrypted before database storage. You control optional demographic matching, JSON exports, and permanent account deletion below.",
+            "आपके संवेदनशील प्रोफ़ाइल नोट डेटाबेस में सहेजने से पहले एन्क्रिप्ट किए जाते हैं। आप नीचे से वैकल्पिक जनसांख्यिकीय मिलान, JSON एक्सपोर्ट और स्थायी खाता हटाना नियंत्रित कर सकते हैं।",
+            "আপনার সংবেদনশীল প্রোফাইল নোটগুলি ডেটাবেসে সংরক্ষণের আগে এনক্রিপ্ট করা হয়। আপনি নিচে থেকে ঐচ্ছিক তথ্য মেলানো, JSON এক্সপোর্ট এবং স্থায়ীভাবে অ্যাকাউন্ট মুছে ফেলা নিয়ন্ত্রণ করতে পারেন।"
+          )}
         </p>
 
         <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 flex flex-wrap items-center justify-between gap-4">
@@ -720,7 +916,18 @@ function ProfileEditor({
               className="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#1D4ED8]"
             />
             <span>
-              <strong>Optional Demographic Matching Consent:</strong> Allow GovtConnect to include optional attributes (gender, marital status, social category, disability status) when ranking eligible schemes on your dashboard.
+              <strong>
+                {pick(
+                  "Optional Demographic Matching Consent:",
+                  "वैकल्पिक जनसांख्यिकीय मिलान सहमति:",
+                  "ঐচ্ছিক তথ্য মেলানোর সম্মতি:"
+                )}
+              </strong>{" "}
+              {pick(
+                "Allow GovtConnect to include optional attributes (gender, marital status, social category, disability status) when ranking eligible schemes on your dashboard.",
+                "अपने डैशबोर्ड पर पात्र योजनाओं की रैंकिंग करते समय GovtConnect को वैकल्पिक विवरण (लिंग, वैवाहिक स्थिति, सामाजिक श्रेणी, दिव्यांगता स्थिति) शामिल करने की अनुमति दें।",
+                "আপনার ড্যাশবোর্ডে যোগ্য প্রকল্পের তালিকা তৈরি করার সময় GovtConnect-কে ঐচ্ছিক তথ্য (লিঙ্গ, বৈবাহিক অবস্থা, সামাজিক শ্রেণি, প্রতিবন্ধকতার অবস্থা) ব্যবহার করার অনুমতি দিন।"
+              )}
             </span>
           </label>
           <button
@@ -729,7 +936,13 @@ function ProfileEditor({
             onClick={saveConsentPreferences}
             className="inline-flex min-h-[40px] items-center rounded-lg border border-[#0F2744] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F2744] hover:bg-[#0F2744] hover:text-white transition-colors whitespace-nowrap cursor-pointer"
           >
-            {savingConsent ? "Updating..." : "Save Consent Preferences"}
+            {savingConsent
+              ? pick("Updating...", "अपडेट हो रहा है...", "আপডেট হচ্ছে...")
+              : pick(
+                  "Save Consent Preferences",
+                  "सहमति प्राथमिकताएं सहेजें",
+                  "সম্মতির পছন্দ সংরক্ষণ করুন"
+                )}
           </button>
         </div>
 
@@ -740,7 +953,11 @@ function ProfileEditor({
             className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#0F2744] px-4 py-2 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors"
           >
             <Download className="h-4 w-4" />
-            Export My Data (JSON)
+            {pick(
+              "Export My Data (JSON)",
+              "मेरा डेटा एक्सपोर्ट करें (JSON)",
+              "আমার ডেটা এক্সপোর্ট করুন (JSON)"
+            )}
           </a>
 
           {!confirmDeleteOpen && (
@@ -751,7 +968,11 @@ function ProfileEditor({
               className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
-              Permanently Delete Account
+              {pick(
+                "Permanently Delete Account",
+                "खाता स्थायी रूप से हटाएं",
+                "অ্যাকাউন্ট স্থায়ীভাবে মুছে ফেলুন"
+              )}
             </button>
           )}
         </div>
@@ -762,8 +983,15 @@ function ProfileEditor({
             aria-labelledby="delete-confirm-title"
             className="rounded-lg border border-red-200 bg-red-50 p-4 space-y-3"
           >
-            <p id="delete-confirm-title" className="text-xs font-semibold text-red-900">
-              Permanently delete your GovtConnect account, profile, saved schemes, tracked applications, and reminders? This action cannot be undone.
+            <p
+              id="delete-confirm-title"
+              className="text-xs font-semibold text-red-900"
+            >
+              {pick(
+                "Permanently delete your GovtConnect account, profile, saved schemes, tracked applications, and reminders? This action cannot be undone.",
+                "क्या आप अपना GovtConnect खाता, प्रोफ़ाइल, सहेजी गई योजनाएं, ट्रैक किए गए आवेदन और रिमाइंडर स्थायी रूप से हटाना चाहते हैं? यह क्रिया पूर्ववत नहीं की जा सकती।",
+                "আপনার GovtConnect অ্যাকাউন্ট, প্রোফাইল, সংরক্ষিত প্রকল্প, ট্র্যাক করা আবেদন এবং রিমাইন্ডার স্থায়ীভাবে মুছে ফেলতে চান? এই কাজটি আর ফিরিয়ে আনা যাবে না।"
+              )}
             </p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -773,7 +1001,13 @@ function ProfileEditor({
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white hover:bg-red-800 cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                {deleting ? "Deleting..." : "Yes, Permanently Delete My Account"}
+                {deleting
+                  ? pick("Deleting...", "हटाया जा रहा है...", "মুছে ফেলা হচ্ছে...")
+                  : pick(
+                      "Yes, Permanently Delete My Account",
+                      "हाँ, मेरा खाता स्थायी रूप से हटाएं",
+                      "হ্যাঁ, আমার অ্যাকাউন্ট স্থায়ীভাবে মুছে ফেলুন"
+                    )}
               </button>
               <button
                 type="button"
@@ -781,7 +1015,7 @@ function ProfileEditor({
                 onClick={() => setConfirmDeleteOpen(false)}
                 className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
-                Cancel
+                {pick("Cancel", "रद्द करें", "বাতিল করুন")}
               </button>
             </div>
           </div>
