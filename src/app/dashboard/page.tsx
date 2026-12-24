@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import {
   getDocumentProgress,
@@ -11,6 +10,7 @@ import {
 } from "@/lib/db";
 import { evaluateAllSchemes } from "@/lib/eligibility";
 import { DashboardClient } from "@/components/DashboardClient";
+import { DashboardGuestCard } from "@/components/DashboardGuestCard";
 
 export const dynamic = "force-dynamic";
 
@@ -18,32 +18,7 @@ export default async function DashboardPage() {
   const user = await getCurrentUser();
 
   if (!user) {
-    return (
-      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-        <div className="rounded-xl border border-slate-200 bg-white p-8 space-y-4">
-          <h1 className="font-display text-2xl font-bold text-[#0F2744]">
-            Personalized Benefits Dashboard
-          </h1>
-          <p className="text-sm text-slate-600">
-            Sign in to view schemes matched to your personal profile, saved bookmarks, active applications, and upcoming deadline reminders.
-          </p>
-          <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <Link
-              href="/auth/login"
-              className="inline-flex min-h-[44px] items-center rounded-lg bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D]"
-            >
-              Sign In
-            </Link>
-            <Link
-              href="/eligibility"
-              className="inline-flex min-h-[44px] items-center rounded-lg border border-slate-200 px-5 py-2.5 text-sm font-semibold text-[#0F2744] hover:bg-slate-50"
-            >
-              Try Guest Eligibility Checker
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+    return <DashboardGuestCard />;
   }
 
   const profile = getProfile(user.id);
