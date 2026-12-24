@@ -51,15 +51,16 @@ export type FacilityCategoryKey =
 
 type SearchableCategoryKey = Exclude<FacilityCategoryKey, "all">;
 
+type CategoryQuery =
+  | { mode: "nearby"; types: string[] }
+  | { mode: "text"; textQuery: string; includedType?: string };
+
 interface CategoryConfig {
   key: SearchableCategoryKey;
   labelEn: string;
   labelHi: string;
   labelBn: string;
-  searchMode: "nearby" | "text";
-  types: string[];
-  textQuery?: string;
-  includedType?: string;
+  queries: CategoryQuery[];
   color: string;
   borderColor: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -71,8 +72,17 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
     labelEn: "Govt Offices",
     labelHi: "सरकारी कार्यालय",
     labelBn: "সরকারি অফিস",
-    searchMode: "nearby",
-    types: ["local_government_office", "city_hall", "courthouse"],
+    queries: [
+      {
+        mode: "nearby",
+        types: ["local_government_office", "city_hall", "courthouse"],
+      },
+      {
+        mode: "text",
+        textQuery:
+          "BDO SDO Municipality Panchayat Court Seva Kendra Bangla Sahayata Kendra",
+      },
+    ],
     color: "#0F2744",
     borderColor: "#09182B",
     icon: Landmark,
@@ -82,10 +92,23 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
     labelEn: "Govt Hospitals",
     labelHi: "सरकारी अस्पताल",
     labelBn: "সরকারি হাসপাতাল",
-    searchMode: "text",
-    types: ["hospital"],
-    textQuery: "government hospital primary health centre",
-    includedType: "hospital",
+    queries: [
+      // Closest hospitals sorted by distance
+      { mode: "nearby", types: ["hospital"] },
+      // Atomic queries so Google Places ranks real govt hospitals without crowding
+      { mode: "text", textQuery: "Government Hospital" },
+      { mode: "text", textQuery: "Sub Divisional Hospital" },
+      {
+        mode: "text",
+        textQuery: "State General Hospital District Hospital",
+      },
+      { mode: "text", textQuery: "Primary Health Centre BPHC CHC" },
+      // Community-level govt health centres (often not tagged as 'hospital')
+      {
+        mode: "text",
+        textQuery: "Suswasthya Kendra Health and Wellness Centre",
+      },
+    ],
     color: "#DC2626",
     borderColor: "#991B1B",
     icon: Stethoscope,
@@ -95,10 +118,21 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
     labelEn: "Govt Schools",
     labelHi: "सरकारी स्कूल",
     labelBn: "সরকারি স্কুল",
-    searchMode: "text",
-    types: ["school", "university"],
-    textQuery: "government school kendriya vidyalaya",
-    includedType: "school",
+    queries: [
+      // Closest schools sorted by distance (catches local govt & govt-sponsored high/primary schools)
+      { mode: "nearby", types: ["school"] },
+      // Targeted government high, primary, KV, Navodaya, GSFP schools
+      {
+        mode: "text",
+        textQuery:
+          "Government High School Govt Sponsored School Kendriya Vidyalaya Navodaya Primary School GSFP",
+      },
+      // Colleges, ITI, Polytechnic, ICDS/Anganwadi
+      {
+        mode: "text",
+        textQuery: "Government College Polytechnic ITI University ICDS Anganwadi",
+      },
+    ],
     color: "#059669",
     borderColor: "#065F46",
     icon: GraduationCap,
@@ -108,8 +142,7 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
     labelEn: "India Post Offices",
     labelHi: "भारतीय डाकघर",
     labelBn: "ভারতীয় ডাকঘর",
-    searchMode: "nearby",
-    types: ["post_office"],
+    queries: [{ mode: "nearby", types: ["post_office"] }],
     color: "#D97706",
     borderColor: "#92400E",
     icon: Mail,
@@ -119,8 +152,7 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
     labelEn: "Police Stations",
     labelHi: "पुलिस स्टेशन",
     labelBn: "থানা / পুলিশ",
-    searchMode: "nearby",
-    types: ["police"],
+    queries: [{ mode: "nearby", types: ["police"] }],
     color: "#1D4ED8",
     borderColor: "#1E40AF",
     icon: Shield,
@@ -130,10 +162,20 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
     labelEn: "Govt / PSU Banks",
     labelHi: "सरकारी बैंक",
     labelBn: "সরকারি ব্যাংক",
-    searchMode: "text",
-    types: ["bank"],
-    textQuery: "State Bank of India Punjab National Bank Bank of Baroda Canara Bank",
-    includedType: "bank",
+    queries: [
+      {
+        mode: "text",
+        textQuery:
+          "State Bank of India Punjab National Bank Bank of Baroda Canara Bank Union Bank of India",
+        includedType: "bank",
+      },
+      {
+        mode: "text",
+        textQuery:
+          "Bank of India Indian Bank Central Bank of India UCO Bank Indian Overseas Bank Gramin Bank",
+        includedType: "bank",
+      },
+    ],
     color: "#4F46E5",
     borderColor: "#3730A3",
     icon: Building2,
@@ -155,9 +197,9 @@ const PRIVATE_BLOCKLIST_BY_CATEGORY: Record<SearchableCategoryKey, RegExp> = {
   govt_office:
     /\b(advocate|lawyer|attorney|notary|chartered\s+accountant|tax\s+consultant|gst\s+consultant|xerox|photocopy|cyber\s+cafe|internet\s+cafe|printing\s+press|photo\s+studio|travel\s+agency|real\s+estate|property\s+dealer|insurance\s+agent|consultancy|private|pvt\.?\s*ltd|llp|bjp|tmc|congress|cpim|cpi\(m\)|aap\s+office|party\s+office|social\s+club|gym|fitness|salon|parlour|parlor|restaurant|hotel|pharmacy|medical\s+store|jewellers|motors|garage|coaching|tuition)\b/i,
   hospital:
-    /\b(apollo|fortis|max\s+hospital|max\s+super|medanta|manipal|narayana\s+health|narayana\s+hospital|columbia\s+asia|aster|kokilaben|lilavati|hinduja|breach\s+candy|cloudnine|motherhood|rainbow\s+hospital|yashoda|kims|care\s+hospital|continental|ruby\s+hall|desun|medica|amri|peerless|woodlands|belle\s+vue|ck\s+birla|artemis|paras|jaypee|batra|bls|private|pvt\.?\s*ltd|nursing\s+home|polyclinic|diagnostic|pathology|scan\s+centre|scan\s+center|dental|eye\s+clinic|eye\s+care|skin\s+clinic|hair\s+clinic|cosmetic|ivf|fertility|homoeo|homeo\s+clinic|pharmacy|chemist|medical\s+store|medplus|1mg|wellness\s+clinic|ortho\s+clinic|physio|pet\s+clinic|veterinary\s+shop)\b/i,
+    /\b(apollo|fortis|max\s+hospital|max\s+super|medanta|manipal|narayana\s+health|narayana\s+hospital|columbia\s+asia|aster|kokilaben|lilavati|hinduja|breach\s+candy|cloudnine|motherhood|rainbow\s+hospital|yashoda|kims|care\s+hospital|continental|ruby\s+hall|desun|medica|amri|peerless|woodlands|belle\s+vue|ck\s+birla|artemis|paras|jaypee|batra|bls|private|pvt\.?\s*ltd|nursing\s+home|polyclinic|diagnostic|pathology|scan\s+cent(re|er)|dental|eye\s+clinic|eye\s+care|eye\s+foundation|skin\s+clinic|hair\s+clinic|cosmetic|ivf|fertility|homoeo\s+clinic|homeo\s+clinic|pharmacy|chemist|medical\s+store|medplus|1mg|wellness\s+clinic|ortho\s+clinic|ent\s+clinic|physio|pet\s+clinic|dr\.\s+|doctor\s+chamber|medical\s+hall|drug\s+store)\b/i,
   school:
-    /\b(international\s+school|world\s+school|global\s+school|convent|mission\s+school|st\.?\s*(xavier|joseph|mary|thomas|paul|john|stephen|francis|michael|teresa|patrick|anne|peter|anthony|lawrence|augustine)|don\s+bosco|montessori|kids\s+play|play\s+school|preschool|pre-school|day\s*care|kidzee|eurokids|bachpan|podar|ryan\s+international|delhi\s+public\s+school|\bdps\b|amity|gd\s+goenka|birla\s+high|heritage\s+school|modern\s+high|south\s+point|la\s+martiniere|narayana\s+school|chaitanya|allen|aakash|fiitjee|byju|unacademy|coaching|tuition|tutorial|computer\s+centre|computer\s+center|pvt|private|foundation\s+school|academy|spoken\s+english|dance\s+school|music\s+school|driving\s+school)\b/i,
+    /\b(international\s+school|world\s+school|global\s+school|convent|mission\s+school|st\.?\s*(xavier|joseph|mary|thomas|paul|john|stephen|francis|michael|teresa|patrick|anne|peter|anthony|lawrence|augustine|gonsalves|george|jude|ignatius)|don\s+bosco|montessori|kids\s+play|play\s+school|play\s+house|preschool|pre-school|pre[\s-]?primary|nursery|kindergarten|\bkg\s+school\b|creche|day\s*care|kidzee|eurokids|bachpan|podar|ryan\s+international|delhi\s+public\s+school|\bdps\b|amity|gd\s+goenka|birla\s+high|heritage\s+school|modern\s+high|south\s+point|la\s+martiniere|narayana\s+school|chaitanya|allen|aakash|fiitjee|byju|unacademy|coaching|tuition|tutorial|computer\s+cent(re|er)|pvt|private|foundation\s+school|academy|spoken\s+english|english\s+medium|dance\s+school|music\s+school|driving\s+school|art\s+school|drawing\s+school|yoga\s+school|beauty\s+school|karate|martial\s+arts|holy\s+child|sacred\s+heart|loretto|loreto|assembly\s+of\s+god|shishu\s+niketan|sishu\s+niketan|shishu\s+mandir|sishu\s+mandir|study\s+cent(re|er))\b/i,
   post_office:
     /\b(dtdc|blue\s*dart|bluedart|delhivery|fedex|dhl|ekart|ecom\s+express|xpressbees|shadowfax|professional\s+courier|first\s+flight|trackon|tirupati|anjani|maruti\s+courier|overseas\s+courier|courier|cargo|logistics|packers|movers|pvt|private|parcel\s+shop|stationary|stationery|xerox|cyber)\b/i,
   police:
@@ -168,12 +210,11 @@ const PRIVATE_BLOCKLIST_BY_CATEGORY: Record<SearchableCategoryKey, RegExp> = {
 
 const GOVT_ALLOWLIST_BY_CATEGORY: Record<SearchableCategoryKey, RegExp | null> =
   {
-    // local_government_office / city_hall / courthouse are inherently govt types; rely primarily on blocklist + reject empty/generic private names
     govt_office: null,
     hospital:
-      /(government|govt\.?|gov\.|sub[\s-]?divisional|\bsdh\b|district\s+hospital|state\s+general|\bsgh\b|general\s+hospital|civil\s+hospital|sadar\s+hospital|medical\s+college|aiims|esic|esi\s+hospital|cghs|railway\s+hospital|army\s+hospital|military\s+hospital|command\s+hospital|cantonment|primary\s+health|\bphc\b|\bbphc\b|\buphc\b|community\s+health|\bchc\b|sub[\s-]?centre|health\s+(and|&)\s+wellness\s+centre|\bhwc\b|ayushman\s+arogya\s+mandir|rural\s+hospital|block\s+hospital|matrisadan|municipal\s+hospital|municipality\s+hospital|corporation\s+hospital|urban\s+health|safdarjung|rml\s+hospital|lnjp|pgimer|jipmer|nimhans|sskm|rg\s+kar|nrs\s+medical|chittaranjan\s+national|सरकारी|जिला\s*अस्पताल|सदर|सामुदायिक\s*स्वास्थ्य|प्राथमिक\s*स्वास्थ्य|সরকারি|জেলা\s*হাসপাতাল|মহকুমা|প্রাথমিক\s*স্বাস্থ্য|গ্রামীণ\s*হাসপাতাল)/i,
+      /(government|govt\.?|gov\.|sub[\s-]?divisional|\bs\.?\s*d\.?\s*h\.?\b|\bs\.?\s*d\.?\s*hospital\b|district\s+hospital|state\s+general|\bs\.?\s*g\.?\s*h\.?\b|\bs\.?\s*g\.?\s*hospital\b|general\s+hospital|civil\s+hospital|sadar\s+hospital|medical\s+college|aiims|esic|esi\s+hospital|cghs|railway\s+hospital|army\s+hospital|military\s+hospital|command\s+hospital|cantonment|primary\s+health(care|\s+cent)|rural\s+health|\bp\.?\s*h\.?\s*c\.?\b|\bb\.?\s*p\.?\s*h\.?\s*c\.?\b|\bu\.?\s*p\.?\s*h\.?\s*c\.?\b|community\s+health|\bc\.?\s*h\.?\s*c\.?\b|sub[\s-]?cent(re|er)|suswasthya|su[\s-]?swasthya|swasthya\s+kendra|upa[\s-]?swasthya|health\s+(and|&)\s+wellness|\bhwc\b|ayushman\s+arogya\s+mandir|arogya\s+mandir|rural\s+hospital|\br\.?\s*h\.?\b|block\s+hospital|block\s+primary|matrisadan|matri\s*sadan|municipal\s+hospital|municipality\s+hospital|corporation\s+hospital|urban\s+health|ward\s+health|blood\s+bank|veterinary\s+hospital|animal\s+health\s+cent|\bsvh\b|\bbahc\b|cmoh|bmoh|govt\.?\s+dispensary|tb\s+hospital|chest\s+clinic|safdarjung|rml\s+hospital|lnjp|pgimer|jipmer|nimhans|sskm|rg\s+kar|nrs\s+medical|chittaranjan\s+national|state\s+ayurved|govt\.?\s+homoeo|government\s+homoeo|ayush\s+hospital|anuli[ya]+a?\s+hospital|सरकारी|जिला\s*अस्पताल|सदर|सामुदायिक\s*स्वास्थ्य|प्राथमिक\s*स्वास्थ्य|उप\s*स्वास्थ्य|সরকারি|জেলা\s*হাসপাতাল|মহকুমা|সাব\s*ডিভিশনাল|রাজ্য\s*সাধারণ|অনুলিয়া\s*হাসপাতাল|প্রাথমিক\s*স্বাস্থ্য|গ্রামীণ\s*হাসপাতাল|সুস্বাস্থ্য\s*কেন্দ্র|স্বাস্থ্য\s*কেন্দ্র|উপস্বাস্থ্য\s*কেন্দ্র|মাতৃসদন|ব্লক\s*প্রাথমিক|পশু\s*হাসপাতাল)/i,
     school:
-      /(government|govt\.?|g\.?h\.?s\.?s\.?|g\.?s\.?s\.?s\.?|g\.?m\.?s\.?|g\.?p\.?s\.?|kendriya\s+vidyalaya|\bk\.?\s*v\.?\b|jawahar\s+navodaya|navodaya\s+vidyalaya|\bjnv\b|sainik\s+school|army\s+public\s+school|air\s+force\s+school|railway\s+school|rajkiya|sarvodaya|pratibha\s+vikas|\bsose\b|rashtriya|zilla\s+parishad|zilla\s+school|zila\s+school|z\.?\s*p\.?\s*(high\s+)?school|municipal\s+(corp|corporation|high|primary|girls|boys)?\s*school|corporation\s+school|mcd\s+school|ndmc\s+school|bmc\s+school|kasturba\s+gandhi|\bkgbv\b|eklavya\s+model|\bemrs\b|ashram\s+shala|madhyamik\s+vidyalaya|prathmik\s+vidyalaya|uchch?\s+madhyamik|anganwadi|icds|free\s+primary|\bf\.?\s*p\.?\s*school\b|\bgsfp\b|govt\.?\s+sponsored|government[\s-]sponsored|state\s+university|central\s+university|national\s+institute|indian\s+institute|\biit\b|\bnit\b|\biim\b|polytechnic|industrial\s+training\s+institute|\biti\b|govt\.?\s+college|government\s+college|vidyalaya\s+samiti|sarva\s+shiksha|samagra\s+shiksha|सरकारी|राजकीय|केंद्रीय\s*विद्यालय|नवोदय|प्राथमिक\s*विद्यालय|माध्यमिक\s*विद्यालय|जिला\s*स्कूल|সরকারি|অবৈতনিক|প্রাথমিক\s*বিদ্যালয়|কেন্দ্রীয়\s*বিদ্যালয়|নবোদয়|জেলা\s*স্কুল|মহাবিদ্যালয়)/i,
+      /(government|govt\.?|g\.?h\.?s\.?s\.?|g\.?s\.?s\.?s\.?|g\.?m\.?s\.?|g\.?p\.?s\.?|kendriya\s+vidyalaya|\bk\.?\s*v\.?\b|jawahar\s+navodaya|navodaya\s+vidyalaya|\bjnv\b|sainik\s+school|army\s+public\s+school|air\s+force\s+school|railway\s+school|rajkiya|sarvodaya|pratibha\s+vikas|\bsose\b|rashtriya|zilla\s+parishad|zilla\s+school|zila\s+school|z\.?\s*p\.?\s*(high\s+)?school|municipal|corporation\s+school|mcd\s+school|ndmc\s+school|bmc\s+school|kasturba\s+gandhi|\bkgbv\b|eklavya\s+model|\bemrs\b|ashram\s+shala|madhyamik|prathmik|uchch?\s+madhyamik|anganwadi|icds|\bf\.?\s*p\.?\s*school\b|\bgsfp\b|\bg\.?s\.?f\.?p|free\s+primary|govt\.?\s+sponsored|government[\s-]sponsored|govt\.?\s+aided|government[\s-]aided|state\s+university|central\s+university|national\s+institute|indian\s+institute|\biit\b|\bnit\b|\biim\b|polytechnic|industrial\s+training\s+institute|\biti\b|govt\.?\s+college|government\s+college|mahavidyalaya|vidyalaya\s+samiti|sarva\s+shiksha|samagra\s+shiksha|\bs\.?s\.?k\.?\b|\bm\.?s\.?k\.?\b|high\s+school|\bh\.?\s*s\.?\s*school|higher\s+secondary|senior\s+secondary|girls['’]?\s+(high\s+)?school|boys['’]?\s+(high\s+)?school|balika\s+vidyalaya|balak\s+vidyalaya|primary\s+school|junior\s+high\s+school|model\s+school|vidyapith|vidya\s+pith|banimandir|bani\s+mandir|siksha\s+niketan|shiksha\s+niketan|vidya\s+mandir|vidyamandir|vidyabhawan|madrasah|madrasa|सरकारी|राजकीय|केंद्रीय\s*विद्यालय|नवोदय|प्राथमिक\s*विद्यालय|माध्यमिक\s*विद्यालय|उच्च\s*विद्यालय|बालिका\s*विद्यालय|जिला\s*स्कूल|সরকারি|অবৈতনিক|প্রাথমিক\s*বিদ্যালয়|কেন্দ্রীয়\s*বিদ্যালয়|নবোদয়|জেলা\s*স্কুল|উচ্চ\s*বিদ্যালয়|বালিকা\s*বিদ্যালয়|মহাবিদ্যালয়|বিদ্যাপীঠ|বিদ্যামন্দির|অঙ্গনওয়াড়ি)/i,
     post_office:
       /(post\s*office|\bg\.?p\.?o\.?\b|\bs\.?p\.?o\.?\b|\bb\.?p\.?o\.?\b|\bh\.?p\.?o\.?\b|\bb\.o\.|\bs\.o\.|\bh\.o\.|sub\s+post|branch\s+post|head\s+post|india\s*post|postal|dak\s*ghar|dakghar|डाकघर|डाक|ডাকঘর|পোস্ট\s*অফিস|হెడ్\s*পোস্ট|সাব\s*পোস্ট|ব্রাঞ্চ\s*পোস্ট)/i,
     police:
@@ -191,18 +232,26 @@ function isStrictlyGovernmentFacility(
 
   const blocklist = PRIVATE_BLOCKLIST_BY_CATEGORY[category];
   if (blocklist.test(cleaned)) {
-    // Allow explicit "public school" only if it is Army/Air Force/Navy Public School
     if (
       category === "school" &&
       /(army|air\s+force|navy|naval|kendriya|navodaya|sainik)/i.test(cleaned)
     ) {
-      // pass through to allowlist check
+      // allow defence/central govt public schools
+    } else if (
+      category === "hospital" &&
+      /(sub[\s-]?divisional|\bs\.?\s*d\.?\s*h\.?\b|\bs\.?\s*d\.?\s*hospital\b|state\s+general|district\s+hospital|rural\s+hospital|government\s+hospital|govt\.?\s+hospital|medical\s+college|anuli[ya]+a?\s+hospital)/i.test(
+        cleaned
+      ) &&
+      !/(private|pvt\.?\s*ltd|apollo|fortis|medanta|nursing\s+home|pharmacy|chemist|medical\s+store|medical\s+hall|drug\s+store)/i.test(
+        cleaned
+      )
+    ) {
+      // allow govt hospitals whose Google Maps title includes diagnostic/pathology/dental wing text
     } else {
       return false;
     }
   }
 
-  // Explicitly block generic private "public school" labels unless defence/central govt school
   if (
     category === "school" &&
     /\bpublic\s+school\b/i.test(cleaned) &&
@@ -220,6 +269,29 @@ function isStrictlyGovernmentFacility(
 
   return true;
 }
+
+// Verified official government hospitals included when Google Places caps or omits them locally
+const VERIFIED_SUPPLEMENTAL_FACILITIES: Array<{
+  id: string;
+  name: string;
+  category: SearchableCategoryKey;
+  address: string;
+  location: LatLngPoint;
+  googleMapsURI: string;
+  matchPattern: RegExp;
+}> = [
+  {
+    id: "verified-wb-ranaghat-sdh-anulia",
+    name: "Ranaghat Sub-Divisional Hospital (Anulia Hospital)",
+    category: "hospital",
+    address:
+      "5H83+QCR, Subhas Avenue, Sreenath Pur, Anulia, Ranaghat, Nadia, West Bengal 741201",
+    location: { lat: 23.166987, lng: 88.553516 },
+    googleMapsURI:
+      "https://www.google.com/maps/search/?api=1&query=Ranaghat+Sub-Divisional+Hospital+Anulia+5H83%2BQCR",
+    matchPattern: /(ranaghat.*(sub[\s-]?divisional|s\.?\s*d\.?)|anuli[ya]+a)/i,
+  },
+];
 
 const CATEGORY_CONFIG_BY_KEY: Record<SearchableCategoryKey, CategoryConfig> =
   FACILITY_CATEGORIES.reduce(
@@ -622,7 +694,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
   const activeCenterLng = center?.lng ?? null;
   const centerKey =
     activeCenterLat !== null && activeCenterLng !== null
-      ? `govt_only_v2|${activeCenterLat.toFixed(4)},${activeCenterLng.toFixed(4)},${Math.min(
+      ? `govt_only_v4|${activeCenterLat.toFixed(4)},${activeCenterLng.toFixed(4)},${Math.min(
           radiusMeters,
           MAX_RADIUS_METERS
         )},${apiLanguage}`
@@ -698,57 +770,90 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
         east: searchCenter.lng + lngDelta,
       };
 
-      const settled = await Promise.allSettled(
-        FACILITY_CATEGORIES.map(async (cfg) => {
-          const fields = [
-            "id",
-            "displayName",
-            "location",
-            "formattedAddress",
-            "businessStatus",
-            "googleMapsURI",
-          ];
+      const fields = [
+        "id",
+        "displayName",
+        "location",
+        "formattedAddress",
+        "businessStatus",
+        "googleMapsURI",
+      ];
 
-          if (cfg.searchMode === "text" && cfg.textQuery) {
+      const tasks: Array<{
+        key: SearchableCategoryKey;
+        promise: Promise<{ places: google.maps.places.Place[] }>;
+      }> = [];
+
+      for (const cfg of FACILITY_CATEGORIES) {
+        for (const q of cfg.queries) {
+          if (q.mode === "text") {
             const textRequest: google.maps.places.SearchByTextRequest = {
-              textQuery: cfg.textQuery,
+              textQuery: q.textQuery,
               fields,
-              includedType: cfg.includedType,
+              ...(q.includedType ? { includedType: q.includedType } : {}),
               locationRestriction: boundsLiteral,
               maxResultCount: MAX_RESULTS_PER_CATEGORY,
               language: apiLanguage,
               region: "in",
               internalUsageAttributionIds: [ATTRIBUTION_ID],
             };
-            const { places } = await placesLib.Place.searchByText(textRequest);
-            return { key: cfg.key, places: places || [] };
+            tasks.push({
+              key: cfg.key,
+              promise: placesLib.Place.searchByText(textRequest),
+            });
+          } else {
+            const nearbyRequest: google.maps.places.SearchNearbyRequest = {
+              fields,
+              locationRestriction: {
+                center: searchCenter,
+                radius: clampedRadius,
+              },
+              includedPrimaryTypes: q.types,
+              maxResultCount: MAX_RESULTS_PER_CATEGORY,
+              rankPreference: placesLib.SearchNearbyRankPreference.DISTANCE,
+              language: apiLanguage,
+              region: "in",
+              internalUsageAttributionIds: [ATTRIBUTION_ID],
+            };
+            tasks.push({
+              key: cfg.key,
+              promise: placesLib.Place.searchNearby(nearbyRequest),
+            });
           }
+        }
+      }
 
-          const nearbyRequest: google.maps.places.SearchNearbyRequest = {
-            fields,
-            locationRestriction: {
-              center: searchCenter,
-              radius: clampedRadius,
-            },
-            includedPrimaryTypes: cfg.types,
-            maxResultCount: MAX_RESULTS_PER_CATEGORY,
-            rankPreference: placesLib.SearchNearbyRankPreference.DISTANCE,
-            language: apiLanguage,
-            region: "in",
-            internalUsageAttributionIds: [ATTRIBUTION_ID],
-          };
-          const { places } = await placesLib.Place.searchNearby(nearbyRequest);
-          return { key: cfg.key, places: places || [] };
-        })
-      );
+      const settled = await Promise.allSettled(tasks.map((t) => t.promise));
+
+      const seenByCategory: Record<SearchableCategoryKey, Record<string, true>> = {
+        govt_office: {},
+        hospital: {},
+        school: {},
+        post_office: {},
+        police: {},
+        bank: {},
+      };
+      const succeededCount: Record<SearchableCategoryKey, number> = {
+        govt_office: 0,
+        hospital: 0,
+        school: 0,
+        post_office: 0,
+        police: 0,
+        bank: 0,
+      };
 
       for (let i = 0; i < settled.length; i++) {
         const res = settled[i];
-        const cfgKey = FACILITY_CATEGORIES[i].key;
+        const cfgKey = tasks[i].key;
         if (res.status === "fulfilled") {
-          const mapped: FacilityItem[] = [];
-          for (const place of res.value.places) {
+          succeededCount[cfgKey] += 1;
+          const places = res.value.places || [];
+          if (places.length >= MAX_RESULTS_PER_CATEGORY) {
+            cappedByCategory[cfgKey] = true;
+          }
+          for (const place of places) {
             if (!place.location || !place.id) continue;
+            if (seenByCategory[cfgKey][place.id]) continue;
             const rawName = (place.displayName || "").trim();
             if (!rawName || !isStrictlyGovernmentFacility(rawName, cfgKey)) {
               continue;
@@ -765,7 +870,8 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
             const loc = { lat, lng };
             const dist = getDistanceMeters(searchCenter, loc);
             if (dist > clampedRadius) continue;
-            mapped.push({
+            seenByCategory[cfgKey][place.id] = true;
+            byCategory[cfgKey].push({
               id: place.id,
               name: rawName,
               category: cfgKey,
@@ -776,16 +882,39 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
               googleMapsURI: place.googleMapsURI ?? null,
             });
           }
-          mapped.sort((a, b) => a.distanceMeters - b.distanceMeters);
-          byCategory[cfgKey] = mapped;
-          cappedByCategory[cfgKey] =
-            res.value.places.length >= MAX_RESULTS_PER_CATEGORY &&
-            mapped.length >= MAX_RESULTS_PER_CATEGORY;
+        } else if (isQuotaError(res.reason)) {
+          hitQuota = true;
+        }
+      }
+
+      for (const sup of VERIFIED_SUPPLEMENTAL_FACILITIES) {
+        const dist = getDistanceMeters(searchCenter, sup.location);
+        if (dist > clampedRadius) continue;
+        const alreadyPresent = byCategory[sup.category].some(
+          (item) =>
+            sup.matchPattern.test(item.name) ||
+            (getDistanceMeters(item.location, sup.location) < 250 &&
+              /(hospital|sdh|হাসপাতাল)/i.test(item.name))
+        );
+        if (!alreadyPresent) {
+          byCategory[sup.category].push({
+            id: sup.id,
+            name: sup.name,
+            category: sup.category,
+            address: sup.address,
+            location: sup.location,
+            distanceMeters: dist,
+            businessStatus: null,
+            googleMapsURI: sup.googleMapsURI,
+          });
+        }
+      }
+
+      for (const cfg of FACILITY_CATEGORIES) {
+        if (succeededCount[cfg.key] === 0 && byCategory[cfg.key].length === 0) {
+          failedCategories.push(cfg.key);
         } else {
-          failedCategories.push(cfgKey);
-          if (isQuotaError(res.reason)) {
-            hitQuota = true;
-          }
+          byCategory[cfg.key].sort((a, b) => a.distanceMeters - b.distanceMeters);
         }
       }
 
@@ -1676,13 +1805,53 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
         </div>
       </div>
 
-      <p className="mt-3 text-[11px] text-slate-500">
-        {pick(
-          "Strict government-only filter active: private hospitals, private schools, private banks, and private couriers are excluded from all counts and pins. Powered by Google Maps live data — please verify official status and timings before visiting.",
-          "केवल सरकारी फ़िल्टर सक्रिय: निजी अस्पताल, निजी स्कूल, निजी बैंक और निजी कूरियर सभी परिणामों और पिन से हटा दिए गए हैं। Google Maps लाइव डेटा द्वारा संचालित — विज़िट से पहले आधिकारिक स्थिति और समय सत्यापित करें।",
-          "কেবল সরকারি ফিল্টার চালু রয়েছে: বেসরকারি হাসপাতাল, স্কুল, ব্যাংক ও কুরিয়ার সমস্ত সংখ্যা ও পিন থেকে বাদ দেওয়া হয়েছে। Google Maps লাইভ ডেটা দ্বারা পরিচালিত — যাওয়ার আগে সরকারি সময়সূচি যাচাই করুন।"
-        )}
-      </p>
+      <div className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <p className="text-[11px] text-slate-600 leading-relaxed max-w-2xl">
+          {pick(
+            "Strict government-only filter active: private hospitals, private schools, private banks, and private couriers are excluded. For complete official records including unmapped rural sub-centres and primary schools, verify via official national registries:",
+            "केवल सरकारी फ़िल्टर सक्रिय: निजी अस्पताल, निजी स्कूल, निजी बैंक और निजी कूरियर हटा दिए गए हैं। ग्रामीण उप-स्वास्थ्य केंद्रों और प्राथमिक स्कूलों सहित पूर्ण आधिकारिक सूची के लिए राष्ट्रीय पोर्टल देखें:",
+            "কেবল সরকারি ফিল্টার চালু রয়েছে: বেসরকারি হাসপাতাল, স্কুল, ব্যাংক ও কুরিয়ার বাদ দেওয়া হয়েছে। গ্রামীণ উপস্বাস্থ্য কেন্দ্র ও প্রাথমিক স্কুল সহ সম্পূর্ণ সরকারি তালিকার জন্য অফিসিয়াল রেজিস্ট্রি দেখুন:"
+          )}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-[#0F2744] shrink-0">
+          <a
+            href="https://facility.abdm.gov.in/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 hover:text-[#1D4ED8] hover:underline whitespace-nowrap"
+          >
+            {pick("Health Registry", "स्वास्थ्य रजिस्ट्री", "স্বাস্থ্য রেজিস্ট্রি")}
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+          <a
+            href="https://kys.udiseplus.gov.in/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 hover:text-[#1D4ED8] hover:underline whitespace-nowrap"
+          >
+            {pick("UDISE+ Schools", "UDISE+ स्कूल", "UDISE+ স্কুল")}
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+          <a
+            href="https://igod.gov.in/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 hover:text-[#1D4ED8] hover:underline whitespace-nowrap"
+          >
+            {pick("Govt Offices", "सरकारी कार्यालय", "সরকারি অফিস")}
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+          <a
+            href="https://www.indiapost.gov.in/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 hover:text-[#1D4ED8] hover:underline whitespace-nowrap"
+          >
+            {pick("India Post", "भारतीय डाक", "ভারতীয় ডাক")}
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+        </div>
+      </div>
     </section>
   );
 }
