@@ -274,6 +274,22 @@ export function Navbar() {
               )}
             </Link>
 
+            <button
+              type="button"
+              data-testid="theme-toggle-mobile"
+              onClick={toggleTheme}
+              aria-label={themeToggleLabel}
+              aria-pressed={isDark}
+              title={themeToggleLabel}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shrink-0"
+            >
+              {isDark ? (
+                <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4 text-[#0F2744]" aria-hidden="true" />
+              )}
+            </button>
+
             <label className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-2 min-h-[44px] text-xs font-medium text-slate-700 shrink-0">
               <Globe className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
               <span className="sr-only">{ui.navigation.languageSelectorLabel}</span>
@@ -291,22 +307,6 @@ export function Navbar() {
                 ))}
               </select>
             </label>
-
-            <button
-              type="button"
-              data-testid="theme-toggle-mobile"
-              onClick={toggleTheme}
-              aria-label={themeToggleLabel}
-              aria-pressed={isDark}
-              title={themeToggleLabel}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shrink-0"
-            >
-              {isDark ? (
-                <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4 text-[#0F2744]" aria-hidden="true" />
-              )}
-            </button>
 
             <button
               type="button"
