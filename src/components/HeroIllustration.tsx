@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import heroCitizenImg from "@/assets/images/hero_citizen_benefits_1796748441287.jpg";
-import heroCitizenDarkImg from "@/assets/images/hero_citizen_benefits_dark.jpg";
+import heroCitizenDarkImg from "@/assets/images/hero_citizen_benefits_dark_v2.jpg";
 import { useApp } from "@/components/AppProvider";
 
 export function HeroIllustration() {
