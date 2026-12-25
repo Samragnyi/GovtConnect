@@ -140,8 +140,24 @@ export function Navbar() {
             })}
           </nav>
 
-          {/* Zone 3: Language Selector + Auth Action */}
+          {/* Zone 3: Theme Toggle + Language Selector + Auth Action */}
           <div className="hidden xl:flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              data-testid="theme-toggle-desktop"
+              onClick={toggleTheme}
+              aria-label={themeToggleLabel}
+              aria-pressed={isDark}
+              title={themeToggleLabel}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer shrink-0"
+            >
+              {isDark ? (
+                <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4 text-[#0F2744]" aria-hidden="true" />
+              )}
+            </button>
+
             <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-300">
               <Globe className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
               <span className="sr-only">{ui.navigation.languageSelectorLabel}</span>
@@ -159,22 +175,6 @@ export function Navbar() {
                 ))}
               </select>
             </label>
-
-            <button
-              type="button"
-              data-testid="theme-toggle-desktop"
-              onClick={toggleTheme}
-              aria-label={themeToggleLabel}
-              aria-pressed={isDark}
-              title={themeToggleLabel}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer shrink-0"
-            >
-              {isDark ? (
-                <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4 text-[#0F2744]" aria-hidden="true" />
-              )}
-            </button>
 
             {authLoading ? (
               <div
