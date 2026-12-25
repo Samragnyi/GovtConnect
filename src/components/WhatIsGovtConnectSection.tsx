@@ -116,7 +116,7 @@ export function WhatIsGovtConnectSection() {
 
   function toggleItem(index: number) {
     setOpenIndices((prev) =>
-      prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index]
+      prev.length === 1 && prev[0] === index ? [] : [index]
     );
   }
 
