@@ -474,6 +474,7 @@ function MapViewportController({
   const map = useMap();
   const coreLib = useMapsLibrary("core");
   const lastFitVersionRef = useRef(-1);
+  const hadCenterRef = useRef(false);
   const centerLat = center?.lat ?? null;
   const centerLng = center?.lng ?? null;
   const selLat = selectedFacility?.location.lat ?? null;
@@ -483,10 +484,14 @@ function MapViewportController({
   useEffect(() => {
     if (!map) return;
     if (centerLat === null || centerLng === null) {
-      map.panTo(DEFAULT_INDIA_CENTER);
-      map.setZoom(DEFAULT_INDIA_ZOOM);
+      if (hadCenterRef.current) {
+        hadCenterRef.current = false;
+        map.panTo(DEFAULT_INDIA_CENTER);
+        map.setZoom(DEFAULT_INDIA_ZOOM);
+      }
       return;
     }
+    hadCenterRef.current = true;
     if (lastFitVersionRef.current === fitVersion) return;
     lastFitVersionRef.current = fitVersion;
 
@@ -2251,16 +2256,41 @@ export function NearbyFacilitiesFinder({ apiKey }: { apiKey: string }) {
         aria-labelledby="nearby-facilities-heading"
         className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8"
       >
-        <div className="rounded-xl border border-slate-200 bg-white p-8 flex items-center justify-center gap-3 text-sm text-slate-600 min-h-[420px]">
-          <Loader2 className="h-5 w-5 animate-spin text-[#1D4ED8]" aria-hidden="true" />
-          <span>
-            {pick(
-              "Loading map...",
-              "मैप लोड हो रहा है...",
-              "ম্যাপ লোড হচ্ছে..."
-            )}
-          </span>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+          <div>
+            <h2
+              id="nearby-facilities-heading"
+              className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F2744]"
+            >
+              {pick(
+                "Government Facilities Near You",
+                "आपके नजदीकी सरकारी केंद्र और सुविधाएं",
+                "আপনার কাছাকাছি সরকারি প্রতিষ্ঠান ও কেন্দ্র"
+              )}
+            </h2>
+            <p className="mt-2 text-sm sm:text-base text-slate-600 max-w-2xl">
+              {pick(
+                "Use your location or search any town, city, or PIN code in India to count and locate government-only offices, hospitals, schools, India Post offices, police stations, and public-sector banks. Private entities are excluded.",
+                "अपना स्थान साझा करें या किसी भी शहर, कस्बे या पिन कोड को खोजें ताकि केवल सरकारी कार्यालय, सरकारी अस्पताल, सरकारी स्कूल, भारतीय डाकघर, पुलिस स्टेशन और सरकारी बैंक दिखें। निजी संस्थान शामिल नहीं हैं।",
+                "আপনার অবস্থান ব্যবহার করুন অথবা যেকোনো শহর, এলাকা বা পিন কোড অনুসন্ধান করে কেবলমাত্র সরকারি অফিস, সরকারি হাসপাতাল, সরকারি স্কুল, ভারতীয় ডাকঘর, থানা ও সরকারি ব্যাংক দেখুন। বেসরকারি প্রতিষ্ঠান বাদ দেওয়া হয়েছে।"
+              )}
+            </p>
+          </div>
+          <div className="min-h-[44px] w-44 rounded-lg bg-slate-200 shrink-0" />
         </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="h-[44px] rounded-lg bg-slate-100" />
+        </div>
+        <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 rounded-xl border border-slate-200 bg-white flex items-center justify-center gap-3 text-sm text-slate-600 h-[420px] sm:h-[480px]">
+            <Loader2 className="h-5 w-5 animate-spin text-[#1D4ED8]" aria-hidden="true" />
+            <span>
+              {pick("Loading map...", "मैप लोड हो रहा है...", "ম্যাপ লোড হচ্ছে...")}
+            </span>
+          </div>
+          <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white h-[420px] sm:h-[480px]" />
+        </div>
+        <div className="mt-4 rounded-xl border border-slate-200 bg-white h-[68px]" />
       </section>
     );
   }

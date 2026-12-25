@@ -22,6 +22,10 @@ html {
   scroll-padding-top: 8rem;
 }
 
+#nearby-government-facilities {
+  overflow-anchor: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -221,6 +221,7 @@ export function AppProvider({
   const manualRestoreTargetIdRef = useRef<string | null>(null);
   const lastCommittedUrlRef = useRef<string | null>(null);
   const scrollCleanupRef = useRef<(() => void) | null>(null);
+  const scrollSaveTimerRef = useRef<number | null>(null);
   const transitionSafetyTimerRef = useRef<number | null>(null);
   const rawPushStateRef = useRef<History["pushState"] | null>(null);
   const rawReplaceStateRef = useRef<History["replaceState"] | null>(null);
@@ -463,7 +464,7 @@ export function AppProvider({
         const rawTheme = localStorage.getItem(LOCAL_THEME_KEY);
         const resolvedTheme: "light" | "dark" =
           rawTheme === "dark" ? "dark" : "light";
-        setThemeState(resolvedTheme);
+        setThemeState((prev) => (prev === resolvedTheme ? prev : resolvedTheme));
         applyThemeClass(resolvedTheme);
       } catch {
         // Ignore
@@ -518,16 +519,45 @@ export function AppProvider({
     [syncDerivedNavState]
   );
 
-  const snapshotCurrentScroll = useCallback((y: number) => {
+  const flushScrollSnapshot = useCallback(() => {
+    if (scrollSaveTimerRef.current !== null) {
+      window.clearTimeout(scrollSaveTimerRef.current);
+      scrollSaveTimerRef.current = null;
+    }
     const session = sessionRef.current;
-    if (!session) return;
-    const activeEntry = session.entries[session.currentIndex];
-    if (!activeEntry) return;
-    const clamped = Math.max(0, Math.round(y));
-    if (activeEntry.scrollY === clamped) return;
-    activeEntry.scrollY = clamped;
-    writeNavSession(session);
+    if (session) {
+      writeNavSession(session);
+    }
   }, []);
+
+  const snapshotCurrentScroll = useCallback(
+    (y: number, immediate = false) => {
+      const session = sessionRef.current;
+      if (!session) return;
+      const activeEntry = session.entries[session.currentIndex];
+      if (!activeEntry) return;
+      const clamped = Math.max(0, Math.round(y));
+      if (activeEntry.scrollY === clamped) {
+        if (immediate) flushScrollSnapshot();
+        return;
+      }
+      activeEntry.scrollY = clamped;
+      if (immediate) {
+        flushScrollSnapshot();
+        return;
+      }
+      if (scrollSaveTimerRef.current === null && typeof window !== "undefined") {
+        scrollSaveTimerRef.current = window.setTimeout(() => {
+          scrollSaveTimerRef.current = null;
+          const latest = sessionRef.current;
+          if (latest) {
+            writeNavSession(latest);
+          }
+        }, 250);
+      }
+    },
+    [flushScrollSnapshot]
+  );
 
   const cancelScrollObservers = useCallback(() => {
     if (scrollCleanupRef.current) {
@@ -575,21 +605,20 @@ export function AppProvider({
           document.documentElement.scrollHeight - window.innerHeight
         );
 
-      const applyNow = (): boolean => {
-        const maxY = getMaxScroll();
-        const nextY = Math.min(clampedTarget, maxY);
-        window.scrollTo({ top: nextY, left: 0, behavior: "instant" });
-        return maxY >= clampedTarget;
-      };
-
-      // Synchronous pre-paint placement
-      const reachedImmediately = applyNow();
+      // Synchronous single-shot pre-paint placement
+      const initialMaxY = getMaxScroll();
+      window.scrollTo({
+        top: Math.min(clampedTarget, initialMaxY),
+        left: 0,
+        behavior: "instant",
+      });
+      const reachedImmediately = initialMaxY >= clampedTarget;
 
       if (reachedImmediately) {
-        // Verify on first animation frame that Next.js did not reset scroll
+        // One rAF check in case Next.js reset scroll during commit
         const rafId = window.requestAnimationFrame(() => {
-          if (Math.abs(window.scrollY - clampedTarget) > 2) {
-            applyNow();
+          if (Math.abs(window.scrollY - clampedTarget) > 4) {
+            window.scrollTo({ top: clampedTarget, left: 0, behavior: "instant" });
           }
           isRestoringScrollRef.current = false;
         });
@@ -600,22 +629,28 @@ export function AppProvider({
         return;
       }
 
-      // Async / dynamically expanding content: follow layout height growth cleanly without timer delays
+      // Async expanding content: rAF-throttled ResizeObserver only (no MutationObserver)
+      // that only scrolls downward as layout grows and cancels on any user interaction.
       let cleaned = false;
+      let rafId: number | null = null;
+      let lastMaxY = initialMaxY;
       let resizeObserver: ResizeObserver | null = null;
-      let mutationObserver: MutationObserver | null = null;
       let safetyTimer: number | null = null;
 
       const cleanup = () => {
         if (cleaned) return;
         cleaned = true;
         resizeObserver?.disconnect();
-        mutationObserver?.disconnect();
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
         if (safetyTimer !== null) {
           window.clearTimeout(safetyTimer);
         }
         window.removeEventListener("wheel", onUserInput);
         window.removeEventListener("touchstart", onUserInput);
+        window.removeEventListener("touchmove", onUserInput);
         window.removeEventListener("pointerdown", onUserInput);
         window.removeEventListener("keydown", onUserKey);
         isRestoringScrollRef.current = false;
@@ -639,37 +674,36 @@ export function AppProvider({
       };
 
       const checkAndApply = () => {
-        if (cleaned) return;
-        const done = applyNow();
-        if (done) {
-          cleanup();
-        }
+        if (cleaned || rafId !== null) return;
+        rafId = window.requestAnimationFrame(() => {
+          rafId = null;
+          if (cleaned) return;
+          const maxY = getMaxScroll();
+          if (maxY > lastMaxY) {
+            lastMaxY = maxY;
+            const nextY = Math.min(clampedTarget, maxY);
+            if (nextY > window.scrollY + 2) {
+              window.scrollTo({ top: nextY, left: 0, behavior: "instant" });
+            }
+            if (maxY >= clampedTarget) {
+              cleanup();
+            }
+          }
+        });
       };
 
       window.addEventListener("wheel", onUserInput, { passive: true });
       window.addEventListener("touchstart", onUserInput, { passive: true });
+      window.addEventListener("touchmove", onUserInput, { passive: true });
       window.addEventListener("pointerdown", onUserInput, { passive: true });
       window.addEventListener("keydown", onUserKey, { passive: true });
 
-      if (typeof ResizeObserver !== "undefined") {
+      if (typeof ResizeObserver !== "undefined" && document.body) {
         resizeObserver = new ResizeObserver(checkAndApply);
-        resizeObserver.observe(document.documentElement);
-        if (document.body) {
-          resizeObserver.observe(document.body);
-        }
-      }
-      if (typeof MutationObserver !== "undefined") {
-        mutationObserver = new MutationObserver(checkAndApply);
-        const mainEl = document.getElementById("main-content") || document.body;
-        if (mainEl) {
-          mutationObserver.observe(mainEl, {
-            childList: true,
-            subtree: true,
-          });
-        }
+        resizeObserver.observe(document.body);
       }
 
-      safetyTimer = window.setTimeout(cleanup, 2000);
+      safetyTimer = window.setTimeout(cleanup, 700);
 
       scrollCleanupRef.current = cleanup;
     },
@@ -847,7 +881,7 @@ export function AppProvider({
       url?: string | URL | null
     ) {
       if (!isTransitioningRef.current && !isRestoringScrollRef.current) {
-        snapshotCurrentScroll(window.scrollY);
+        snapshotCurrentScroll(window.scrollY, true);
       }
       pendingPopStateRef.current = false;
       popTargetIdRef.current = null;
@@ -860,6 +894,7 @@ export function AppProvider({
       transitionSafetyTimerRef.current = window.setTimeout(() => {
         transitionSafetyTimerRef.current = null;
         isTransitioningRef.current = false;
+        isRestoringScrollRef.current = false;
       }, 2500);
 
       return origPush(data, unused, url);
@@ -867,7 +902,17 @@ export function AppProvider({
 
     function onScroll() {
       if (isTransitioningRef.current || isRestoringScrollRef.current) return;
-      snapshotCurrentScroll(window.scrollY);
+      snapshotCurrentScroll(window.scrollY, false);
+    }
+
+    function onPageHide() {
+      flushScrollSnapshot();
+    }
+
+    function onVisibilityChange() {
+      if (document.visibilityState === "hidden") {
+        flushScrollSnapshot();
+      }
     }
 
     function onDocumentClickCapture(e: MouseEvent) {
@@ -898,7 +943,7 @@ export function AppProvider({
           window.location.search
         );
         if (nextUrl !== currentPathSearch) {
-          snapshotCurrentScroll(window.scrollY);
+          snapshotCurrentScroll(window.scrollY, true);
           isTransitioningRef.current = true;
           pendingPopStateRef.current = false;
           if (transitionSafetyTimerRef.current !== null) {
@@ -907,6 +952,7 @@ export function AppProvider({
           transitionSafetyTimerRef.current = window.setTimeout(() => {
             transitionSafetyTimerRef.current = null;
             isTransitioningRef.current = false;
+            isRestoringScrollRef.current = false;
           }, 2500);
         }
       } catch {
@@ -934,6 +980,15 @@ export function AppProvider({
       popTargetIdRef.current = stateNavId;
       isTransitioningRef.current = true;
       isRestoringScrollRef.current = true;
+
+      if (transitionSafetyTimerRef.current !== null) {
+        window.clearTimeout(transitionSafetyTimerRef.current);
+      }
+      transitionSafetyTimerRef.current = window.setTimeout(() => {
+        transitionSafetyTimerRef.current = null;
+        isTransitioningRef.current = false;
+        isRestoringScrollRef.current = false;
+      }, 2500);
 
       if (session) {
         let targetIdx = stateNavId
@@ -966,16 +1021,21 @@ export function AppProvider({
     }
 
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     document.addEventListener("click", onDocumentClickCapture, true);
     window.addEventListener("popstate", onPopState);
 
     return () => {
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       document.removeEventListener("click", onDocumentClickCapture, true);
       window.removeEventListener("popstate", onPopState);
       window.history.pushState = origPush;
       rawPushStateRef.current = null;
       rawReplaceStateRef.current = null;
+      flushScrollSnapshot();
       if (transitionSafetyTimerRef.current !== null) {
         window.clearTimeout(transitionSafetyTimerRef.current);
       }
@@ -987,6 +1047,7 @@ export function AppProvider({
   }, [
     applyPrePaintScrollRestore,
     cancelScrollObservers,
+    flushScrollSnapshot,
     persistSession,
     snapshotCurrentScroll,
     stampHistoryNavId,
@@ -1468,54 +1529,89 @@ export function AppProvider({
     [language]
   );
 
+  const contextValue = React.useMemo<AppContextValue>(
+    () => ({
+      user,
+      profile,
+      authLoading,
+      authError,
+      savedIds,
+      compareIds,
+      language,
+      locale: getLocaleTag(language),
+      simplifiedMode,
+      theme,
+      t: TRANSLATIONS[language],
+      ui: getUi(language),
+      translate: boundTranslator.translate,
+      translatePlural: boundTranslator.translatePlural,
+      formatNumber: boundTranslator.formatNumber,
+      formatCurrencyInr: boundTranslator.formatCurrencyInr,
+      formatDate: boundTranslator.formatDate,
+      canGoBackInternal,
+      previousInternalUrl,
+      currentNavId,
+      isClientHydrated,
+      popNavTrail,
+      replaceCurrentTrailUrl,
+      markBackNavigation,
+      navigateBack,
+      getEntryPageState,
+      setEntryPageState,
+      setLanguage,
+      setSimplifiedMode,
+      toggleSimplifiedMode,
+      setTheme,
+      toggleTheme,
+      refreshAuth,
+      toggleSave,
+      toggleCompare,
+      clearCompare,
+      notify,
+      logout,
+    }),
+    [
+      user,
+      profile,
+      authLoading,
+      authError,
+      savedIds,
+      compareIds,
+      language,
+      simplifiedMode,
+      theme,
+      boundTranslator,
+      canGoBackInternal,
+      previousInternalUrl,
+      currentNavId,
+      isClientHydrated,
+      popNavTrail,
+      replaceCurrentTrailUrl,
+      markBackNavigation,
+      navigateBack,
+      getEntryPageState,
+      setEntryPageState,
+      setLanguage,
+      setSimplifiedMode,
+      toggleSimplifiedMode,
+      setTheme,
+      toggleTheme,
+      refreshAuth,
+      toggleSave,
+      toggleCompare,
+      clearCompare,
+      notify,
+      logout,
+    ]
+  );
+
   return (
-    <AppContext.Provider
-      value={{
-        user,
-        profile,
-        authLoading,
-        authError,
-        savedIds,
-        compareIds,
-        language,
-        locale: getLocaleTag(language),
-        simplifiedMode,
-        theme,
-        t: TRANSLATIONS[language],
-        ui: getUi(language),
-        translate: boundTranslator.translate,
-        translatePlural: boundTranslator.translatePlural,
-        formatNumber: boundTranslator.formatNumber,
-        formatCurrencyInr: boundTranslator.formatCurrencyInr,
-        formatDate: boundTranslator.formatDate,
-        canGoBackInternal,
-        previousInternalUrl,
-        currentNavId,
-        isClientHydrated,
-        popNavTrail,
-        replaceCurrentTrailUrl,
-        markBackNavigation,
-        navigateBack,
-        getEntryPageState,
-        setEntryPageState,
-        setLanguage,
-        setSimplifiedMode,
-        toggleSimplifiedMode,
-        setTheme,
-        toggleTheme,
-        refreshAuth,
-        toggleSave,
-        toggleCompare,
-        clearCompare,
-        notify,
-        logout,
-      }}
-    >
+    <AppContext.Provider value={contextValue}>
       <Suspense fallback={null}>
         <RouteCommitWatcher onRouteCommit={handleRouteCommit} />
       </Suspense>
       {gmpQuotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm sticky top-0 z-50 shadow-sm flex items-center justify-center gap-3">
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2 text-xs md:text-sm fixed top-16 inset-x-0 z-[45] shadow-sm flex items-center justify-center gap-3">
           <span className="text-center">
             {language === "hi"
               ? "गूगल मैप्स प्लेटफ़ॉर्म कोटा समाप्त हो गया है। यदि आप ऐप के स्वामी हैं, तो खाता अपडेट करने के लिए "
