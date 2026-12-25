@@ -88,8 +88,16 @@ export default async function RootLayout({
   return (
     <html
       lang={initialLanguage}
+      suppressHydrationWarning
       className={`${plusJakarta.variable} ${publicSans.variable} ${jetbrainsMono.variable} ${notoDevanagari.variable} ${notoBengali.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem('gc_theme');if(t==='dark'){var d=document.documentElement;d.classList.add('dark','gc-dark');d.style.colorScheme='dark';}}catch(e){}})();`,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col bg-[#F7FAFC] text-[#0F2744]">
         <AppProvider initialLanguage={initialLanguage}>
           <SkipLink />

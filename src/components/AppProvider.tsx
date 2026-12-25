@@ -63,6 +63,7 @@ interface AppContextValue {
   language: SupportedLanguage;
   locale: string;
   simplifiedMode: boolean;
+  theme: "light" | "dark";
   t: HomeTranslations;
   ui: FullUiDictionary;
   translate: (
@@ -95,6 +96,8 @@ interface AppContextValue {
   setLanguage: (lang: SupportedLanguage) => void;
   setSimplifiedMode: (enabled: boolean) => void;
   toggleSimplifiedMode: () => void;
+  setTheme: (next: "light" | "dark") => void;
+  toggleTheme: () => void;
   refreshAuth: () => Promise<AuthRefreshResult>;
   toggleSave: (schemeId: string) => Promise<void>;
   toggleCompare: (schemeId: string) => void;
@@ -109,6 +112,15 @@ const LOCAL_SAVED_KEY = "gc_guest_saved_schemes";
 const LOCAL_COMPARE_KEY = "gc_compare_schemes";
 const LOCAL_LANG_KEY = LANGUAGE_STORAGE_KEY;
 const LOCAL_SIMPLIFIED_KEY = "gc_simplified_mode";
+const LOCAL_THEME_KEY = "gc_theme";
+
+function applyThemeClass(next: "light" | "dark") {
+  if (typeof document === "undefined") return;
+  const isDark = next === "dark";
+  document.documentElement.classList.toggle("dark", isDark);
+  document.documentElement.classList.toggle("gc-dark", isDark);
+  document.documentElement.style.colorScheme = next;
+}
 
 function writeLanguageCookie(lang: SupportedLanguage) {
   if (typeof document === "undefined") return;
@@ -187,6 +199,7 @@ export function AppProvider({
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [language, setLanguageState] = useState<SupportedLanguage>(safeInitialLanguage);
   const [simplifiedMode, setSimplifiedModeState] = useState<boolean>(false);
+  const [theme, setThemeState] = useState<"light" | "dark">("light");
   const [previousInternalUrl, setPreviousInternalUrl] = useState<string | null>(
     null
   );
@@ -447,6 +460,11 @@ export function AppProvider({
           setSimplifiedModeState(true);
           document.documentElement.classList.add("gc-simplified");
         }
+        const rawTheme = localStorage.getItem(LOCAL_THEME_KEY);
+        const resolvedTheme: "light" | "dark" =
+          rawTheme === "dark" ? "dark" : "light";
+        setThemeState(resolvedTheme);
+        applyThemeClass(resolvedTheme);
       } catch {
         // Ignore
       }
@@ -1301,6 +1319,29 @@ export function AppProvider({
     });
   }, []);
 
+  const setTheme = useCallback((next: "light" | "dark") => {
+    setThemeState(next);
+    applyThemeClass(next);
+    try {
+      localStorage.setItem(LOCAL_THEME_KEY, next);
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setThemeState((prev) => {
+      const next: "light" | "dark" = prev === "dark" ? "light" : "dark";
+      applyThemeClass(next);
+      try {
+        localStorage.setItem(LOCAL_THEME_KEY, next);
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  }, []);
+
   const toggleSave = useCallback(
     async (schemeId: string) => {
       const lang = languageRef.current;
@@ -1439,6 +1480,7 @@ export function AppProvider({
         language,
         locale: getLocaleTag(language),
         simplifiedMode,
+        theme,
         t: TRANSLATIONS[language],
         ui: getUi(language),
         translate: boundTranslator.translate,
@@ -1459,6 +1501,8 @@ export function AppProvider({
         setLanguage,
         setSimplifiedMode,
         toggleSimplifiedMode,
+        setTheme,
+        toggleTheme,
         refreshAuth,
         toggleSave,
         toggleCompare,

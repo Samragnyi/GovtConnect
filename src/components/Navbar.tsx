@@ -11,7 +11,9 @@ import {
   LogOut,
   Menu,
   Mic,
+  Moon,
   ShieldCheck,
+  Sun,
   User as UserIcon,
   X,
 } from "lucide-react";
@@ -26,12 +28,23 @@ export function Navbar() {
     savedIds,
     language,
     simplifiedMode,
+    theme,
     t,
     ui,
     setLanguage,
     toggleSimplifiedMode,
+    toggleTheme,
     logout,
   } = useApp();
+  const pick = (en: string, hi: string, bn: string) =>
+    language === "hi" ? hi : language === "bn" ? bn : en;
+  const isDark = theme === "dark";
+  const themeToggleLabel = isDark
+    ? pick("Switch to Light Mode", "लाइट मोड चालू करें", "লাইট মোডে যান")
+    : pick("Switch to Dark Mode", "डार्क मोड चालू करें", "ডার্ক মোডে যান");
+  const themeModeName = isDark
+    ? pick("Light Mode", "लाइट मोड", "লাইট মোড")
+    : pick("Dark Mode", "डार्क मोड", "ডার্ক মোড");
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -146,6 +159,22 @@ export function Navbar() {
                 ))}
               </select>
             </label>
+
+            <button
+              type="button"
+              data-testid="theme-toggle-desktop"
+              onClick={toggleTheme}
+              aria-label={themeToggleLabel}
+              aria-pressed={isDark}
+              title={themeToggleLabel}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer shrink-0"
+            >
+              {isDark ? (
+                <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4 text-[#0F2744]" aria-hidden="true" />
+              )}
+            </button>
 
             {authLoading ? (
               <div
@@ -265,6 +294,22 @@ export function Navbar() {
 
             <button
               type="button"
+              data-testid="theme-toggle-mobile"
+              onClick={toggleTheme}
+              aria-label={themeToggleLabel}
+              aria-pressed={isDark}
+              title={themeToggleLabel}
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer shrink-0"
+            >
+              {isDark ? (
+                <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4 text-[#0F2744]" aria-hidden="true" />
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setMobileOpen((v) => !v)}
               aria-label={ui.navigation.toggleMenu}
               aria-expanded={mobileOpen}
@@ -371,6 +416,22 @@ export function Navbar() {
                   ? t.accessibility.disableSimplified
                   : t.accessibility.enableSimplified}
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                toggleTheme();
+                setMobileOpen(false);
+              }}
+              aria-pressed={isDark}
+              className="flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2 font-medium text-left text-[#0F2744] hover:border-blue-300 cursor-pointer"
+            >
+              {isDark ? (
+                <Sun className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+              ) : (
+                <Moon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              )}
+              <span>{themeModeName}</span>
             </button>
           </div>
 
