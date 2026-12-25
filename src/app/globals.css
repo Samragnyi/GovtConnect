@@ -356,6 +356,52 @@ html.gc-dark .hover\:border-slate-300:hover {
   border-color: #3b5073;
 }
 
+/* Dark Mode Category & Card Hover / Touch Pop-Up (Light Blue) */
+html.gc-dark .hover\:bg-\[\#F5F9FF\]:hover {
+  background-color: #162642;
+}
+
+html.gc-dark .border-\[\#1D4ED8\],
+html.gc-dark .hover\:border-\[\#1D4ED8\]:hover,
+html.gc-dark .active\:border-\[\#1D4ED8\]:active,
+html.gc-dark .focus-visible\:border-\[\#1D4ED8\]:focus-visible,
+html.gc-dark .focus-within\:border-\[\#1D4ED8\]:focus-within {
+  border-color: #60a5fa;
+}
+
+html.gc-dark .group.border-\[\#1D4ED8\],
+html.gc-dark .group.hover\:border-\[\#1D4ED8\]:hover,
+html.gc-dark .group.active\:border-\[\#1D4ED8\]:active,
+html.gc-dark .group.focus-visible\:border-\[\#1D4ED8\]:focus-visible,
+html.gc-dark .group.focus-within\:border-\[\#1D4ED8\]:focus-within {
+  background-color: #172a4a;
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.5), 0 12px 24px -6px rgba(56, 189, 248, 0.25);
+}
+
+html.gc-dark .group:hover .group-hover\:bg-\[\#1D4ED8\],
+html.gc-dark .group:active .group-active\:bg-\[\#1D4ED8\],
+html.gc-dark .group:focus-visible .group-focus-visible\:bg-\[\#1D4ED8\],
+html.gc-dark .group .bg-\[\#1D4ED8\],
+html.gc-dark .group .bg-\[\#1D4ED8\].text-white,
+html.gc-dark .group:hover .group-hover\:bg-\[\#1D4ED8\].group-hover\:text-white,
+html.gc-dark .group:active .group-active\:bg-\[\#1D4ED8\].group-active\:text-white,
+html.gc-dark .group:focus-visible .group-focus-visible\:bg-\[\#1D4ED8\].group-focus-visible\:text-white {
+  background-color: #60a5fa;
+  border-color: #60a5fa;
+  color: #0b1220;
+}
+
+html.gc-dark .group:hover .group-hover\:text-\[\#1D4ED8\],
+html.gc-dark .group:active .group-active\:text-\[\#1D4ED8\],
+html.gc-dark .group:focus-visible .group-focus-visible\:text-\[\#1D4ED8\],
+html.gc-dark .group.border-\[\#1D4ED8\] h3,
+html.gc-dark .group:hover.hover\:border-\[\#1D4ED8\] h3,
+html.gc-dark .group:active.active\:border-\[\#1D4ED8\] h3,
+html.gc-dark .group:focus-visible.focus-visible\:border-\[\#1D4ED8\] h3 {
+  color: #93c5fd;
+}
+
 /* Footer */
 html.gc-dark footer {
   background-color: #080e1a;
