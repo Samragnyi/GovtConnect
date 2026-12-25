@@ -75,13 +75,9 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
     labelBn: "সরকারি অফিস",
     queries: [
       {
-        mode: "nearby",
-        types: ["local_government_office", "city_hall", "courthouse"],
-      },
-      {
         mode: "text",
         textQuery:
-          "BDO SDO Municipality Panchayat Court Seva Kendra Bangla Sahayata Kendra",
+          "Government Office BDO SDO Municipality Panchayat Court Seva Kendra Bangla Sahayata Kendra",
       },
     ],
     color: "#0F2744",
@@ -94,20 +90,11 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
     labelHi: "सरकारी अस्पताल",
     labelBn: "সরকারি হাসপাতাল",
     queries: [
-      // Closest hospitals sorted by distance
       { mode: "nearby", types: ["hospital"] },
-      // Atomic queries so Google Places ranks real govt hospitals without crowding
-      { mode: "text", textQuery: "Government Hospital" },
-      { mode: "text", textQuery: "Sub Divisional Hospital" },
       {
         mode: "text",
-        textQuery: "State General Hospital District Hospital",
-      },
-      { mode: "text", textQuery: "Primary Health Centre BPHC CHC" },
-      // Community-level govt health centres (often not tagged as 'hospital')
-      {
-        mode: "text",
-        textQuery: "Suswasthya Kendra Health and Wellness Centre",
+        textQuery:
+          "Government Hospital Sub Divisional Hospital State General Hospital District Hospital Primary Health Centre CHC Suswasthya Kendra",
       },
     ],
     color: "#DC2626",
@@ -120,18 +107,11 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
     labelHi: "सरकारी स्कूल",
     labelBn: "সরকারি স্কুল",
     queries: [
-      // Closest schools sorted by distance (catches local govt & govt-sponsored high/primary schools)
       { mode: "nearby", types: ["school"] },
-      // Targeted government high, primary, KV, Navodaya, GSFP schools
       {
         mode: "text",
         textQuery:
-          "Government High School Govt Sponsored School Kendriya Vidyalaya Navodaya Primary School GSFP",
-      },
-      // Colleges, ITI, Polytechnic, ICDS/Anganwadi
-      {
-        mode: "text",
-        textQuery: "Government College Polytechnic ITI University ICDS Anganwadi",
+          "Government High School Govt Sponsored School Kendriya Vidyalaya Navodaya Primary School Polytechnic ITI",
       },
     ],
     color: "#059669",
@@ -167,13 +147,7 @@ const FACILITY_CATEGORIES: CategoryConfig[] = [
       {
         mode: "text",
         textQuery:
-          "State Bank of India Punjab National Bank Bank of Baroda Canara Bank Union Bank of India",
-        includedType: "bank",
-      },
-      {
-        mode: "text",
-        textQuery:
-          "Bank of India Indian Bank Central Bank of India UCO Bank Indian Overseas Bank Gramin Bank",
+          "State Bank of India Punjab National Bank Bank of Baroda Canara Bank Union Bank Bank of India Indian Bank Central Bank UCO Bank",
         includedType: "bank",
       },
     ],
@@ -730,6 +704,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
           setIsCurrentLocation(useCurr);
           setLocationLabel(restoredLabel);
           if (!useCurr && restoredLabel) {
+            lastAutocompleteKeyRef.current = `${restoredLabel.trim().toLowerCase()}|${apiLanguage}`;
             setSearchInput(restoredLabel);
           }
           setRadiusMeters(nextRadius);
@@ -740,7 +715,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
     } catch {
       // Ignore storage errors
     }
-  }, [pick]);
+  }, [pick, apiLanguage]);
 
   const persistFinderState = useCallback(
     (next: {
@@ -771,7 +746,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
   // Debounced Places API (New) Autocomplete suggestions
   useEffect(() => {
     const trimmed = searchInput.trim();
-    if (!placesLib || trimmed.length < 2) {
+    if (!placesLib || trimmed.length < 3) {
       return;
     }
     const key = `${trimmed.toLowerCase()}|${apiLanguage}`;
@@ -800,7 +775,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
         }
         setSuggestions([]);
       }
-    }, 320);
+    }, 550);
 
     return () => window.clearTimeout(timer);
   }, [placesLib, searchInput, apiLanguage]);
@@ -810,7 +785,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
   const activeCenterLng = center?.lng ?? null;
   const centerKey =
     activeCenterLat !== null && activeCenterLng !== null
-      ? `govt_only_v4|${activeCenterLat.toFixed(4)},${activeCenterLng.toFixed(4)},${Math.min(
+      ? `govt_only_v5|${activeCenterLat.toFixed(4)},${activeCenterLng.toFixed(4)},${Math.min(
           radiusMeters,
           MAX_RADIUS_METERS
         )},${apiLanguage}`
@@ -826,7 +801,77 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
       return;
     }
 
-    const cached = cacheRef.current[centerKey];
+    const clampedRadius = Math.min(radiusMeters, MAX_RADIUS_METERS);
+    const searchCenter = { lat: activeCenterLat, lng: activeCenterLng };
+
+    const readSessionCachedResult = (): CachedSearchResult | null => {
+      if (cacheRef.current[centerKey]) return cacheRef.current[centerKey];
+      if (typeof window === "undefined") return null;
+      try {
+        const raw = window.sessionStorage.getItem("gc_nearby_session_cache_v1");
+        if (!raw) return null;
+        const store = JSON.parse(raw) as Record<
+          string,
+          {
+            ts: number;
+            lat: number;
+            lng: number;
+            radius: number;
+            lang: string;
+            data: CachedSearchResult;
+          }
+        >;
+        const now = Date.now();
+        const TTL_MS = 10 * 60 * 1000;
+        const exact = store[centerKey];
+        if (exact && now - exact.ts < TTL_MS) {
+          cacheRef.current[centerKey] = exact.data;
+          return exact.data;
+        }
+        // Reuse a cached larger-radius result for the same location & language (0 API calls)
+        for (const entry of Object.values(store)) {
+          if (now - entry.ts >= TTL_MS) continue;
+          if (entry.lang !== apiLanguage) continue;
+          if (entry.radius < clampedRadius) continue;
+          if (
+            getDistanceMeters(searchCenter, { lat: entry.lat, lng: entry.lng }) >
+            250
+          ) {
+            continue;
+          }
+          const filteredByCategory = {} as Record<
+            SearchableCategoryKey,
+            FacilityItem[]
+          >;
+          const cappedByCategory = { ...entry.data.cappedByCategory };
+          for (const cfg of FACILITY_CATEGORIES) {
+            const items = (entry.data.byCategory[cfg.key] || [])
+              .map((item) => ({
+                ...item,
+                distanceMeters: getDistanceMeters(searchCenter, item.location),
+              }))
+              .filter((item) => item.distanceMeters <= clampedRadius)
+              .sort((a, b) => a.distanceMeters - b.distanceMeters);
+            filteredByCategory[cfg.key] = items;
+            if (items.length < MAX_RESULTS_PER_CATEGORY) {
+              cappedByCategory[cfg.key] = false;
+            }
+          }
+          const derived: CachedSearchResult = {
+            byCategory: filteredByCategory,
+            cappedByCategory,
+            failedCategories: entry.data.failedCategories,
+          };
+          cacheRef.current[centerKey] = derived;
+          return derived;
+        }
+      } catch {
+        // Ignore storage errors
+      }
+      return null;
+    };
+
+    const cached = readSessionCachedResult();
     if (cached) {
       lastFetchedKeyRef.current = centerKey;
       queueMicrotask(() => {
@@ -845,8 +890,6 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
     }
 
     let cancelled = false;
-    const clampedRadius = Math.min(radiusMeters, MAX_RADIUS_METERS);
-    const searchCenter = { lat: activeCenterLat, lng: activeCenterLng };
 
     queueMicrotask(() => {
       if (!cancelled) {
@@ -1065,6 +1108,34 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
           failedCategories,
         };
         cacheRef.current[centerKey] = nextResult;
+        if (typeof window !== "undefined") {
+          try {
+            const raw = window.sessionStorage.getItem(
+              "gc_nearby_session_cache_v1"
+            );
+            const store = raw
+              ? (JSON.parse(raw) as Record<string, { ts: number }>)
+              : {};
+            store[centerKey] = {
+              ts: Date.now(),
+              lat: searchCenter.lat,
+              lng: searchCenter.lng,
+              radius: clampedRadius,
+              lang: apiLanguage,
+              data: nextResult,
+            } as { ts: number };
+            const entries = Object.entries(store).sort(
+              (a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)
+            );
+            const trimmedStore = Object.fromEntries(entries.slice(0, 6));
+            window.sessionStorage.setItem(
+              "gc_nearby_session_cache_v1",
+              JSON.stringify(trimmedStore)
+            );
+          } catch {
+            // Ignore storage errors
+          }
+        }
         setResults(nextResult);
         setSelectedFacilityId(null);
       }
@@ -1090,6 +1161,9 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
 
   const applyLocation = useCallback(
     (point: LatLngPoint, label: string, currentLoc = false) => {
+      if (label.trim()) {
+        lastAutocompleteKeyRef.current = `${label.trim().toLowerCase()}|${apiLanguage}`;
+      }
       setLocationError(null);
       setSearchError(null);
       setSelectedFacilityId(null);
@@ -1105,7 +1179,7 @@ function NearbyFacilitiesFinderInner({ apiLanguage }: FinderInnerProps) {
         activeCategory,
       });
     },
-    [activeCategory, persistFinderState, radiusMeters]
+    [activeCategory, apiLanguage, persistFinderState, radiusMeters]
   );
 
   const handleUseMyLocation = useCallback(() => {

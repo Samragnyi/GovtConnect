@@ -401,7 +401,8 @@ export function AppProvider({
         const msg = args.map((a) => String(a)).join(" ");
         if (
           msg.includes("OverQuotaMapError") ||
-          msg.includes("QuotaExceededError")
+          (msg.includes("QuotaExceededError") &&
+            /google|maps|places|gmp/i.test(msg))
         ) {
           window.dispatchEvent(new CustomEvent("gmp-quota-exceeded"));
         }
@@ -1470,8 +1471,8 @@ export function AppProvider({
         <RouteCommitWatcher onRouteCommit={handleRouteCommit} />
       </Suspense>
       {gmpQuotaExceeded && (
-        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
-          <span>
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm sticky top-0 z-50 shadow-sm flex items-center justify-center gap-3">
+          <span className="text-center">
             {language === "hi"
               ? "गूगल मैप्स प्लेटफ़ॉर्म कोटा समाप्त हो गया है। यदि आप ऐप के स्वामी हैं, तो खाता अपडेट करने के लिए "
               : language === "bn"
@@ -1495,6 +1496,20 @@ export function AppProvider({
               ? " দেখুন।"
               : " for instructions to update your account."}
           </span>
+          <button
+            type="button"
+            onClick={() => setGmpQuotaExceeded(false)}
+            aria-label={
+              language === "hi"
+                ? "चेतावनी बंद करें"
+                : language === "bn"
+                ? "সতর্কতা বন্ধ করুন"
+                : "Dismiss notice"
+            }
+            className="shrink-0 rounded px-2 py-0.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+          >
+            ✕
+          </button>
         </div>
       )}
       {children}
