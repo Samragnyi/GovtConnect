@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import heroCitizenImg from "@/assets/images/hero_citizen_benefits_1796748441287.jpg";
+import heroCitizenDarkImg from "@/assets/images/hero_citizen_benefits_dark.jpg";
 import { useApp } from "@/components/AppProvider";
 
 export function HeroIllustration() {
@@ -39,13 +40,20 @@ export function HeroIllustration() {
   }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-[#EFF6FF] lg:h-full">
+    <div className="overflow-hidden rounded-2xl border border-slate-200 bg-[#EFF6FF] dark:border-[#24334d] dark:bg-[#1a283d] lg:h-full">
       <Image
         src={heroCitizenImg}
         alt={ui.homepage.heroImageAlt}
         priority
         onError={() => setFailed(true)}
-        className="h-full w-full object-cover aspect-[4/3]"
+        className="h-full w-full object-cover aspect-[4/3] block dark:hidden"
+      />
+      <Image
+        src={heroCitizenDarkImg}
+        alt={ui.homepage.heroImageAlt}
+        priority
+        onError={() => setFailed(true)}
+        className="h-full w-full object-cover aspect-[4/3] hidden dark:block"
       />
     </div>
   );
