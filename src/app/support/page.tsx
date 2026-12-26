@@ -139,20 +139,109 @@ export default function SupportPage() {
         return;
       }
 
-      const fallbackMessage =
-        data.code === "EMAIL_NOT_CONFIGURED"
-          ? pick(
-              "Direct email delivery is not turned on yet. Please check back shortly.",
-              "सीधी ईमेल डिलीवरी अभी चालू नहीं है। कृपया कुछ समय बाद फिर से प्रयास करें।",
-              "সরাসরি ইমেইল ডেলিভারি এখনো চালু হয়নি। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।"
+      if (data.code === "EMAIL_NOT_CONFIGURED") {
+        const cleanSubject = subject.replace(/[\r\n]+/g, " ").trim();
+        const cleanEmail = contactEmail.trim();
+        const matchedScheme = schemeId
+          ? schemes.find((s) => s.scheme_id === schemeId) || null
+          : null;
+        const typeLabel = getTicketTypeLabel(ticketType);
+
+        const fsPayload: Record<string, string> = {
+          _subject: `[GovtConnect ${typeLabel}] ${cleanSubject}`,
+          _template: "table",
+          _captcha: "false",
+          Type: typeLabel,
+          "Related Scheme": matchedScheme
+            ? localizeScheme(matchedScheme, language).name
+            : "None / General",
+          Subject: cleanSubject,
+          Message: description.trim(),
+          "Submitted At": new Date().toISOString(),
+        };
+        if (cleanEmail) {
+          fsPayload.email = cleanEmail;
+          fsPayload._replyto = cleanEmail;
+          fsPayload["Contact Email"] = cleanEmail;
+        }
+
+        const fsRes = await fetch(
+          `https://formsubmit.co/ajax/${FEEDBACK_INBOX_EMAIL}`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+            },
+            body: JSON.stringify(fsPayload),
+          }
+        );
+
+        const fsText = await fsRes.text();
+        let fsData: { success?: boolean | string; message?: string } = {};
+        try {
+          fsData = JSON.parse(fsText) as {
+            success?: boolean | string;
+            message?: string;
+          };
+        } catch {
+          fsData = { message: fsText };
+        }
+
+        const isSuccess =
+          fsRes.ok && String(fsData.success).toLowerCase() === "true";
+        const msgLower = String(fsData.message || "").toLowerCase();
+
+        if (isSuccess) {
+          setSubmittedSummary({
+            ticketType,
+            subject: cleanSubject,
+            replyEmail: cleanEmail || null,
+            schemeName: matchedScheme
+              ? localizeScheme(matchedScheme, language).name
+              : null,
+          });
+          setSubject("");
+          setDescription("");
+          notify(
+            pick(
+              "Your feedback is successfully submitted.",
+              "आपकी प्रतिक्रिया सफलतापूर्वक सबमिट हो गई है।",
+              "আপনার মতামত সফলভাবে জমা দেওয়া হয়েছে।"
+            ),
+            "success"
+          );
+          return;
+        }
+
+        if (msgLower.includes("activation") || msgLower.includes("activate")) {
+          setDeliveryNotice(
+            pick(
+              `One-time setup: we sent an activation email to ${FEEDBACK_INBOX_EMAIL}. Open your Gmail, click "Activate Form", and then submit again.`,
+              `एक बार का सेटअप: ${FEEDBACK_INBOX_EMAIL} पर एक एक्टिवेशन ईमेल भेजा गया है। अपना Gmail खोलें, "Activate Form" पर क्लिक करें, और फिर से सबमिट करें।`,
+              `একবারের সেটআপ: ${FEEDBACK_INBOX_EMAIL} এ একটি অ্যাক্টিভেশন ইমেইল পাঠানো হয়েছে। আপনার Gmail খুলে "Activate Form"-এ ক্লিক করুন এবং তারপর আবার জমা দিন।`
             )
-          : data.error
-            ? localizeApiMessage(data.error, language)
-            : pick(
-                "Unable to send feedback right now. Please try again.",
-                "अभी प्रतिक्रिया भेजी नहीं जा सकी। कृपया पुनः प्रयास करें।",
-                "এই মুহূর্তে মতামত পাঠানো যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
-              );
+          );
+          return;
+        }
+
+        setDeliveryNotice(
+          pick(
+            "Unable to deliver feedback to Gmail right now. Please try again shortly.",
+            "अभी Gmail पर प्रतिक्रिया भेजी नहीं जा सकी। कृपया कुछ समय बाद फिर से प्रयास करें।",
+            "এই মুহূর্তে Gmail-এ মতামত পাঠানো যায়নি। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।"
+          )
+        );
+        return;
+      }
+
+      const fallbackMessage = data.error
+        ? localizeApiMessage(data.error, language)
+        : pick(
+            "Unable to send feedback right now. Please try again.",
+            "अभी प्रतिक्रिया भेजी नहीं जा सकी। कृपया पुनः प्रयास करें।",
+            "এই মুহূর্তে মতামত পাঠানো যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+          );
 
       setDeliveryNotice(fallbackMessage);
     } catch {
