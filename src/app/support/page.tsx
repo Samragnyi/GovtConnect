@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { HelpCircle, LifeBuoy, Send } from "lucide-react";
 import type { FeedbackTicket, Scheme } from "@/lib/types";
 import { useApp } from "@/components/AppProvider";
+import { GmailFeedbackControls } from "@/components/GmailFeedbackControls";
 import { localizeApiMessage, localizeScheme } from "@/lib/locales/helpers";
 
 const HI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"];
@@ -328,6 +329,25 @@ export default function SupportPage() {
               ? pick("Submitting...", "सबमिट हो रहा है...", "জমা দেওয়া হচ্ছে...")
               : pick("Submit Report", "रिपोर्ट सबमिट करें", "রিপোর্ট জমা দিন")}
           </button>
+
+          <GmailFeedbackControls
+            language={language}
+            ticketType={ticketType}
+            schemeId={schemeId}
+            subject={subject}
+            description={description}
+            contactEmail={contactEmail}
+            disabled={submitting}
+            onEmailPrefill={(email) => setContactEmail(email)}
+            onSent={(ticket) => {
+              setSubject("");
+              setDescription("");
+              if (user) {
+                setTickets((prev) => [ticket, ...prev]);
+              }
+            }}
+            onNotify={notify}
+          />
         </form>
 
         <aside className="lg:col-span-5 space-y-5">
