@@ -2,8 +2,16 @@ import nodemailer from "nodemailer";
 import { z } from "zod";
 import type { FeedbackTicket } from "@/lib/types";
 
+export const DEFAULT_FEEDBACK_INBOX = "bhowmicksamragnyee@gmail.com";
+
 export interface FeedbackEmailPayload {
-  ticket: FeedbackTicket;
+  ticket: Pick<
+    FeedbackTicket,
+    "ticket_type" | "scheme_id" | "subject" | "description" | "contact_email"
+  > & {
+    id?: string | null;
+    created_at?: string | null;
+  };
   schemeName?: string | null;
   submittedByName?: string | null;
   submittedByEmail?: string | null;
@@ -37,12 +45,15 @@ function escapeHtml(value: string): string {
 }
 
 function resolveSmtpConfig() {
-  const recipientRaw = (process.env.FEEDBACK_TO_EMAIL || "").trim();
+  const recipientRaw = (
+    process.env.FEEDBACK_TO_EMAIL || DEFAULT_FEEDBACK_INBOX
+  ).trim();
   const user = (process.env.SMTP_USER || "").trim();
   const pass = process.env.SMTP_PASS || "";
   const explicitHost = (process.env.SMTP_HOST || "").trim();
   const host =
-    explicitHost || (user.toLowerCase().endsWith("@gmail.com") ? "smtp.gmail.com" : "");
+    explicitHost ||
+    (user.toLowerCase().endsWith("@gmail.com") ? "smtp.gmail.com" : "");
 
   if (!recipientRaw || !user || !pass || !host) {
     return null;
@@ -99,7 +110,9 @@ export async function sendFeedbackEmailNotification(
   const submittedAt = ticket.created_at || new Date().toISOString();
   const senderDisplay =
     replyTo ||
-    (submittedByName ? `${submittedByName} (no email provided)` : "Anonymous visitor");
+    (submittedByName
+      ? `${submittedByName} (no email provided)`
+      : "Anonymous visitor");
 
   const lines = [
     "New feedback submission received on GovtConnect.",
@@ -114,7 +127,7 @@ export async function sendFeedbackEmailNotification(
         : null,
     submittedByName ? `Signed-in User: ${submittedByName}` : null,
     `Submitted At: ${submittedAt}`,
-    `Ticket ID: ${ticket.id}`,
+    ticket.id ? `Ticket ID: ${ticket.id}` : null,
     "",
     "Message:",
     "----------------------------------------",
@@ -127,11 +140,16 @@ export async function sendFeedbackEmailNotification(
   const safeType = escapeHtml(typeLabel);
   const safeSubject = escapeHtml(ticket.subject);
   const safeSender = escapeHtml(senderDisplay);
-  const safeScheme = escapeHtml(schemeName || ticket.scheme_id || "None / General");
+  const safeScheme = escapeHtml(
+    schemeName || ticket.scheme_id || "None / General"
+  );
   const safeSubmittedBy = submittedByName ? escapeHtml(submittedByName) : null;
   const safeDate = escapeHtml(submittedAt);
-  const safeTicketId = escapeHtml(ticket.id);
-  const safeDescription = escapeHtml(ticket.description).replace(/\r?\n/g, "<br />");
+  const safeTicketId = ticket.id ? escapeHtml(ticket.id) : null;
+  const safeDescription = escapeHtml(ticket.description).replace(
+    /\r?\n/g,
+    "<br />"
+  );
 
   const htmlBody = `<!DOCTYPE html>
 <html lang="en">
@@ -166,10 +184,14 @@ export async function sendFeedbackEmailNotification(
             <td style="padding: 6px 0; color: #475569; font-weight: 600;">Submitted At</td>
             <td style="padding: 6px 0; color: #0f172a;">${safeDate}</td>
           </tr>
-          <tr>
+          ${
+            safeTicketId
+              ? `<tr>
             <td style="padding: 6px 0; color: #475569; font-weight: 600;">Ticket ID</td>
             <td style="padding: 6px 0; color: #475569; font-family: monospace; font-size: 12px;">${safeTicketId}</td>
-          </tr>
+          </tr>`
+              : ""
+          }
         </table>
         <div style="border-top: 1px solid #e2e8f0; padding-top: 14px;">
           <p style="margin: 0 0 8px 0; font-size: 13px; font-weight: 600; color: #475569;">Message</p>
@@ -216,7 +238,9 @@ export async function sendFeedbackEmailNotification(
       err && typeof err === "object" && "code" in err
         ? String((err as { code?: unknown }).code || "UNKNOWN")
         : "UNKNOWN";
-    console.error(`[feedback-mailer] Failed to deliver feedback email (${code}).`);
+    console.error(
+      `[feedback-mailer] Failed to deliver feedback email (${code}).`
+    );
     return { status: "failed" };
   }
 }

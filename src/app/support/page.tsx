@@ -1,20 +1,31 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { HelpCircle, LifeBuoy, Send } from "lucide-react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  HelpCircle,
+  LifeBuoy,
+  MailCheck,
+  RotateCcw,
+  Send,
+} from "lucide-react";
 import type { FeedbackTicket, Scheme } from "@/lib/types";
 import { useApp } from "@/components/AppProvider";
-import { GmailFeedbackControls } from "@/components/GmailFeedbackControls";
+import {
+  FEEDBACK_INBOX_EMAIL,
+  FeedbackGmailModal,
+} from "@/components/FeedbackGmailModal";
+import { getGmailAccessToken, initGmailAuth } from "@/lib/gmail-auth";
 import { localizeApiMessage, localizeScheme } from "@/lib/locales/helpers";
 
-const HI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"];
-const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
-
-function localizeDigits(input: string | number, language: string): string {
-  const s = String(input);
-  if (language === "hi") return s.replace(/\d/g, (d) => HI_DIGITS[Number(d)]);
-  if (language === "bn") return s.replace(/\d/g, (d) => BN_DIGITS[Number(d)]);
-  return s;
+interface SubmittedSummary {
+  method: "sent" | "compose";
+  ticketType: FeedbackTicket["ticket_type"];
+  subject: string;
+  replyEmail: string | null;
+  schemeName: string | null;
 }
 
 export default function SupportPage() {
@@ -23,7 +34,6 @@ export default function SupportPage() {
     language === "hi" ? hi : language === "bn" ? bn : en;
 
   const [schemes, setSchemes] = useState<Scheme[]>([]);
-  const [tickets, setTickets] = useState<FeedbackTicket[]>([]);
   const [ticketType, setTicketType] =
     useState<FeedbackTicket["ticket_type"]>("scheme_correction");
   const [schemeId, setSchemeId] = useState("");
@@ -31,6 +41,9 @@ export default function SupportPage() {
   const [description, setDescription] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [gmailModalOpen, setGmailModalOpen] = useState(false);
+  const [submittedSummary, setSubmittedSummary] =
+    useState<SubmittedSummary | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -53,33 +66,71 @@ export default function SupportPage() {
       })
       .catch(() => {});
 
-    if (user) {
-      fetch("/api/feedback", { cache: "no-store" })
-        .then((r) => r.json())
-        .then((d: { tickets: FeedbackTicket[] }) => {
-          setTickets(d.tickets || []);
-          setContactEmail(user.email || "");
-        })
-        .catch(() => {});
+    const unsubscribe = initGmailAuth();
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (user?.email) {
+      queueMicrotask(() => {
+        setContactEmail((prev) => prev || user.email || "");
+      });
     }
   }, [user]);
 
-  function localizeTicketStatus(status: string): string {
-    const key = status.toLowerCase();
-    if (key === "open") return pick("Open", "खुला", "খোলা");
-    if (key === "in_review" || key === "reviewing") {
-      return pick("In Review", "समीक्षाधीन", "পর্যালোচনাধীন");
+  function getTicketTypeLabel(type: FeedbackTicket["ticket_type"]): string {
+    if (type === "feedback") {
+      return pick("General Feedback", "सामान्य प्रतिक्रिया", "সাধারণ মতামত");
     }
-    if (key === "resolved") return pick("Resolved", "समाधान हुआ", "সমাধান হয়েছে");
-    if (key === "closed") return pick("Closed", "बंद", "বন্ধ");
-    return status;
+    if (type === "broken_link") {
+      return pick("Broken Official URL", "टूटा हुआ आधिकारिक URL", "অকার্যকর সরকারি URL");
+    }
+    if (type === "support") {
+      return pick("Platform Help / Support", "प्लेटफ़ॉर्म सहायता", "প্ল্যাটফর্ম সহায়তা");
+    }
+    return pick(
+      "Scheme Rule / Data Correction",
+      "योजना नियम / डेटा सुधार",
+      "প্রকল্পের নিয়ম / তথ্য সংশোধন"
+    );
+  }
+
+  function completeSubmission(method: "sent" | "compose") {
+    const matchedScheme = schemeId
+      ? schemes.find((s) => s.scheme_id === schemeId) || null
+      : null;
+
+    setSubmittedSummary({
+      method,
+      ticketType,
+      subject: subject.trim(),
+      replyEmail: contactEmail.trim() || null,
+      schemeName: matchedScheme ? localizeScheme(matchedScheme, language).name : null,
+    });
+    setSubject("");
+    setDescription("");
+    setGmailModalOpen(false);
+  }
+
+  function handleSendAnother() {
+    setSubmittedSummary(null);
+    setSubject("");
+    setDescription("");
+    setSchemeId("");
+    setContactEmail(user?.email || "");
   }
 
   async function submitTicket(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const res = await fetch("/api/feedback", {
+      const existingToken = getGmailAccessToken();
+      if (existingToken) {
+        setGmailModalOpen(true);
+        return;
+      }
+
+      const res = await fetch("/api/feedback/email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -91,42 +142,37 @@ export default function SupportPage() {
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
+
+      if (res.ok && data.emailDelivered) {
+        completeSubmission("sent");
         notify(
-          data.error
-            ? localizeApiMessage(data.error, language)
-            : pick(
-                "Unable to submit report.",
-                "रिपोर्ट सबमिट नहीं हो सकी।",
-                "রিপোর্ট জমা দেওয়া যায়নি।"
-              ),
-          "error"
+          pick(
+            "Your feedback is successfully submitted.",
+            "आपकी प्रतिक्रिया सफलतापूर्वक सबमिट हो गई है।",
+            "আপনার মতামত সফলভাবে জমা দেওয়া হয়েছে।"
+          ),
+          "success"
         );
         return;
       }
-      setSubject("");
-      setDescription("");
-      notify(
-        data.emailDelivered
-          ? pick(
-              "Feedback submitted and sent directly to our review inbox.",
-              "प्रतिक्रिया सबमिट हो गई है और सीधे हमारे समीक्षा इनबॉक्स में भेज दी गई है।",
-              "মতামত জমা দেওয়া হয়েছে এবং সরাসরি আমাদের পর্যালোচনা ইনবক্সে পাঠানো হয়েছে।"
-            )
-          : pick(
-              "Report submitted to the GovtConnect verification queue.",
-              "रिपोर्ट GovtConnect सत्यापन कतार में सबमिट हो गई है।",
-              "রিপোর্টটি GovtConnect যাচাইকরণ তালিকায় জমা দেওয়া হয়েছে।"
-            ),
-        "success"
-      );
-      if (user) {
-        const tRes = await fetch("/api/feedback", { cache: "no-store" });
-        if (tRes.ok) {
-          const tData = (await tRes.json()) as { tickets: FeedbackTicket[] };
-          setTickets(tData.tickets || []);
-        }
+
+      if (data.code === "EMAIL_NOT_CONFIGURED") {
+        setGmailModalOpen(true);
+        return;
       }
+
+      notify(
+        data.error
+          ? localizeApiMessage(data.error, language)
+          : pick(
+              "Unable to send feedback right now.",
+              "अभी प्रतिक्रिया भेजी नहीं जा सकी।",
+              "এই মুহূর্তে মতামত পাঠানো যায়নি।"
+            ),
+        "error"
+      );
+    } catch {
+      setGmailModalOpen(true);
     } finally {
       setSubmitting(false);
     }
@@ -152,203 +198,291 @@ export default function SupportPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <form
-          onSubmit={submitTicket}
-          className="lg:col-span-7 rounded-2xl border border-blue-100 bg-white p-6 shadow-sm space-y-4"
-        >
-          <h2 className="text-lg font-bold text-[#0F2744]">
-            {pick(
-              "Submit Feedback or Correction Report",
-              "प्रतिक्रिया या सुधार रिपोर्ट सबमिट करें",
-              "মতামত বা সংশোধন রিপোর্ট জমা দিন"
-            )}
-          </h2>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {submittedSummary ? (
+          <section
+            aria-live="polite"
+            className="lg:col-span-7 rounded-2xl border border-emerald-200 dark:border-emerald-500/40 bg-white dark:bg-[#0F1D33] p-8 shadow-sm text-center space-y-5"
+          >
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
+              {submittedSummary.method === "compose" ? (
+                <MailCheck className="h-8 w-8" />
+              ) : (
+                <CheckCircle2 className="h-8 w-8" />
+              )}
+            </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="support-ticket-type"
-                className="block text-xs font-semibold text-[#0F2744] mb-1"
+            <div className="space-y-2">
+              <h2 className="text-2xl font-bold text-[#0F2744] dark:text-white">
+                {submittedSummary.method === "compose"
+                  ? pick(
+                      "Your feedback is ready in Gmail",
+                      "आपकी प्रतिक्रिया Gmail में तैयार है",
+                      "আপনার মতামত Gmail-এ প্রস্তুত আছে"
+                    )
+                  : pick(
+                      "Your feedback is successfully submitted",
+                      "आपकी प्रतिक्रिया सफलतापूर्वक सबमिट हो गई है",
+                      "আপনার মতামত সফলভাবে জমা দেওয়া হয়েছে"
+                    )}
+              </h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
+                {submittedSummary.method === "compose"
+                  ? pick(
+                      `Finish sending your pre-filled email in the Gmail tab to deliver it to ${FEEDBACK_INBOX_EMAIL}.`,
+                      `${FEEDBACK_INBOX_EMAIL} पर भेजने के लिए Gmail टैब में अपना पहले से भरा हुआ ईमेल भेज दें।`,
+                      `${FEEDBACK_INBOX_EMAIL} এ পৌঁছাতে খোলা Gmail ট্যাবে আগে থেকে পূরণ করা ইমেইলটি পাঠিয়ে দিন।`
+                    )
+                  : pick(
+                      `Thank you for sharing your feedback! It has been delivered straight to ${FEEDBACK_INBOX_EMAIL}.`,
+                      `अपनी प्रतिक्रिया साझा करने के लिए धन्यवाद! यह सीधे ${FEEDBACK_INBOX_EMAIL} पर भेज दी गई है।`,
+                      `আপনার মতামত জানানোর জন্য ধন্যবাদ! এটি সরাসরি ${FEEDBACK_INBOX_EMAIL} এ পাঠানো হয়েছে।`
+                    )}
+              </p>
+            </div>
+
+            <div className="mx-auto max-w-md rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 p-4 text-left text-xs space-y-2 text-slate-700 dark:text-slate-200">
+              <div className="flex items-start justify-between gap-3">
+                <span className="font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                  {pick("Type", "प्रकार", "ধরন")}
+                </span>
+                <span className="font-medium text-right">
+                  {getTicketTypeLabel(submittedSummary.ticketType)}
+                </span>
+              </div>
+              {submittedSummary.subject && (
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                    {pick("Subject", "विषय", "বিষয়")}
+                  </span>
+                  <span className="font-medium text-right break-words">
+                    {submittedSummary.subject}
+                  </span>
+                </div>
+              )}
+              {submittedSummary.schemeName && (
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                    {pick("Scheme", "योजना", "প্রকল্প")}
+                  </span>
+                  <span className="font-medium text-right">
+                    {submittedSummary.schemeName}
+                  </span>
+                </div>
+              )}
+              {submittedSummary.replyEmail && (
+                <div className="flex items-start justify-between gap-3">
+                  <span className="font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+                    {pick("Reply Email", "उत्तर ईमेल", "উত্তরের ইমেইল")}
+                  </span>
+                  <span className="font-medium text-right break-all">
+                    {submittedSummary.replyEmail}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleSendAnother}
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 cursor-pointer transition-colors"
               >
-                {pick("Report Type", "रिपोर्ट का प्रकार", "রিপোর্টের ধরন")}
-              </label>
-              <select
-                id="support-ticket-type"
-                value={ticketType}
-                onChange={(e) =>
-                  setTicketType(e.target.value as FeedbackTicket["ticket_type"])
-                }
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                <RotateCcw className="h-4 w-4" />
+                {pick(
+                  "Submit Another Feedback",
+                  "एक और प्रतिक्रिया भेजें",
+                  "আরেকটি মতামত পাঠান"
+                )}
+              </button>
+              <Link
+                href="/"
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 px-5 py-2.5 text-sm font-semibold text-[#0F2744] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
               >
-                <option value="scheme_correction">
+                <ArrowLeft className="h-4 w-4" />
+                {pick("Back to Home", "होम पर लौटें", "হোমে ফিরে যান")}
+              </Link>
+            </div>
+          </section>
+        ) : (
+          <form
+            onSubmit={submitTicket}
+            className="lg:col-span-7 rounded-2xl border border-blue-100 bg-white p-6 shadow-sm space-y-4"
+          >
+            <h2 className="text-lg font-bold text-[#0F2744]">
+              {pick(
+                "Submit Feedback or Correction Report",
+                "प्रतिक्रिया या सुधार रिपोर्ट सबमिट करें",
+                "মতামত বা সংশোধন রিপোর্ট জমা দিন"
+              )}
+            </h2>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="support-ticket-type"
+                  className="block text-xs font-semibold text-[#0F2744] mb-1"
+                >
+                  {pick("Report Type", "रिपोर्ट का प्रकार", "রিপোর্টের ধরন")}
+                </label>
+                <select
+                  id="support-ticket-type"
+                  value={ticketType}
+                  onChange={(e) =>
+                    setTicketType(e.target.value as FeedbackTicket["ticket_type"])
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="scheme_correction">
+                    {pick(
+                      "Scheme Rule / Data Correction",
+                      "योजना नियम / डेटा सुधार",
+                      "প্রকল্পের নিয়ম / তথ্য সংশোধন"
+                    )}
+                  </option>
+                  <option value="broken_link">
+                    {pick(
+                      "Broken Official URL",
+                      "टूटा हुआ आधिकारिक URL",
+                      "অকার্যকর সরকারি URL"
+                    )}
+                  </option>
+                  <option value="support">
+                    {pick(
+                      "Platform Help / Support",
+                      "प्लेटफ़ॉर्म सहायता",
+                      "প্ল্যাটফর্ম সহায়তা"
+                    )}
+                  </option>
+                  <option value="feedback">
+                    {pick("General Feedback", "सामान्य प्रतिक्रिया", "সাধারণ মতামত")}
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="support-scheme-id"
+                  className="block text-xs font-semibold text-[#0F2744] mb-1"
+                >
                   {pick(
-                    "Scheme Rule / Data Correction",
-                    "योजना नियम / डेटा सुधार",
-                    "প্রকল্পের নিয়ম / তথ্য সংশোধন"
+                    "Related Scheme (optional)",
+                    "संबंधित योजना (वैकल्पिक)",
+                    "সম্পর্কিত প্রকল্প (ঐচ্ছিক)"
                   )}
-                </option>
-                <option value="broken_link">
-                  {pick(
-                    "Broken Official URL",
-                    "टूटा हुआ आधिकारिक URL",
-                    "অকার্যকর সরকারি URL"
-                  )}
-                </option>
-                <option value="support">
-                  {pick(
-                    "Platform Help / Support",
-                    "प्लेटफ़ॉर्म सहायता",
-                    "প্ল্যাটফর্ম সহায়তা"
-                  )}
-                </option>
-                <option value="feedback">
-                  {pick("General Feedback", "सामान्य प्रतिक्रिया", "সাধারণ মতামত")}
-                </option>
-              </select>
+                </label>
+                <select
+                  id="support-scheme-id"
+                  value={schemeId}
+                  onChange={(e) => setSchemeId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">
+                    {pick("None / General", "कोई नहीं / सामान्य", "কোনোটিই নয় / সাধারণ")}
+                  </option>
+                  {schemes.map((s) => (
+                    <option key={s.scheme_id} value={s.scheme_id}>
+                      {localizeScheme(s, language).name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div>
               <label
-                htmlFor="support-scheme-id"
+                htmlFor="support-subject"
+                className="block text-xs font-semibold text-[#0F2744] mb-1"
+              >
+                {pick("Subject", "विषय", "বিষয়")}
+              </label>
+              <input
+                id="support-subject"
+                type="text"
+                required
+                minLength={3}
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder={pick(
+                  "Brief summary of the correction or question",
+                  "सुधार या प्रश्न का संक्षिप्त सारांश",
+                  "সংশোধন বা প্রশ্নের সংক্ষিপ্ত সারসংক্ষেপ"
+                )}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="support-description"
                 className="block text-xs font-semibold text-[#0F2744] mb-1"
               >
                 {pick(
-                  "Related Scheme (optional)",
-                  "संबंधित योजना (वैकल्पिक)",
-                  "সম্পর্কিত প্রকল্প (ঐচ্ছিক)"
+                  "Details (include official circular reference if reporting a scheme update)",
+                  "विवरण (यदि योजना अपडेट की रिपोर्ट कर रहे हैं तो आधिकारिक परिपत्र संदर्भ जोड़ें)",
+                  "বিস্তারিত (প্রকল্প আপডেটের তথ্য দিলে সরকারি বিজ্ঞপ্তির সূত্র উল্লেখ করুন)"
                 )}
               </label>
-              <select
-                id="support-scheme-id"
-                value={schemeId}
-                onChange={(e) => setSchemeId(e.target.value)}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm"
-              >
-                <option value="">
-                  {pick("None / General", "कोई नहीं / सामान्य", "কোনোটিই নয় / সাধারণ")}
-                </option>
-                {schemes.map((s) => (
-                  <option key={s.scheme_id} value={s.scheme_id}>
-                    {localizeScheme(s, language).name}
-                  </option>
-                ))}
-              </select>
+              <textarea
+                id="support-description"
+                required
+                minLength={10}
+                rows={4}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder={pick(
+                  "Describe what needs attention...",
+                  "बताएं कि किस जानकारी में सुधार या सहायता चाहिए...",
+                  "কী বিষয়ে সংশোধন বা সহায়তা প্রয়োজন তা লিখুন..."
+                )}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
             </div>
-          </div>
 
-          <div>
-            <label
-              htmlFor="support-subject"
-              className="block text-xs font-semibold text-[#0F2744] mb-1"
+            <div>
+              <label
+                htmlFor="support-email"
+                className="block text-xs font-semibold text-[#0F2744] mb-1"
+              >
+                {pick(
+                  "Contact Email (optional)",
+                  "संपर्क ईमेल (वैकल्पिक)",
+                  "যোগাযোগের ইমেইল (ঐচ্ছিক)"
+                )}
+              </label>
+              <input
+                id="support-email"
+                type="email"
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+                placeholder={pick(
+                  "you@example.com",
+                  "aapka@example.com",
+                  "apnar@example.com"
+                )}
+                className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                {pick(
+                  "Add your email if you'd like a direct reply to your feedback.",
+                  "यदि आप अपनी प्रतिक्रिया का सीधा उत्तर चाहते हैं तो अपना ईमेल दर्ज करें।",
+                  "আপনার মতামতের সরাসরি উত্তর চাইলে আপনার ইমেইল লিখুন।"
+                )}
+              </p>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] cursor-pointer disabled:opacity-60"
             >
-              {pick("Subject", "विषय", "বিষয়")}
-            </label>
-            <input
-              id="support-subject"
-              type="text"
-              required
-              minLength={3}
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              placeholder={pick(
-                "Brief summary of the correction or question",
-                "सुधार या प्रश्न का संक्षिप्त सारांश",
-                "সংশোধন বা প্রশ্নের সংক্ষিপ্ত সারসংক্ষেপ"
-              )}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="support-description"
-              className="block text-xs font-semibold text-[#0F2744] mb-1"
-            >
-              {pick(
-                "Details (include official circular reference if reporting a scheme update)",
-                "विवरण (यदि योजना अपडेट की रिपोर्ट कर रहे हैं तो आधिकारिक परिपत्र संदर्भ जोड़ें)",
-                "বিস্তারিত (প্রকল্প আপডেটের তথ্য দিলে সরকারি বিজ্ঞপ্তির সূত্র উল্লেখ করুন)"
-              )}
-            </label>
-            <textarea
-              id="support-description"
-              required
-              minLength={10}
-              rows={4}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={pick(
-                "Describe what needs attention...",
-                "बताएं कि किस जानकारी में सुधार या सहायता चाहिए...",
-                "কী বিষয়ে সংশোধন বা সহায়তা প্রয়োজন তা লিখুন..."
-              )}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="support-email"
-              className="block text-xs font-semibold text-[#0F2744] mb-1"
-            >
-              {pick(
-                "Contact Email (optional)",
-                "संपर्क ईमेल (वैकल्पिक)",
-                "যোগাযোগের ইমেইল (ঐচ্ছিক)"
-              )}
-            </label>
-            <input
-              id="support-email"
-              type="email"
-              value={contactEmail}
-              onChange={(e) => setContactEmail(e.target.value)}
-              placeholder={pick(
-                "you@example.com",
-                "aapka@example.com",
-                "apnar@example.com"
-              )}
-              className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
-            />
-            <p className="mt-1 text-xs text-slate-500">
-              {pick(
-                "Add your email if you'd like a direct reply to your feedback.",
-                "यदि आप अपनी प्रतिक्रिया का सीधा उत्तर चाहते हैं तो अपना ईमेल दर्ज करें।",
-                "আপনার মতামতের সরাসরি উত্তর চাইলে আপনার ইমেইল লিখুন।"
-              )}
-            </p>
-          </div>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#0F2744] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16365D] cursor-pointer"
-          >
-            <Send className="h-4 w-4" />
-            {submitting
-              ? pick("Submitting...", "सबमिट हो रहा है...", "জমা দেওয়া হচ্ছে...")
-              : pick("Submit Report", "रिपोर्ट सबमिट करें", "রিপোর্ট জমা দিন")}
-          </button>
-
-          <GmailFeedbackControls
-            language={language}
-            ticketType={ticketType}
-            schemeId={schemeId}
-            subject={subject}
-            description={description}
-            contactEmail={contactEmail}
-            disabled={submitting}
-            onEmailPrefill={(email) => setContactEmail(email)}
-            onSent={(ticket) => {
-              setSubject("");
-              setDescription("");
-              if (user) {
-                setTickets((prev) => [ticket, ...prev]);
-              }
-            }}
-            onNotify={notify}
-          />
-        </form>
+              <Send className="h-4 w-4" />
+              {submitting
+                ? pick("Sending...", "भेजा जा रहा है...", "পাঠানো হচ্ছে...")
+                : pick("Submit Report", "रिपोर्ट सबमिट करें", "রিপোর্ট জমা দিন")}
+            </button>
+          </form>
+        )}
 
         <aside className="lg:col-span-5 space-y-5">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
@@ -411,43 +545,21 @@ export default function SupportPage() {
               </div>
             </div>
           </div>
-
-          {user && tickets.length > 0 && (
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-              <h3 className="text-sm font-bold text-[#0F2744]">
-                {pick(
-                  `Your Submitted Tickets (${tickets.length})`,
-                  `आपके सबमिट किए गए टिकट (${localizeDigits(tickets.length, language)})`,
-                  `আপনার জমা দেওয়া টিকিট (${localizeDigits(tickets.length, language)})`
-                )}
-              </h3>
-              <div className="space-y-2">
-                {tickets.map((t) => (
-                  <div
-                    key={t.id}
-                    className="rounded-xl border border-slate-200 bg-[#F8FBFF] p-3 text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#0F2744]">
-                        {t.subject}
-                      </span>
-                      <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-blue-800 whitespace-nowrap">
-                        {localizeTicketStatus(t.status)}
-                      </span>
-                    </div>
-                    {t.resolution_note && (
-                      <p className="mt-1 text-emerald-800">
-                        {pick("Resolution:", "समाधान:", "সমাধান:")}{" "}
-                        {t.resolution_note}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </aside>
       </div>
+
+      <FeedbackGmailModal
+        open={gmailModalOpen}
+        language={language}
+        ticketType={ticketType}
+        schemeId={schemeId}
+        subject={subject}
+        description={description}
+        contactEmail={contactEmail}
+        onClose={() => setGmailModalOpen(false)}
+        onSent={(method) => completeSubmission(method)}
+        onNotify={notify}
+      />
     </div>
   );
 }

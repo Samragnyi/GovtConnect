@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser, verifySameOriginMutation } from "@/lib/auth";
-import { createFeedbackTicket, getSchemeBySlugOrId } from "@/lib/db";
+import { getSchemeBySlugOrId } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const DEFAULT_FEEDBACK_INBOX = "bhowmicksamragnyee@gmail.com";
@@ -176,22 +176,12 @@ export async function POST(request: Request) {
 
     const gmailData = (await gmailResponse.json()) as { id?: string };
 
-    const ticket = createFeedbackTicket({
-      user_id: user?.id || null,
-      ticket_type,
-      scheme_id: scheme_id || null,
-      subject,
-      description,
-      contact_email: replyTo,
-    });
-
     return NextResponse.json(
       {
-        ticket,
         emailDelivered: true,
         gmailMessageId: gmailData.id || null,
       },
-      { status: 201 }
+      { status: 200 }
     );
   } catch {
     return NextResponse.json(
