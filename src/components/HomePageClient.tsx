@@ -760,13 +760,13 @@ export function HomePageClient({
                   {ui.footer.officialSources}
                 </Link>
                 <Link
-                  href="/support"
+                  href="/support?type=feedback"
                   className="inline-flex min-h-[42px] items-center rounded-lg px-4 py-2 text-sm font-semibold text-[#1D4ED8] hover:underline"
                 >
                   {pick(
-                    "Report a Correction →",
-                    "सुधार की रिपोर्ट करें →",
-                    "সংশোধনের অভিযোগ জানান →"
+                    "Feedback →",
+                    "प्रतिक्रिया दें →",
+                    "মতামত দিন →"
                   )}
                 </Link>
               </div>

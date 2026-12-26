@@ -34,6 +34,15 @@ export default function SupportPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const paramScheme = params.get("scheme") || "";
+    const paramType = params.get("type") || "";
+    if (
+      paramType === "feedback" ||
+      paramType === "scheme_correction" ||
+      paramType === "broken_link" ||
+      paramType === "support"
+    ) {
+      queueMicrotask(() => setTicketType(paramType));
+    }
 
     fetch("/api/schemes", { cache: "no-store" })
       .then((r) => r.json())
