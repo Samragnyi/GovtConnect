@@ -49,11 +49,15 @@ function resolveSmtpConfig() {
     process.env.FEEDBACK_TO_EMAIL || DEFAULT_FEEDBACK_INBOX
   ).trim();
   const user = (process.env.SMTP_USER || "").trim();
-  const pass = process.env.SMTP_PASS || "";
+  const rawPass = process.env.SMTP_PASS || "";
   const explicitHost = (process.env.SMTP_HOST || "").trim();
   const host =
     explicitHost ||
     (user.toLowerCase().endsWith("@gmail.com") ? "smtp.gmail.com" : "");
+  const pass =
+    host.toLowerCase() === "smtp.gmail.com"
+      ? rawPass.replace(/\s+/g, "")
+      : rawPass;
 
   if (!recipientRaw || !user || !pass || !host) {
     return null;

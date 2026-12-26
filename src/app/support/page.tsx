@@ -155,7 +155,6 @@ export default function SupportPage() {
               );
 
       setDeliveryNotice(fallbackMessage);
-      notify(fallbackMessage, "error");
     } catch {
       const msg = pick(
         "Unable to send feedback right now. Please try again.",
@@ -163,7 +162,6 @@ export default function SupportPage() {
         "এই মুহূর্তে মতামত পাঠানো যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
       );
       setDeliveryNotice(msg);
-      notify(msg, "error");
     } finally {
       setSubmitting(false);
     }
