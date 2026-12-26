@@ -1,11 +1,19 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { CheckCircle2, LogOut, Mail, Send, X } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  ExternalLink,
+  LogOut,
+  Mail,
+  Send,
+  X,
+} from "lucide-react";
 import type { FeedbackTicket } from "@/lib/types";
 import {
   clearGmailAccessToken,
   disconnectGmail,
+  getAuthErrorCode,
   getGmailAccessToken,
   initGmailAuth,
   signInWithGoogleForGmail,
@@ -48,6 +56,7 @@ export function GmailFeedbackControls({
   const [sending, setSending] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [showOpenTabHint, setShowOpenTabHint] = useState(false);
 
   useEffect(() => {
     const unsubscribe = initGmailAuth(
@@ -63,9 +72,43 @@ export function GmailFeedbackControls({
     return unsubscribe;
   }, []);
 
+  const ticketTypeLabel =
+    ticketType === "feedback"
+      ? pick("General Feedback", "सामान्य प्रतिक्रिया", "সাধারণ মতামত")
+      : ticketType === "broken_link"
+        ? pick("Broken Official URL", "टूटा हुआ आधिकारिक URL", "অকার্যকর সরকারি URL")
+        : ticketType === "support"
+          ? pick("Platform Help / Support", "प्लेटफ़ॉर्म सहायता", "প্ল্যাটফর্ম সহায়তা")
+          : pick(
+              "Scheme Rule / Data Correction",
+              "योजना नियम / डेटा सुधार",
+              "প্রকল্পের নিয়ম / তথ্য সংশোধন"
+            );
+
+  const gmailComposeUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set("view", "cm");
+    params.set("fs", "1");
+    params.set("to", FEEDBACK_INBOX_EMAIL);
+    const subjectLine = subject.trim()
+      ? `[GovtConnect Feedback] ${subject.trim()}`
+      : "[GovtConnect Feedback]";
+    params.set("su", subjectLine);
+    const bodyLines = [
+      `Type: ${ticketTypeLabel}`,
+      schemeId ? `Related Scheme ID: ${schemeId}` : null,
+      contactEmail.trim() ? `Reply Email: ${contactEmail.trim()}` : null,
+      "",
+      description.trim() || "Write your feedback here...",
+    ].filter((line): line is string => line !== null);
+    params.set("body", bodyLines.join("\n"));
+    return `https://mail.google.com/mail/?${params.toString()}`;
+  }, [contactEmail, description, schemeId, subject, ticketTypeLabel]);
+
   async function handleConnectGoogle() {
     setConnecting(true);
     setAuthNotice(null);
+    setShowOpenTabHint(false);
     try {
       const result = await signInWithGoogleForGmail();
       setGmailEmail(result.user.email || null);
@@ -81,14 +124,86 @@ export function GmailFeedbackControls({
         ),
         "success"
       );
-    } catch {
-      setAuthNotice(
-        pick(
-          "Google sign-in was cancelled or blocked. Please allow pop-ups and try again.",
-          "Google साइन-इन रद्द या ब्लॉक हो गया। कृपया पॉप-अप की अनुमति दें और पुनः प्रयास करें।",
-          "Google সাইন-ইন বাতিল বা ব্লক করা হয়েছে। অনুগ্রহ করে পপ-আপের অনুমতি দিয়ে আবার চেষ্টা করুন।"
-        )
-      );
+    } catch (err) {
+      const code = getAuthErrorCode(err);
+      console.warn("[gmail-auth] Sign-in failed:", code);
+
+      if (code === "auth/popup-blocked") {
+        setShowOpenTabHint(true);
+        setAuthNotice(
+          pick(
+            "Your browser blocked the Google sign-in window inside this preview. Open this page in a new tab or use Open in Gmail below.",
+            "आपके ब्राउज़र ने इस प्रीव्यू में Google साइन-इन विंडो को ब्लॉक कर दिया है। इस पेज को नए टैब में खोलें या नीचे Gmail में खोलें का उपयोग करें।",
+            "আপনার ব্রাউজার এই প্রিভিউতে Google সাইন-ইন উইন্ডো ব্লক করেছে। পৃষ্ঠাটি নতুন ট্যাবে খুলুন অথবা নিচের Gmail-এ খুলুন ব্যবহার করুন।"
+          )
+        );
+      } else if (
+        code === "auth/popup-closed-by-user" ||
+        code === "auth/user-cancelled"
+      ) {
+        setShowOpenTabHint(true);
+        setAuthNotice(
+          pick(
+            "The Google sign-in window was closed before finishing. Try again, open this page in a new tab, or use Open in Gmail below.",
+            "Google साइन-इन विंडो पूरा होने से पहले बंद हो गई। फिर से कोशिश करें, पेज को नए टैब में खोलें, या नीचे Gmail में खोलें का उपयोग करें।",
+            "সম্পূর্ণ হওয়ার আগেই Google সাইন-ইন উইন্ডো বন্ধ হয়ে গেছে। আবার চেষ্টা করুন, পৃষ্ঠাটি নতুন ট্যাবে খুলুন, অথবা নিচের Gmail-এ খুলুন ব্যবহার করুন।"
+          )
+        );
+      } else if (code === "auth/cancelled-popup-request") {
+        setAuthNotice(
+          pick(
+            "Another sign-in window was already open. Please try clicking Sign in with Google again.",
+            "एक और साइन-इन विंडो पहले से खुली थी। कृपया फिर से Google से साइन इन पर क्लिक करें।",
+            "আরেকটি সাইন-ইন উইন্ডো আগে থেকেই খোলা ছিল। অনুগ্রহ করে আবার Google দিয়ে সাইন ইন ক্লিক করুন।"
+          )
+        );
+      } else if (
+        code === "auth/web-storage-unsupported" ||
+        code === "auth/operation-not-supported-in-this-environment"
+      ) {
+        setShowOpenTabHint(true);
+        setAuthNotice(
+          pick(
+            "This embedded view restricts Google sign-in. Open this page in a new tab or use Open in Gmail below.",
+            "यह एम्बेडेड व्यू Google साइन-इन को प्रतिबंधित करता है। इस पेज को नए टैब में खोलें या नीचे Gmail में खोलें का उपयोग करें।",
+            "এই এমবেডেড ভিউতে Google সাইন-ইন সীমাবদ্ধ। পৃষ্ঠাটি নতুন ট্যাবে খুলুন অথবা নিচের Gmail-এ খুলুন ব্যবহার করুন।"
+          )
+        );
+      } else if (code === "auth/unauthorized-domain") {
+        setShowOpenTabHint(true);
+        setAuthNotice(
+          pick(
+            "This web address is not enabled for Google sign-in yet. You can still send right now using Open in Gmail below.",
+            "यह वेब पता अभी Google साइन-इन के लिए सक्षम नहीं है। आप अभी भी नीचे Gmail में खोलें का उपयोग करके तुरंत भेज सकते हैं।",
+            "এই ওয়েব ঠিকানাটি এখনো Google সাইন-ইনের জন্য সক্রিয় নয়। আপনি নিচের Gmail-এ খুলুন ব্যবহার করে এখনই পাঠাতে পারেন।"
+          )
+        );
+      } else if (code === "auth/network-request-failed") {
+        setAuthNotice(
+          pick(
+            "Network error while contacting Google. Please check your connection and try again.",
+            "Google से संपर्क करते समय नेटवर्क त्रुटि हुई। कृपया अपना कनेक्शन जांचें और पुनः प्रयास करें।",
+            "Google এর সাথে সংযোগ করার সময় নেটওয়ার্ক ত্রুটি হয়েছে। আপনার সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।"
+          )
+        );
+      } else if (code === "gmail/missing-access-token") {
+        setAuthNotice(
+          pick(
+            "Google sign-in finished, but Gmail sending permission was not granted. Please try again and allow Gmail send access.",
+            "Google साइन-इन पूरा हुआ, लेकिन Gmail भेजने की अनुमति नहीं मिली। कृपया फिर से प्रयास करें और अनुमति दें।",
+            "Google সাইন-ইন সম্পন্ন হয়েছে, কিন্তু Gmail পাঠানোর অনুমতি পাওয়া যায়নি। অনুগ্রহ করে আবার চেষ্টা করে অনুমতি দিন।"
+          )
+        );
+      } else {
+        setShowOpenTabHint(true);
+        setAuthNotice(
+          pick(
+            `Google sign-in could not complete (${code}). Open this page in a new tab or use Open in Gmail below.`,
+            `Google साइन-इन पूरा नहीं हो सका (${code})। इस पेज को नए टैब में खोलें या नीचे Gmail में खोलें का उपयोग करें।`,
+            `Google সাইন-ইন সম্পূর্ণ করা যায়নি (${code})। পৃষ্ঠাটি নতুন ট্যাবে খুলুন অথবা নিচের Gmail-এ খুলুন ব্যবহার করুন।`
+          )
+        );
+      }
     } finally {
       setConnecting(false);
     }
@@ -164,7 +279,11 @@ export function GmailFeedbackControls({
       });
       const data = await res.json();
       if (!res.ok) {
-        if (data.code === "GMAIL_AUTH_REQUIRED" || res.status === 401 || res.status === 403) {
+        if (
+          data.code === "GMAIL_AUTH_REQUIRED" ||
+          res.status === 401 ||
+          res.status === 403
+        ) {
           clearGmailAccessToken();
           setHasToken(false);
           setAuthNotice(
@@ -213,19 +332,6 @@ export function GmailFeedbackControls({
     }
   }
 
-  const ticketTypeLabel =
-    ticketType === "feedback"
-      ? pick("General Feedback", "सामान्य प्रतिक्रिया", "সাধারণ মতামত")
-      : ticketType === "broken_link"
-        ? pick("Broken Official URL", "टूटा हुआ आधिकारिक URL", "অকার্যকর সরকারি URL")
-        : ticketType === "support"
-          ? pick("Platform Help / Support", "प्लेटफ़ॉर्म सहायता", "প্ল্যাটফর্ম সহায়তা")
-          : pick(
-              "Scheme Rule / Data Correction",
-              "योजना नियम / डेटा सुधार",
-              "প্রকল্পের নিয়ম / তথ্য সংশোধন"
-            );
-
   return (
     <div className="pt-3 border-t border-slate-200 dark:border-slate-700/70 space-y-2.5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
@@ -250,46 +356,48 @@ export function GmailFeedbackControls({
         </div>
 
         {!hasToken ? (
-          <button
-            type="button"
-            onClick={handleConnectGoogle}
-            disabled={connecting || disabled}
-            className="inline-flex items-center justify-center gap-2.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 shadow-sm hover:bg-slate-50 disabled:opacity-60 cursor-pointer shrink-0 transition-colors"
-          >
-            <svg
-              version="1.1"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 48 48"
-              className="h-4 w-4 shrink-0"
-              aria-hidden="true"
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleConnectGoogle}
+              disabled={connecting || disabled}
+              className="inline-flex items-center justify-center gap-2.5 rounded-lg border border-[#DADCE0] bg-[#FFFFFF] px-3.5 py-2 text-xs font-medium text-[#1F1F1F] shadow-sm hover:bg-[#F8FAFC] disabled:opacity-60 cursor-pointer shrink-0 transition-colors"
             >
-              <path
-                fill="#EA4335"
-                d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
-              />
-              <path
-                fill="#4285F4"
-                d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
-              />
-              <path
-                fill="#34A853"
-                d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
-              />
-            </svg>
-            <span>
-              {connecting
-                ? pick("Connecting...", "कनेक्ट हो रहा है...", "সংযোগ হচ্ছে...")
-                : pick(
-                    "Sign in with Google",
-                    "Google से साइन इन करें",
-                    "Google দিয়ে সাইন ইন করুন"
-                  )}
-            </span>
-          </button>
+              <svg
+                version="1.1"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 48 48"
+                className="h-4 w-4 shrink-0"
+                aria-hidden="true"
+              >
+                <path
+                  fill="#EA4335"
+                  d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                />
+                <path
+                  fill="#4285F4"
+                  d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                />
+              </svg>
+              <span>
+                {connecting
+                  ? pick("Connecting...", "कनेक्ट हो रहा है...", "সংযোগ হচ্ছে...")
+                  : pick(
+                      "Sign in with Google",
+                      "Google से साइन इन करें",
+                      "Google দিয়ে সাইন ইন করুন"
+                    )}
+              </span>
+            </button>
+          </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
@@ -305,7 +413,11 @@ export function GmailFeedbackControls({
               type="button"
               onClick={handleDisconnect}
               className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-600 px-2.5 py-2 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
-              title={pick("Disconnect Gmail", "Gmail डिस्कनेक्ट करें", "Gmail সংযোগ বিচ্ছিন্ন করুন")}
+              title={pick(
+                "Disconnect Gmail",
+                "Gmail डिस्कनेक्ट करें",
+                "Gmail সংযোগ বিচ্ছিন্ন করুন"
+              )}
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">
@@ -330,8 +442,42 @@ export function GmailFeedbackControls({
       )}
 
       {authNotice && (
-        <p className="text-xs text-amber-700 dark:text-amber-300">{authNotice}</p>
+        <p className="text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
+          {authNotice}
+        </p>
       )}
+
+      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+        <a
+          href={gmailComposeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-3 py-1.5 text-[11px] font-medium text-blue-700 dark:text-sky-300 hover:bg-blue-50 dark:hover:bg-slate-800/80 transition-colors"
+        >
+          <ExternalLink className="h-3 w-3 shrink-0" />
+          {pick(
+            "Open pre-filled email in Gmail",
+            "Gmail में पहले से भरा ईमेल खोलें",
+            "Gmail-এ আগে থেকে পূরণ করা ইমেইল খুলুন"
+          )}
+        </a>
+
+        {showOpenTabHint && (
+          <a
+            href="/support?type=feedback"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/70 dark:border-amber-500/50 bg-transparent px-3 py-1.5 text-[11px] font-medium text-amber-800 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors"
+          >
+            <ExternalLink className="h-3 w-3 shrink-0" />
+            {pick(
+              "Open Support in new tab",
+              "सहायता पेज नए टैब में खोलें",
+              "নতুন ট্যাবে সাপোর্ট পেজ খুলুন"
+            )}
+          </a>
+        )}
+      </div>
 
       {confirmOpen && (
         <div
@@ -376,7 +522,12 @@ export function GmailFeedbackControls({
                 <span className="font-semibold text-[#0F2744] dark:text-slate-100">
                   {pick("From:", "प्रेषक:", "প্রেরক:")}
                 </span>{" "}
-                {gmailEmail || pick("Your Google account", "आपका Google खाता", "আপনার Google অ্যাকাউন্ট")}
+                {gmailEmail ||
+                  pick(
+                    "Your Google account",
+                    "आपका Google खाता",
+                    "আপনার Google অ্যাকাউন্ট"
+                  )}
               </p>
               <p>
                 <span className="font-semibold text-[#0F2744] dark:text-slate-100">

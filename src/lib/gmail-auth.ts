@@ -2,8 +2,11 @@
 
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import {
+  browserPopupRedirectResolver,
   getAuth,
   GoogleAuthProvider,
+  initializeAuth,
+  inMemoryPersistence,
   onAuthStateChanged,
   signInWithPopup,
   signOut,
@@ -14,6 +17,7 @@ import firebaseConfig from "../../firebase-applet-config.json";
 
 export const GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.send"] as const;
 
+let cachedAuth: Auth | null = null;
 let cachedAccessToken: string | null = null;
 let isSigningIn = false;
 
@@ -22,7 +26,17 @@ function getFirebaseApp(): FirebaseApp {
 }
 
 function getFirebaseAuth(): Auth {
-  return getAuth(getFirebaseApp());
+  if (cachedAuth) return cachedAuth;
+  const app = getFirebaseApp();
+  try {
+    cachedAuth = initializeAuth(app, {
+      persistence: inMemoryPersistence,
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    cachedAuth = getAuth(app);
+  }
+  return cachedAuth;
 }
 
 function buildGoogleProvider(): GoogleAuthProvider {
@@ -32,6 +46,14 @@ function buildGoogleProvider(): GoogleAuthProvider {
   }
   provider.setCustomParameters({ prompt: "select_account" });
   return provider;
+}
+
+export function getAuthErrorCode(error: unknown): string {
+  if (error && typeof error === "object" && "code" in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "string" && code.trim()) return code.trim();
+  }
+  return "unknown";
 }
 
 export function initGmailAuth(
@@ -59,10 +81,18 @@ export async function signInWithGoogleForGmail(): Promise<{
   const provider = buildGoogleProvider();
   try {
     isSigningIn = true;
-    const result = await signInWithPopup(auth, provider);
+    const result = await signInWithPopup(
+      auth,
+      provider,
+      browserPopupRedirectResolver
+    );
     const credential = GoogleAuthProvider.credentialFromResult(result);
     if (!credential?.accessToken) {
-      throw new Error("Unable to obtain Gmail sending permission.");
+      const err = new Error("Unable to obtain Gmail sending permission.") as Error & {
+        code?: string;
+      };
+      err.code = "gmail/missing-access-token";
+      throw err;
     }
     cachedAccessToken = credential.accessToken;
     return { user: result.user, accessToken: cachedAccessToken };
