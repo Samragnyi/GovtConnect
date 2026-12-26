@@ -106,11 +106,17 @@ export default function SupportPage() {
       setSubject("");
       setDescription("");
       notify(
-        pick(
-          "Report submitted to the GovtConnect verification queue.",
-          "रिपोर्ट GovtConnect सत्यापन कतार में सबमिट हो गई है।",
-          "রিপোর্টটি GovtConnect যাচাইকরণ তালিকায় জমা দেওয়া হয়েছে।"
-        ),
+        data.emailDelivered
+          ? pick(
+              "Feedback submitted and sent directly to our review inbox.",
+              "प्रतिक्रिया सबमिट हो गई है और सीधे हमारे समीक्षा इनबॉक्स में भेज दी गई है।",
+              "মতামত জমা দেওয়া হয়েছে এবং সরাসরি আমাদের পর্যালোচনা ইনবক্সে পাঠানো হয়েছে।"
+            )
+          : pick(
+              "Report submitted to the GovtConnect verification queue.",
+              "रिपोर्ट GovtConnect सत्यापन कतार में सबमिट हो गई है।",
+              "রিপোর্টটি GovtConnect যাচাইকরণ তালিকায় জমা দেওয়া হয়েছে।"
+            ),
         "success"
       );
       if (user) {
@@ -303,6 +309,13 @@ export default function SupportPage() {
               )}
               className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
             />
+            <p className="mt-1 text-xs text-slate-500">
+              {pick(
+                "Add your email if you'd like a direct reply to your feedback.",
+                "यदि आप अपनी प्रतिक्रिया का सीधा उत्तर चाहते हैं तो अपना ईमेल दर्ज करें।",
+                "আপনার মতামতের সরাসরি উত্তর চাইলে আপনার ইমেইল লিখুন।"
+              )}
+            </p>
           </div>
 
           <button

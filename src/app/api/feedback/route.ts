@@ -7,9 +7,11 @@ import {
 } from "@/lib/auth";
 import {
   createFeedbackTicket,
+  getSchemeBySlugOrId,
   listFeedbackTickets,
   updateFeedbackTicketStatus,
 } from "@/lib/db";
+import { sendFeedbackEmailNotification } from "@/lib/feedback-mailer";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const feedbackSchema = z.object({
@@ -17,7 +19,11 @@ const feedbackSchema = z.object({
   scheme_id: z.string().nullable().optional(),
   subject: z.string().trim().min(3).max(180),
   description: z.string().trim().min(10).max(2000),
-  contact_email: z.string().email().nullable().optional(),
+  contact_email: z
+    .union([z.string().trim().email().max(254), z.literal("")])
+    .nullable()
+    .optional()
+    .transform((val) => (val ? val : null)),
 });
 
 const patchFeedbackSchema = z.object({
@@ -72,7 +78,25 @@ export async function POST(request: Request) {
       user_id: user?.id || null,
       ...parsed.data,
     });
-    return NextResponse.json({ ticket }, { status: 201 });
+
+    const relatedScheme = parsed.data.scheme_id
+      ? getSchemeBySlugOrId(parsed.data.scheme_id)
+      : null;
+
+    let emailDelivered = false;
+    try {
+      const emailResult = await sendFeedbackEmailNotification({
+        ticket,
+        schemeName: relatedScheme?.name || null,
+        submittedByName: user?.full_name || null,
+        submittedByEmail: user?.email || null,
+      });
+      emailDelivered = emailResult.status === "sent";
+    } catch {
+      emailDelivered = false;
+    }
+
+    return NextResponse.json({ ticket, emailDelivered }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "Failed to submit feedback" }, { status: 500 });
   }
