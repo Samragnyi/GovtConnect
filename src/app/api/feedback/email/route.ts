@@ -74,6 +74,8 @@ export async function POST(request: Request) {
     if (result.status === "skipped") {
       return NextResponse.json(
         {
+          error:
+            "Direct email delivery is not active yet. Please try again later.",
           emailDelivered: false,
           code: "EMAIL_NOT_CONFIGURED",
         },

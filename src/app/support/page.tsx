@@ -7,21 +7,16 @@ import {
   CheckCircle2,
   HelpCircle,
   LifeBuoy,
-  MailCheck,
   RotateCcw,
   Send,
 } from "lucide-react";
 import type { FeedbackTicket, Scheme } from "@/lib/types";
 import { useApp } from "@/components/AppProvider";
-import {
-  FEEDBACK_INBOX_EMAIL,
-  FeedbackGmailModal,
-} from "@/components/FeedbackGmailModal";
-import { getGmailAccessToken, initGmailAuth } from "@/lib/gmail-auth";
 import { localizeApiMessage, localizeScheme } from "@/lib/locales/helpers";
 
+const FEEDBACK_INBOX_EMAIL = "bhowmicksamragnyee@gmail.com";
+
 interface SubmittedSummary {
-  method: "sent" | "compose";
   ticketType: FeedbackTicket["ticket_type"];
   subject: string;
   replyEmail: string | null;
@@ -41,7 +36,7 @@ export default function SupportPage() {
   const [description, setDescription] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [gmailModalOpen, setGmailModalOpen] = useState(false);
+  const [deliveryNotice, setDeliveryNotice] = useState<string | null>(null);
   const [submittedSummary, setSubmittedSummary] =
     useState<SubmittedSummary | null>(null);
 
@@ -65,9 +60,6 @@ export default function SupportPage() {
         if (paramScheme) setSchemeId(paramScheme);
       })
       .catch(() => {});
-
-    const unsubscribe = initGmailAuth();
-    return unsubscribe;
   }, []);
 
   useEffect(() => {
@@ -95,25 +87,9 @@ export default function SupportPage() {
     );
   }
 
-  function completeSubmission(method: "sent" | "compose") {
-    const matchedScheme = schemeId
-      ? schemes.find((s) => s.scheme_id === schemeId) || null
-      : null;
-
-    setSubmittedSummary({
-      method,
-      ticketType,
-      subject: subject.trim(),
-      replyEmail: contactEmail.trim() || null,
-      schemeName: matchedScheme ? localizeScheme(matchedScheme, language).name : null,
-    });
-    setSubject("");
-    setDescription("");
-    setGmailModalOpen(false);
-  }
-
   function handleSendAnother() {
     setSubmittedSummary(null);
+    setDeliveryNotice(null);
     setSubject("");
     setDescription("");
     setSchemeId("");
@@ -123,13 +99,8 @@ export default function SupportPage() {
   async function submitTicket(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
+    setDeliveryNotice(null);
     try {
-      const existingToken = getGmailAccessToken();
-      if (existingToken) {
-        setGmailModalOpen(true);
-        return;
-      }
-
       const res = await fetch("/api/feedback/email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -144,7 +115,19 @@ export default function SupportPage() {
       const data = await res.json();
 
       if (res.ok && data.emailDelivered) {
-        completeSubmission("sent");
+        const matchedScheme = schemeId
+          ? schemes.find((s) => s.scheme_id === schemeId) || null
+          : null;
+        setSubmittedSummary({
+          ticketType,
+          subject: subject.trim(),
+          replyEmail: contactEmail.trim() || null,
+          schemeName: matchedScheme
+            ? localizeScheme(matchedScheme, language).name
+            : null,
+        });
+        setSubject("");
+        setDescription("");
         notify(
           pick(
             "Your feedback is successfully submitted.",
@@ -156,23 +139,31 @@ export default function SupportPage() {
         return;
       }
 
-      if (data.code === "EMAIL_NOT_CONFIGURED") {
-        setGmailModalOpen(true);
-        return;
-      }
+      const fallbackMessage =
+        data.code === "EMAIL_NOT_CONFIGURED"
+          ? pick(
+              "Direct email delivery is not turned on yet. Please check back shortly.",
+              "सीधी ईमेल डिलीवरी अभी चालू नहीं है। कृपया कुछ समय बाद फिर से प्रयास करें।",
+              "সরাসরি ইমেইল ডেলিভারি এখনো চালু হয়নি। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।"
+            )
+          : data.error
+            ? localizeApiMessage(data.error, language)
+            : pick(
+                "Unable to send feedback right now. Please try again.",
+                "अभी प्रतिक्रिया भेजी नहीं जा सकी। कृपया पुनः प्रयास करें।",
+                "এই মুহূর্তে মতামত পাঠানো যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+              );
 
-      notify(
-        data.error
-          ? localizeApiMessage(data.error, language)
-          : pick(
-              "Unable to send feedback right now.",
-              "अभी प्रतिक्रिया भेजी नहीं जा सकी।",
-              "এই মুহূর্তে মতামত পাঠানো যায়নি।"
-            ),
-        "error"
-      );
+      setDeliveryNotice(fallbackMessage);
+      notify(fallbackMessage, "error");
     } catch {
-      setGmailModalOpen(true);
+      const msg = pick(
+        "Unable to send feedback right now. Please try again.",
+        "अभी प्रतिक्रिया भेजी नहीं जा सकी। कृपया पुनः प्रयास करें।",
+        "এই মুহূর্তে মতামত পাঠানো যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+      );
+      setDeliveryNotice(msg);
+      notify(msg, "error");
     } finally {
       setSubmitting(false);
     }
@@ -205,39 +196,23 @@ export default function SupportPage() {
             className="lg:col-span-7 rounded-2xl border border-emerald-200 dark:border-emerald-500/40 bg-white dark:bg-[#0F1D33] p-8 shadow-sm text-center space-y-5"
           >
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
-              {submittedSummary.method === "compose" ? (
-                <MailCheck className="h-8 w-8" />
-              ) : (
-                <CheckCircle2 className="h-8 w-8" />
-              )}
+              <CheckCircle2 className="h-8 w-8" />
             </div>
 
             <div className="space-y-2">
               <h2 className="text-2xl font-bold text-[#0F2744] dark:text-white">
-                {submittedSummary.method === "compose"
-                  ? pick(
-                      "Your feedback is ready in Gmail",
-                      "आपकी प्रतिक्रिया Gmail में तैयार है",
-                      "আপনার মতামত Gmail-এ প্রস্তুত আছে"
-                    )
-                  : pick(
-                      "Your feedback is successfully submitted",
-                      "आपकी प्रतिक्रिया सफलतापूर्वक सबमिट हो गई है",
-                      "আপনার মতামত সফলভাবে জমা দেওয়া হয়েছে"
-                    )}
+                {pick(
+                  "Your feedback is successfully submitted",
+                  "आपकी प्रतिक्रिया सफलतापूर्वक सबमिट हो गई है",
+                  "আপনার মতামত সফলভাবে জমা দেওয়া হয়েছে"
+                )}
               </h2>
               <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
-                {submittedSummary.method === "compose"
-                  ? pick(
-                      `Finish sending your pre-filled email in the Gmail tab to deliver it to ${FEEDBACK_INBOX_EMAIL}.`,
-                      `${FEEDBACK_INBOX_EMAIL} पर भेजने के लिए Gmail टैब में अपना पहले से भरा हुआ ईमेल भेज दें।`,
-                      `${FEEDBACK_INBOX_EMAIL} এ পৌঁছাতে খোলা Gmail ট্যাবে আগে থেকে পূরণ করা ইমেইলটি পাঠিয়ে দিন।`
-                    )
-                  : pick(
-                      `Thank you for sharing your feedback! It has been delivered straight to ${FEEDBACK_INBOX_EMAIL}.`,
-                      `अपनी प्रतिक्रिया साझा करने के लिए धन्यवाद! यह सीधे ${FEEDBACK_INBOX_EMAIL} पर भेज दी गई है।`,
-                      `আপনার মতামত জানানোর জন্য ধন্যবাদ! এটি সরাসরি ${FEEDBACK_INBOX_EMAIL} এ পাঠানো হয়েছে।`
-                    )}
+                {pick(
+                  `Thank you for sharing your feedback! It has been delivered straight to ${FEEDBACK_INBOX_EMAIL}.`,
+                  `अपनी प्रतिक्रिया साझा करने के लिए धन्यवाद! यह सीधे ${FEEDBACK_INBOX_EMAIL} पर भेज दी गई है।`,
+                  `আপনার মতামত জানানোর জন্য ধন্যবাদ! এটি সরাসরি ${FEEDBACK_INBOX_EMAIL} এ পাঠানো হয়েছে।`
+                )}
               </p>
             </div>
 
@@ -471,6 +446,12 @@ export default function SupportPage() {
               </p>
             </div>
 
+            {deliveryNotice && (
+              <p className="rounded-lg border border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+                {deliveryNotice}
+              </p>
+            )}
+
             <button
               type="submit"
               disabled={submitting}
@@ -547,19 +528,6 @@ export default function SupportPage() {
           </div>
         </aside>
       </div>
-
-      <FeedbackGmailModal
-        open={gmailModalOpen}
-        language={language}
-        ticketType={ticketType}
-        schemeId={schemeId}
-        subject={subject}
-        description={description}
-        contactEmail={contactEmail}
-        onClose={() => setGmailModalOpen(false)}
-        onSent={(method) => completeSubmission(method)}
-        onNotify={notify}
-      />
     </div>
   );
 }
