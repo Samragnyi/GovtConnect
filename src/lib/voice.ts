@@ -458,8 +458,8 @@ async function speakWithHumanizedBrowserTts(
     utterance.lang = locale;
     if (selectedVoice) utterance.voice = selectedVoice;
 
-    // Calm, clear Indian / West Bengal Bengali conversational cadence so every word is easy to follow.
-    utterance.rate = language === "bn" ? 0.88 : language === "hi" ? 0.9 : 0.91;
+    // Natural, brisk conversational cadence so speech flows smoothly without dragging.
+    utterance.rate = language === "bn" ? 1.05 : language === "hi" ? 1.04 : 1.03;
     utterance.pitch = 1.0;
     utterance.volume = 1.0;
 
@@ -477,11 +477,8 @@ async function speakWithHumanizedBrowserTts(
       if (index >= chunks.length) {
         onEnd?.();
       } else {
-        // Gentle breath pause between sentences keeps speech clear and unhurried.
-        activePauseTimer = window.setTimeout(
-          speakNext,
-          language === "bn" ? 220 : 190
-        );
+        // Short natural breath pause between sentences keeps rhythm lively.
+        activePauseTimer = window.setTimeout(speakNext, 110);
       }
     };
 
@@ -501,8 +498,15 @@ async function speakWithHumanizedBrowserTts(
   return true;
 }
 
+function getNaturalAudioSpeed(language: SupportedLanguage): number {
+  if (language === "bn") return 1.22;
+  if (language === "hi") return 1.18;
+  return 1.12;
+}
+
 async function playAudioBlob(
   blob: Blob,
+  language: SupportedLanguage,
   sessionId: number,
   onStart?: () => void,
   onEnd?: () => void
@@ -510,7 +514,21 @@ async function playAudioBlob(
   if (sessionId !== activeSessionId) return false;
   const url = URL.createObjectURL(blob);
   const audio = new Audio(url);
+  const speed = getNaturalAudioSpeed(language);
+  const pitchAware = audio as HTMLAudioElement & {
+    preservesPitch?: boolean;
+    mozPreservesPitch?: boolean;
+    webkitPreservesPitch?: boolean;
+  };
+  pitchAware.preservesPitch = true;
+  pitchAware.mozPreservesPitch = true;
+  pitchAware.webkitPreservesPitch = true;
+  audio.defaultPlaybackRate = speed;
+  audio.playbackRate = speed;
   audio.preload = "auto";
+  audio.onloadedmetadata = () => {
+    audio.playbackRate = speed;
+  };
   activeAudio = audio;
   activeAudioUrl = url;
 
@@ -586,7 +604,13 @@ export function speakText(
     // 1. Instant client-side replay if already fetched this session
     const cachedBlob = clientAudioCache.get(cacheKey);
     if (cachedBlob) {
-      const played = await playAudioBlob(cachedBlob, sessionId, onStart, onEnd);
+      const played = await playAudioBlob(
+        cachedBlob,
+        language,
+        sessionId,
+        onStart,
+        onEnd
+      );
       if (played || sessionId !== activeSessionId) return;
     }
 
@@ -613,7 +637,13 @@ export function speakText(
               if (first) clientAudioCache.delete(first);
             }
             clientAudioCache.set(cacheKey, blob);
-            const played = await playAudioBlob(blob, sessionId, onStart, onEnd);
+            const played = await playAudioBlob(
+              blob,
+              language,
+              sessionId,
+              onStart,
+              onEnd
+            );
             if (played || sessionId !== activeSessionId) return;
           }
         } else if (res.status === 503 || res.status === 502) {
