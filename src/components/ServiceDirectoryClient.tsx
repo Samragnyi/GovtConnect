@@ -428,11 +428,18 @@ export function ServiceDirectoryClient() {
             {filteredServices.map((svc) => {
               const catMeta = localizedCategories.find((c) => c.slug === svc.category);
               const isExpanded = expandedIds.includes(svc.id);
+              const touchKey = `svc:${svc.id}`;
+              const cardTouched = isTouched(touchKey);
 
               return (
                 <article
                   key={svc.id}
-                  className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between space-y-4"
+                  {...getTouchProps(touchKey)}
+                  className={`group rounded-xl border bg-white p-5 flex flex-col justify-between space-y-4 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-100 ease-out motion-reduce:transition-none motion-reduce:transform-none hover:-translate-y-1 hover:scale-[1.015] hover:border-[#1D4ED8] hover:ring-2 hover:ring-[#1D4ED8]/25 hover:shadow-lg hover:shadow-blue-900/10 active:-translate-y-1 active:scale-[1.015] active:border-[#1D4ED8] active:ring-2 active:ring-[#1D4ED8]/30 active:shadow-lg active:shadow-blue-900/10 focus-visible:outline-none focus-visible:-translate-y-1 focus-visible:scale-[1.015] focus-visible:border-[#1D4ED8] focus-visible:ring-2 focus-visible:ring-[#1D4ED8]/35 focus-visible:shadow-lg focus-visible:shadow-blue-900/10 focus-within:border-[#1D4ED8] focus-within:ring-2 focus-within:ring-[#1D4ED8]/25 ${
+                    cardTouched
+                      ? "relative z-10 -translate-y-1.5 scale-[1.015] border-[#1D4ED8] ring-2 ring-[#1D4ED8]/35 shadow-lg shadow-blue-900/15"
+                      : "border-slate-200"
+                  }`}
                 >
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
@@ -451,7 +458,11 @@ export function ServiceDirectoryClient() {
                     </div>
 
                     <div>
-                      <h3 className="font-display text-lg font-bold text-[#0F2744] leading-snug">
+                      <h3
+                        className={`font-display text-lg font-bold leading-snug transition-colors duration-100 group-hover:text-[#1D4ED8] group-active:text-[#1D4ED8] group-focus-visible:text-[#1D4ED8] ${
+                          cardTouched ? "text-[#1D4ED8]" : "text-[#0F2744]"
+                        }`}
+                      >
                         {svc.name}
                       </h3>
                       <p className="mt-1 flex items-start gap-1.5 text-xs font-medium text-slate-600">
