@@ -34,8 +34,13 @@ import {
 } from "@/lib/i18n";
 import {
   type BrowserSpeechRecognition,
+  getPreferredEnglishVoiceName,
+  getSortedEnglishVoices,
   getSpeechRecognitionCtor,
+  isIndianEnglishVoice,
   isSpeechSynthesisSupported,
+  loadBrowserVoices,
+  setPreferredEnglishVoiceName,
   speakText,
   stopSpeechOutput,
 } from "@/lib/voice";
@@ -131,6 +136,9 @@ export default function AssistantPage() {
   const [listening, setListening] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [speakingTurnId, setSpeakingTurnId] = useState<string | null>(null);
+  const [englishVoices, setEnglishVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [preferredVoice, setPreferredVoice] = useState("");
+  const [voicesLoaded, setVoicesLoaded] = useState(false);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const turnRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -138,6 +146,45 @@ export default function AssistantPage() {
 
   const micSupported = !isClientHydrated || getSpeechRecognitionCtor() !== null;
   const ttsSupported = isClientHydrated && isSpeechSynthesisSupported();
+  const hasIndianVoiceInstalled = useMemo(
+    () => englishVoices.some((v) => isIndianEnglishVoice(v)),
+    [englishVoices]
+  );
+
+  useEffect(() => {
+    if (!isClientHydrated || typeof window === "undefined") return;
+
+    let cancelled = false;
+    const refreshVoices = async () => {
+      const list = await loadBrowserVoices(true);
+      if (cancelled) return;
+      setPreferredVoice(getPreferredEnglishVoiceName());
+      setEnglishVoices(getSortedEnglishVoices(list));
+      setVoicesLoaded(true);
+    };
+    void refreshVoices();
+
+    if ("speechSynthesis" in window) {
+      const handleVoicesChanged = () => {
+        const list = window.speechSynthesis.getVoices();
+        if (list.length > 0 && !cancelled) {
+          setEnglishVoices(getSortedEnglishVoices(list));
+          setVoicesLoaded(true);
+        }
+      };
+      window.speechSynthesis.addEventListener("voiceschanged", handleVoicesChanged);
+      return () => {
+        cancelled = true;
+        window.speechSynthesis.removeEventListener(
+          "voiceschanged",
+          handleVoicesChanged
+        );
+      };
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [isClientHydrated]);
 
   const displayedTurns = useMemo<AssistantTurn[]>(() => {
     const welcomeTurn: AssistantTurn = {
@@ -346,6 +393,36 @@ export default function AssistantPage() {
             </select>
           </label>
 
+          {ttsSupported && language === "en" && englishVoices.length > 0 && (
+            <label className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2744] max-w-[240px]">
+              <Volume2 className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+              <span className="sr-only">English Voice Accent</span>
+              <select
+                aria-label="English Voice Accent"
+                value={preferredVoice}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setPreferredVoice(next);
+                  setPreferredEnglishVoiceName(next);
+                  stopSpeechOutput();
+                  setSpeakingTurnId(null);
+                }}
+                className="bg-transparent focus:outline-none cursor-pointer truncate max-w-[180px]"
+              >
+                <option value="">
+                  {hasIndianVoiceInstalled
+                    ? "Auto (Indian English)"
+                    : "Auto (en-IN / Closest)"}
+                </option>
+                {englishVoices.map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {isIndianEnglishVoice(v) ? `🇮🇳 ${v.name}` : v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
           {ttsSupported && (
             <button
               type="button"
@@ -374,6 +451,15 @@ export default function AssistantPage() {
           )}
         </div>
       </div>
+
+      {ttsSupported && language === "en" && voicesLoaded && !hasIndianVoiceInstalled && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-[#0F2744] flex items-start gap-2">
+          <Info className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            This browser does not have a built-in English (India) voice pack installed, so it is using the closest available English voice. For an authentic Indian English accent right away, open GovtConnect in Microsoft Edge (built-in Neerja/Prabhat India voice) or install English (India) speech in your device settings.
+          </span>
+        </div>
+      )}
 
       {/* Security & Privacy Guardrail Banner */}
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs sm:text-sm text-amber-900 flex items-start gap-2.5">

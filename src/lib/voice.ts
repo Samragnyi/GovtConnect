@@ -219,17 +219,61 @@ function splitIntoNaturalSentences(text: string): string[] {
   return chunks.length > 0 ? chunks : [text];
 }
 
-function loadBrowserVoices(): Promise<SpeechSynthesisVoice[]> {
+const PREFERRED_EN_VOICE_KEY = "gc_preferred_en_voice_v1";
+
+function normalizeLangTag(raw: string | undefined | null): string {
+  return (raw || "").trim().replace(/_/g, "-").toLowerCase();
+}
+
+export function isIndianEnglishVoice(voice: SpeechSynthesisVoice): boolean {
+  const lang = normalizeLangTag(voice.lang);
+  const name = voice.name.toLowerCase();
+  if (lang === "en-in" || lang.startsWith("en-in-")) return true;
+  if (
+    lang.startsWith("en") &&
+    /\b(india|indian|neerja|prabhat|heera|ravi|veena|rishi|sangeeta|tara|isha|asha|aarav|ananya|kavya|kunal|meera|mohan)\b/.test(
+      name
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function getPreferredEnglishVoiceName(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(PREFERRED_EN_VOICE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setPreferredEnglishVoiceName(name: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (name) {
+      window.localStorage.setItem(PREFERRED_EN_VOICE_KEY, name);
+    } else {
+      window.localStorage.removeItem(PREFERRED_EN_VOICE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadBrowserVoices(waitForIndian = true): Promise<SpeechSynthesisVoice[]> {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     return Promise.resolve([]);
   }
   const immediate = window.speechSynthesis.getVoices();
   if (immediate.length > 0) {
     voicesCache = immediate;
-    return Promise.resolve(immediate);
-  }
-  if (voicesCache.length > 0) {
-    return Promise.resolve(voicesCache);
+    // Edge/Chrome often return local-only voices first and load online Indian voices shortly after.
+    const hasIndian = immediate.some((v) => isIndianEnglishVoice(v));
+    if (hasIndian || !waitForIndian) {
+      return Promise.resolve(immediate);
+    }
   }
 
   return new Promise((resolve) => {
@@ -238,13 +282,31 @@ function loadBrowserVoices(): Promise<SpeechSynthesisVoice[]> {
       if (settled) return;
       settled = true;
       const list = window.speechSynthesis.getVoices();
-      if (list.length > 0) voicesCache = list;
-      resolve(list);
+      if (list.length > 0) {
+        voicesCache = list;
+        resolve(list);
+      } else {
+        resolve(voicesCache);
+      }
     };
 
     window.speechSynthesis.addEventListener("voiceschanged", finish, { once: true });
-    window.setTimeout(finish, 350);
+    window.setTimeout(finish, 450);
   });
+}
+
+export function getSortedEnglishVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
+  return voices
+    .filter((v) => normalizeLangTag(v.lang).startsWith("en"))
+    .sort((a, b) => {
+      const aIn = isIndianEnglishVoice(a) ? 1 : 0;
+      const bIn = isIndianEnglishVoice(b) ? 1 : 0;
+      if (aIn !== bIn) return bIn - aIn;
+      const aNat = /\bnatural\b|\bneural\b|\bonline\b/i.test(a.name) ? 1 : 0;
+      const bNat = /\bnatural\b|\bneural\b|\bonline\b/i.test(b.name) ? 1 : 0;
+      if (aNat !== bNat) return bNat - aNat;
+      return a.name.localeCompare(b.name);
+    });
 }
 
 function pickMostNaturalVoice(
@@ -252,24 +314,41 @@ function pickMostNaturalVoice(
   language: SupportedLanguage
 ): SpeechSynthesisVoice | undefined {
   if (voices.length === 0) return undefined;
-  const targetLocale = getSpeechLocale(language).toLowerCase();
+
+  if (language === "en") {
+    const manualName = getPreferredEnglishVoiceName();
+    if (manualName) {
+      const chosen = voices.find((v) => v.name === manualName);
+      if (chosen) return chosen;
+    }
+  }
+
+  const targetLocale = normalizeLangTag(getSpeechLocale(language));
   const langPrefix = language.toLowerCase();
+
+  // For English, strictly choose from Indian English voices first if ANY exist.
+  const candidatePool =
+    language === "en"
+      ? (() => {
+          const indianOnly = voices.filter((v) => isIndianEnglishVoice(v));
+          return indianOnly.length > 0 ? indianOnly : voices;
+        })()
+      : voices;
 
   let bestVoice: SpeechSynthesisVoice | undefined;
   let bestScore = -999;
 
-  for (const v of voices) {
+  for (const v of candidatePool) {
     const name = v.name.toLowerCase();
-    const lang = v.lang.toLowerCase();
+    const lang = normalizeLangTag(v.lang);
     let score = 0;
 
-    // Language & Indian accent match (strongly prefer en-IN over US/UK English)
-    if (lang === targetLocale || lang.startsWith(targetLocale)) {
-      score += language === "en" ? 95 : 55;
-    } else if (language === "en" && (name.includes("india") || name.includes("en-in"))) {
-      score += 85;
-    } else if (lang.startsWith(langPrefix)) {
-      score += language === "en" ? 10 : 32;
+    if (language === "en" && isIndianEnglishVoice(v)) {
+      score += 120;
+    } else if (lang === targetLocale || lang.startsWith(`${targetLocale}-`)) {
+      score += language === "en" ? 110 : 55;
+    } else if (lang.startsWith(`${langPrefix}-`) || lang === langPrefix) {
+      score += language === "en" ? 15 : 32;
     } else {
       continue;
     }
@@ -279,7 +358,6 @@ function pickMostNaturalVoice(
     if (/\bpremium\b|\benhanced\b|\bsiri\b|\bwavenet\b/.test(name)) score += 30;
     if (name.includes("google")) score += 24;
 
-    // Dedicated bonus for well-known clear Indian English / Indian regional voices
     if (
       /\b(neerja|prabhat|heera|ravi|veena|rishi|lekha|sangeeta|tara|isha|swara|madhur|tanishaa|bashkar|asha|aarav|ananya|kavya|kunal|meera|mohan|kalpana|priya)\b/.test(
         name
@@ -322,11 +400,16 @@ async function speakWithHumanizedBrowserTts(
     return false;
   }
 
-  const voices = await loadBrowserVoices();
+  const voices = await loadBrowserVoices(language === "en");
   if (sessionId !== activeSessionId) return false;
 
   const selectedVoice = pickMostNaturalVoice(voices, language);
-  const locale = selectedVoice?.lang || getSpeechLocale(language);
+  const locale =
+    language === "en"
+      ? selectedVoice && isIndianEnglishVoice(selectedVoice)
+        ? selectedVoice.lang
+        : "en-IN"
+      : selectedVoice?.lang || getSpeechLocale(language);
   const chunks = splitIntoNaturalSentences(text);
 
   window.speechSynthesis.cancel();
