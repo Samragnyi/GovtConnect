@@ -31,6 +31,7 @@ import {
 
 import {
   type AssistantChatTurn,
+  buildNumberedSpeechText,
   useAssistantConversation,
 } from "@/lib/assistant-chat-store";
 
@@ -200,7 +201,7 @@ export function FloatingAssistant() {
       return;
     }
     speakText(
-      turn.speechSummary || turn.text,
+      buildNumberedSpeechText(turn, language),
       turn.language || language,
       () => setSpeakingId(turn.id),
       () => setSpeakingId((cur) => (cur === turn.id ? null : cur))

@@ -175,7 +175,7 @@ function normalizeTextForHumanSpeech(
     .replace(/\s{2,}/g, " ")
     .replace(/\s+([.,।!?])/g, "$1")
     .trim()
-    .slice(0, 1000);
+    .slice(0, 1350);
 }
 
 function splitIntoNaturalSentences(text: string): string[] {

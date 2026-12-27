@@ -143,6 +143,91 @@ export function clearAssistantConversation(): void {
   emitChange();
 }
 
+export function buildNumberedSpeechText(
+  turn: AssistantChatTurn,
+  fallbackLanguage: SupportedLanguage
+): string {
+  const lang = turn.language || fallbackLanguage;
+  const schemes = turn.matchedSchemes ?? [];
+  const centers = turn.matchedCenters ?? [];
+
+  if (schemes.length === 0 && centers.length === 0) {
+    return turn.speechSummary || turn.text;
+  }
+
+  const parts: string[] = [];
+
+  if (lang === "hi") {
+    if (centers.length > 0) {
+      parts.push(
+        centers
+          .map((c, idx) => `केंद्र ${idx + 1}: ${c.name}, ${c.district}`)
+          .join("। ")
+      );
+    }
+    if (schemes.length > 0) {
+      parts.push(
+        `यहाँ ${schemes.length} संबंधित योजनाएं हैं। ${schemes
+          .map(
+            (s, idx) =>
+              `योजना ${idx + 1}: ${s.name}। लाभ: ${s.financial_assistance}`
+          )
+          .join("। ")}`
+      );
+    }
+    parts.push("आवेदन से पहले आधिकारिक .gov.in पोर्टल पर अंतिम नियम जांचें।");
+    return parts.join("। ").slice(0, 1250);
+  }
+
+  if (lang === "bn") {
+    if (centers.length > 0) {
+      parts.push(
+        centers
+          .map((c, idx) => `কেন্দ্র ${idx + 1}: ${c.name}, ${c.district}`)
+          .join("। ")
+      );
+    }
+    if (schemes.length > 0) {
+      parts.push(
+        `এখানে ${schemes.length}টি প্রাসঙ্গিক প্রকল্প রয়েছে। ${schemes
+          .map(
+            (s, idx) =>
+              `প্রকল্প ${idx + 1}: ${s.name}। সুবিধা: ${s.financial_assistance}`
+          )
+          .join("। ")}`
+      );
+    }
+    parts.push("আবেদনের আগে সরকারি .gov.in পোর্টালে চূড়ান্ত নিয়ম যাচাই করুন।");
+    return parts.join("। ").slice(0, 1250);
+  }
+
+  if (centers.length > 0) {
+    parts.push(
+      `Here are ${centers.length} citizen facilitation centres. ${centers
+        .map(
+          (c, idx) =>
+            `Centre ${idx + 1}: ${c.name} in ${c.district}, ${c.state}`
+        )
+        .join(". ")}`
+    );
+  }
+  if (schemes.length > 0) {
+    const schemeWord = schemes.length === 1 ? "scheme" : "schemes";
+    parts.push(
+      `Here are ${schemes.length} relevant ${schemeWord}. ${schemes
+        .map(
+          (s, idx) =>
+            `Scheme ${idx + 1}: ${s.name}. Benefits: ${s.financial_assistance}`
+        )
+        .join(". ")}`
+    );
+  }
+  parts.push(
+    "Always verify final eligibility and deadlines on the official .gov.in portal before applying."
+  );
+  return parts.join(". ").slice(0, 1250);
+}
+
 export function useAssistantConversation() {
   const turns = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 

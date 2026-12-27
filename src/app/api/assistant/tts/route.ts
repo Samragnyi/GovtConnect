@@ -6,7 +6,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import type { SupportedLanguage } from "@/lib/i18n";
 
 const ttsSchema = z.object({
-  text: z.string().trim().min(1, "Text is required.").max(1200),
+  text: z.string().trim().min(1, "Text is required.").max(1400),
   language: z.enum(["en", "hi", "bn"]).optional().default("en"),
 });
 
@@ -101,7 +101,7 @@ function normalizeForNaturalTts(raw: string, language: SupportedLanguage): strin
     .replace(/\s{2,}/g, " ")
     .replace(/\s+([.,।!?])/g, "$1")
     .trim()
-    .slice(0, 1000);
+    .slice(0, 1350);
 }
 
 // Small bounded in-memory cache so replaying the same reply is instant.

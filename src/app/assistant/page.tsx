@@ -41,6 +41,7 @@ import {
 } from "@/lib/voice";
 import {
   type AssistantChatTurn,
+  buildNumberedSpeechText,
   useAssistantConversation,
 } from "@/lib/assistant-chat-store";
 
@@ -185,7 +186,7 @@ export default function AssistantPage() {
       setSpeakingTurnId(null);
       return;
     }
-    const content = turn.speechSummary || turn.text;
+    const content = buildNumberedSpeechText(turn, language);
     const started = speakText(
       content,
       turn.language || language,
@@ -291,7 +292,7 @@ export default function AssistantPage() {
 
       if (autoSpeak && ttsSupported && !data.safetyBlocked) {
         speakText(
-          data.speechSummary || assistantTurn.text,
+          buildNumberedSpeechText(assistantTurn, language),
           assistantTurn.language || language,
           () => setSpeakingTurnId(assistantTurn.id),
           () =>

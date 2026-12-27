@@ -77,7 +77,7 @@ export function cleanForSpeech(markdownText: string): string {
     .replace(/•/g, ". ")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 900);
+    .slice(0, 1200);
 }
 
 function findRelevantSchemes(query: string, profile?: UserProfile | null): Scheme[] {
@@ -340,21 +340,23 @@ function buildLocalizedLocalReply(
     if (matchedCenters.length > 0) {
       speechParts.push(
         `प्रमुख सहायता केंद्र: ${matchedCenters
-          .map((c) => `${c.name}, ${c.district}`)
+          .map((c, idx) => `केंद्र ${idx + 1}: ${c.name}, ${c.district}`)
           .join("। ")}`
       );
     }
     if (matched.length > 0) {
       speechParts.push(
-        `आपके प्रश्न के लिए प्रमुख योजनाएं हैं: ${matched
-          .map((rawS) => {
+        `यहाँ ${matched.length} संबंधित योजनाएं हैं। ${matched
+          .map((rawS, idx) => {
             const s = localizeScheme(rawS, "hi");
-            return `${s.name}, लाभ: ${s.financial_assistance}`;
+            return `योजना ${idx + 1}: ${s.name}। लाभ: ${s.financial_assistance}`;
           })
           .join("। ")}`
       );
     }
-    speechParts.push(reminder);
+    speechParts.push(
+      "आवेदन से पहले हमेशा आधिकारिक .gov.in पोर्टल पर अंतिम नियम जांचें।"
+    );
 
     return {
       reply: intro,
@@ -380,21 +382,23 @@ function buildLocalizedLocalReply(
     if (matchedCenters.length > 0) {
       speechParts.push(
         `প্রধান সহায়তা কেন্দ্র: ${matchedCenters
-          .map((c) => `${c.name}, ${c.district}`)
+          .map((c, idx) => `কেন্দ্র ${idx + 1}: ${c.name}, ${c.district}`)
           .join("। ")}`
       );
     }
     if (matched.length > 0) {
       speechParts.push(
-        `আপনার প্রশ্নের জন্য প্রাসঙ্গিক প্রকল্পগুলি হলো: ${matched
-          .map((rawS) => {
+        `এখানে ${matched.length}টি প্রাসঙ্গিক প্রকল্প রয়েছে। ${matched
+          .map((rawS, idx) => {
             const s = localizeScheme(rawS, "bn");
-            return `${s.name}, সুবিধা: ${s.financial_assistance}`;
+            return `প্রকল্প ${idx + 1}: ${s.name}। সুবিধা: ${s.financial_assistance}`;
           })
           .join("। ")}`
       );
     }
-    speechParts.push(reminder);
+    speechParts.push(
+      "আবেদনের আগে সর্বদা সরকারি .gov.in পোর্টালে চূড়ান্ত নিয়ম যাচাই করুন।"
+    );
 
     return {
       reply: intro,
@@ -418,19 +422,28 @@ function buildLocalizedLocalReply(
   const speechParts: string[] = [];
   if (matchedCenters.length > 0) {
     speechParts.push(
-      `Public facilitation centres include: ${matchedCenters
-        .map((c) => `${c.name} in ${c.district}, ${c.state}`)
+      `Here are ${matchedCenters.length} citizen facilitation centres. ${matchedCenters
+        .map(
+          (c, idx) =>
+            `Centre ${idx + 1}: ${c.name} in ${c.district}, ${c.state}`
+        )
         .join(". ")}`
     );
   }
   if (matched.length > 0) {
+    const schemeWord = matched.length === 1 ? "scheme" : "schemes";
     speechParts.push(
-      `Relevant schemes are: ${matched
-        .map((s) => `${s.name}. Benefits: ${s.financial_assistance}`)
+      `Here are ${matched.length} relevant ${schemeWord}. ${matched
+        .map(
+          (s, idx) =>
+            `Scheme ${idx + 1}: ${s.name}. Benefits: ${s.financial_assistance}`
+        )
         .join(". ")}`
     );
   }
-  speechParts.push(reminder);
+  speechParts.push(
+    "Always verify final eligibility and deadlines on the official .gov.in portal before applying."
+  );
 
   return {
     reply: intro,
