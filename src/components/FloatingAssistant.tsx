@@ -29,24 +29,12 @@ import {
   stopSpeechOutput,
 } from "@/lib/voice";
 
-interface ChatTurn {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-  reminder?: string;
-  speechSummary?: string;
-  language?: SupportedLanguage;
-  schemes?: Array<{
-    scheme_id: string;
-    slug: string;
-    name: string;
-    government_level?: string;
-    state_coverage?: string;
-    financial_assistance?: string;
-    verification_status: string;
-    official_url?: string | null;
-  }>;
-}
+import {
+  type AssistantChatTurn,
+  useAssistantConversation,
+} from "@/lib/assistant-chat-store";
+
+type ChatTurn = AssistantChatTurn;
 
 const FLOATING_LABELS: Record<
   SupportedLanguage,
@@ -67,7 +55,7 @@ export function FloatingAssistant() {
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const [messages, setMessages] = useState<ChatTurn[]>([]);
+  const { turns: messages, appendTurn } = useAssistantConversation();
 
   const ttsSupported = isClientHydrated && isSpeechSynthesisSupported();
 
@@ -114,10 +102,7 @@ export function FloatingAssistant() {
   async function submitText(trimmed: string) {
     if (!trimmed || loading) return;
 
-    setMessages((prev) => [
-      ...prev,
-      { id: `u-${Date.now()}`, role: "user", text: trimmed, language },
-    ]);
+    appendTurn({ id: `u-${Date.now()}`, role: "user", text: trimmed, language });
     setInput("");
     setLoading(true);
 
@@ -128,31 +113,25 @@ export function FloatingAssistant() {
         body: JSON.stringify({ message: trimmed, language }),
       });
       const data = await res.json();
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now()}`,
-          role: "assistant",
-          text:
-            data.reply ||
-            data.error ||
-            ui.chatbot.fallbackErrorReply,
-          reminder: data.reminder,
-          speechSummary: data.speechSummary,
-          language: data.language || language,
-          schemes: data.matchedSchemes,
-        },
-      ]);
+      appendTurn({
+        id: `a-${Date.now()}`,
+        role: "assistant",
+        text: data.reply || data.error || ui.chatbot.fallbackErrorReply,
+        reminder: data.reminder,
+        speechSummary: data.speechSummary,
+        language: data.language || language,
+        safetyBlocked: data.safetyBlocked,
+        sourceMode: data.sourceMode,
+        matchedSchemes: data.matchedSchemes,
+        matchedCenters: data.matchedCenters,
+      });
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `err-${Date.now()}`,
-          role: "assistant",
-          text: ui.errors.networkError,
-          language,
-        },
-      ]);
+      appendTurn({
+        id: `err-${Date.now()}`,
+        role: "assistant",
+        text: ui.errors.networkError,
+        language,
+      });
     } finally {
       setLoading(false);
     }
@@ -328,9 +307,9 @@ export function FloatingAssistant() {
                     )}
                   </div>
 
-                  {m.schemes && m.schemes.length > 0 && (
+                  {m.matchedSchemes && m.matchedSchemes.length > 0 && (
                     <div className="mt-2.5 pt-2.5 border-t border-slate-100 space-y-2">
-                      {m.schemes.map((s) => {
+                      {m.matchedSchemes.map((s) => {
                         const safePortal = isSafeHttpUrl(s.official_url)
                           ? s.official_url
                           : null;

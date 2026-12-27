@@ -39,45 +39,12 @@ import {
   speakText,
   stopSpeechOutput,
 } from "@/lib/voice";
-import type { VerificationStatus } from "@/lib/types";
+import {
+  type AssistantChatTurn,
+  useAssistantConversation,
+} from "@/lib/assistant-chat-store";
 
-interface MatchedSchemePreview {
-  scheme_id: string;
-  slug: string;
-  name: string;
-  government_level: string;
-  state_coverage: string;
-  min_age?: number | null;
-  max_age?: number | null;
-  gender_requirement?: string;
-  income_requirement_text?: string;
-  financial_assistance: string;
-  required_documents_preview?: string[];
-  verification_status: VerificationStatus;
-  official_url: string | null;
-}
-
-interface MatchedCenterPreview {
-  name: string;
-  district: string;
-  state: string;
-  service_type: string;
-  address: string;
-  timings: string;
-}
-
-interface AssistantTurn {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-  reminder?: string;
-  speechSummary?: string;
-  language?: SupportedLanguage;
-  safetyBlocked?: boolean;
-  sourceMode?: string;
-  matchedSchemes?: MatchedSchemePreview[];
-  matchedCenters?: MatchedCenterPreview[];
-}
+type AssistantTurn = AssistantChatTurn;
 
 const CARD_LABELS: Record<
   SupportedLanguage,
@@ -166,7 +133,7 @@ export default function AssistantPage() {
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const turnRefs = useRef<Record<string, HTMLDivElement | null>>({});
-  const [turns, setTurns] = useState<AssistantTurn[]>([]);
+  const { turns, appendTurn } = useAssistantConversation();
 
   const micSupported = !isClientHydrated || getSpeechRecognitionCtor() !== null;
   const ttsSupported = isClientHydrated && isSpeechSynthesisSupported();
@@ -297,7 +264,7 @@ export default function AssistantPage() {
       text: q,
       language,
     };
-    setTurns((prev) => [...prev, userTurn]);
+    appendTurn(userTurn);
     setInput("");
     setLoading(true);
 
@@ -320,7 +287,7 @@ export default function AssistantPage() {
         matchedSchemes: data.matchedSchemes,
         matchedCenters: data.matchedCenters,
       };
-      setTurns((prev) => [...prev, assistantTurn]);
+      appendTurn(assistantTurn);
 
       if (autoSpeak && ttsSupported && !data.safetyBlocked) {
         speakText(
@@ -332,15 +299,12 @@ export default function AssistantPage() {
         );
       }
     } catch {
-      setTurns((prev) => [
-        ...prev,
-        {
-          id: `err-${Date.now()}`,
-          role: "assistant",
-          text: "Network error while contacting GovtConnect Assistant.",
-          language,
-        },
-      ]);
+      appendTurn({
+        id: `err-${Date.now()}`,
+        role: "assistant",
+        text: "Network error while contacting GovtConnect Assistant.",
+        language,
+      });
     } finally {
       setLoading(false);
     }
