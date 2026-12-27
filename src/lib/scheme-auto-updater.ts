@@ -1,7 +1,12 @@
 import crypto from "crypto";
 import { z } from "zod";
 import { getGeminiClient } from "@/lib/genai";
-import { createScheme, listSchemes, recordMaintenanceRun } from "@/lib/db";
+import {
+  createScheme,
+  listMaintenanceRuns,
+  listSchemes,
+  recordMaintenanceRun,
+} from "@/lib/db";
 import type { Scheme, SchemeCategorySlug } from "@/lib/types";
 import { isSafeHttpUrl } from "@/lib/validation";
 
@@ -128,6 +133,29 @@ const STOP_WORDS = new Set([
 let lastAttemptTimestamp = 0;
 let discoveryInFlight: Promise<AutoSchemeDiscoveryResult> | null = null;
 
+function getPersistedLastRunTimestamp(): number {
+  try {
+    const runs = listMaintenanceRuns(25);
+    for (const run of runs) {
+      if (
+        run.summary?.autoDiscoveryCheck === true ||
+        run.triggered_by === "cron:discover_schemes" ||
+        run.triggered_by === "background:daily_check"
+      ) {
+        const ts = Date.parse(run.created_at);
+        if (Number.isFinite(ts) && ts > 0) return ts;
+      }
+    }
+  } catch {
+    // ignore storage lookup errors and fall back to in-memory timestamp
+  }
+  return 0;
+}
+
+function getEffectiveLastAttemptTimestamp(): number {
+  return Math.max(lastAttemptTimestamp, getPersistedLastRunTimestamp());
+}
+
 function isOfficialIndianGovUrl(rawUrl: string): boolean {
   if (!isSafeHttpUrl(rawUrl)) return false;
   try {
@@ -242,7 +270,9 @@ export async function runAutoSchemeDiscovery(options?: {
   const force = Boolean(options?.force);
   const triggeredBy = options?.triggeredBy || "hidden_auto_updater";
 
-  if (!force && lastAttemptTimestamp > 0 && Date.now() - lastAttemptTimestamp < MIN_COOLDOWN_MS) {
+  const lastRun = getEffectiveLastAttemptTimestamp();
+  if (!force && lastRun > 0 && Date.now() - lastRun < MIN_COOLDOWN_MS) {
+    lastAttemptTimestamp = lastRun;
     return {
       ok: true,
       status: "skipped",
@@ -280,7 +310,7 @@ export async function runAutoSchemeDiscovery(options?: {
   discoveryInFlight = (async (): Promise<AutoSchemeDiscoveryResult> => {
     try {
       const existing = listSchemes();
-      const existingNames = existing.map((s) => s.name).slice(0, 120);
+      const existingNames = existing.map((s) => s.name).slice(0, 250);
       const todayIso = checkedAt.slice(0, 10);
 
       const prompt = [
@@ -352,14 +382,29 @@ export async function runAutoSchemeDiscovery(options?: {
           continue;
         }
 
-        // If Google Search returned citations, confirm the URL domain is grounded or an official portal
+        if (
+          item.min_age !== null &&
+          item.max_age !== null &&
+          item.min_age > item.max_age
+        ) {
+          rejectedInvalid += 1;
+          continue;
+        }
+
+        // If Google Search returned citations, ensure the host is grounded or a trusted umbrella gov portal
         if (citedHosts.size > 0) {
           const itemHost = new URL(item.official_url).hostname.toLowerCase();
-          const hostMatched =
-            citedHosts.has(itemHost) ||
-            itemHost.endsWith(".gov.in") ||
-            itemHost.endsWith(".nic.in");
-          if (!hostMatched) {
+          const baseDomainMatch = Array.from(citedHosts).some(
+            (cited) =>
+              cited === itemHost ||
+              cited.endsWith(`.${itemHost}`) ||
+              itemHost.endsWith(`.${cited}`)
+          );
+          const isUmbrellaPortal =
+            itemHost === "myscheme.gov.in" ||
+            itemHost === "india.gov.in" ||
+            itemHost === "pib.gov.in";
+          if (!baseDomainMatch && !isUmbrellaPortal) {
             rejectedInvalid += 1;
             continue;
           }
@@ -430,21 +475,22 @@ export async function runAutoSchemeDiscovery(options?: {
         });
       }
 
-      if (addedCount > 0 || options?.triggeredBy?.startsWith("cron:")) {
-        recordMaintenanceRun({
-          run_type: "cron_sweep",
-          triggered_by: triggeredBy,
-          status: "completed",
-          summary: {
-            linksChecked: 0,
-            brokenLinks: 0,
-            catalogIssues: 0,
-            expiredDeadlines: 0,
-            autoAddedSchemes: addedCount,
-            autoSkippedDuplicates: skippedDuplicates,
-          },
-        });
-      }
+      recordMaintenanceRun({
+        run_type: "cron_sweep",
+        triggered_by: triggeredBy,
+        status: "completed",
+        summary: {
+          autoDiscoveryCheck: true,
+          linksChecked: 0,
+          brokenLinks: 0,
+          catalogIssues: 0,
+          expiredDeadlines: 0,
+          autoAddedSchemes: addedCount,
+          autoSkippedDuplicates: skippedDuplicates,
+          autoRejectedInvalid: rejectedInvalid,
+          addedSchemeIds: addedSchemes.map((s) => s.scheme_id),
+        },
+      });
 
       return {
         ok: true,
@@ -483,7 +529,9 @@ export async function runAutoSchemeDiscovery(options?: {
 export function maybeTriggerBackgroundSchemeDiscovery(): void {
   if (!process.env.GEMINI_API_KEY?.trim()) return;
   if (discoveryInFlight) return;
-  if (lastAttemptTimestamp > 0 && Date.now() - lastAttemptTimestamp < MIN_COOLDOWN_MS) {
+  const lastRun = getEffectiveLastAttemptTimestamp();
+  if (lastRun > 0 && Date.now() - lastRun < MIN_COOLDOWN_MS) {
+    lastAttemptTimestamp = lastRun;
     return;
   }
   void runAutoSchemeDiscovery({
