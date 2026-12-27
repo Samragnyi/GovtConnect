@@ -3,7 +3,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   ExternalLink,
+  Info,
   MessageSquareText,
   Mic,
   MicOff,
@@ -14,6 +16,10 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import {
+  AssistantFormattedText,
+  isSafeHttpUrl,
+} from "@/components/AssistantFormattedText";
 import { getSpeechLocale, type SupportedLanguage } from "@/lib/i18n";
 import {
   type BrowserSpeechRecognition,
@@ -27,15 +33,29 @@ interface ChatTurn {
   id: string;
   role: "user" | "assistant";
   text: string;
+  reminder?: string;
   speechSummary?: string;
   language?: SupportedLanguage;
   schemes?: Array<{
     scheme_id: string;
     slug: string;
     name: string;
+    government_level?: string;
+    state_coverage?: string;
+    financial_assistance?: string;
     verification_status: string;
+    official_url?: string | null;
   }>;
 }
+
+const FLOATING_LABELS: Record<
+  SupportedLanguage,
+  { details: string; portal: string }
+> = {
+  en: { details: "Details", portal: "Portal" },
+  hi: { details: "विवरण", portal: "पोर्टल" },
+  bn: { details: "বিস্তারিত", portal: "পোর্টাল" },
+};
 
 export function FloatingAssistant() {
   const { language, isClientHydrated, t, ui, notify, translate } = useApp();
@@ -45,6 +65,7 @@ export function FloatingAssistant() {
   const [listening, setListening] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const [messages, setMessages] = useState<ChatTurn[]>([]);
 
   const ttsSupported = isClientHydrated && isSpeechSynthesisSupported();
@@ -66,6 +87,12 @@ export function FloatingAssistant() {
       stopSpeechOutput();
     };
   }, []);
+
+  useEffect(() => {
+    if (open && scrollRef.current && messages.length > 0) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [open, messages, loading]);
 
   async function submitText(trimmed: string) {
     if (!trimmed || loading) return;
@@ -93,6 +120,7 @@ export function FloatingAssistant() {
             data.reply ||
             data.error ||
             ui.chatbot.fallbackErrorReply,
+          reminder: data.reminder,
           speechSummary: data.speechSummary,
           language: data.language || language,
           schemes: data.matchedSchemes,
@@ -186,7 +214,7 @@ export function FloatingAssistant() {
   return (
     <div className="fixed bottom-5 right-5 z-50 gc-hide-when-simplified">
       {open ? (
-        <div className="w-[370px] max-w-[calc(100vw-2rem)] rounded-2xl border border-blue-200 bg-white shadow-xl flex flex-col overflow-hidden">
+        <div className="w-[390px] max-w-[calc(100vw-2rem)] rounded-2xl border border-blue-200 bg-white shadow-xl flex flex-col overflow-hidden">
           <div className="flex items-center justify-between bg-[#0F2744] px-4 py-3 text-white">
             <div className="flex items-center gap-2">
               <MessageSquareText className="h-4 w-4 text-sky-300" aria-hidden="true" />
@@ -230,54 +258,114 @@ export function FloatingAssistant() {
             <span>{ui.chatbot.privacyReminderShort}</span>
           </div>
 
-          <div className="h-72 overflow-y-auto p-3 space-y-3 bg-[#F8FBFF]">
-            {displayedMessages.map((m) => (
-              <div
-                key={m.id}
-                className={`rounded-xl px-3 py-2 text-xs leading-relaxed whitespace-pre-wrap ${
-                  m.role === "user"
-                    ? "ml-8 bg-[#1D4ED8] text-white"
-                    : "mr-4 bg-white border border-slate-200 text-slate-800"
-                }`}
-              >
-                <div>{m.text}</div>
-                {m.role === "assistant" && ttsSupported && (
-                  <div className="mt-1.5 flex justify-end">
-                    <button
-                      type="button"
-                      onClick={() => handleSpeakTurn(m)}
-                      className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] hover:bg-blue-50 cursor-pointer"
-                    >
-                      {speakingId === m.id ? (
-                        <>
-                          <VolumeX className="h-3 w-3" aria-hidden="true" />
-                          <span>{t.assistant.stopSpeakingLabel}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Volume2 className="h-3 w-3" aria-hidden="true" />
-                          <span>{t.assistant.readAloudLabel}</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
-                {m.schemes && m.schemes.length > 0 && (
-                  <div className="mt-2 pt-2 border-t border-slate-100 flex flex-wrap gap-1.5">
-                    {m.schemes.map((s) => (
-                      <Link
-                        key={s.scheme_id}
-                        href={`/schemes/${s.slug}`}
-                        onClick={() => setOpen(false)}
-                        className="inline-block rounded-md border border-[#0F2744]/35 bg-white px-2 py-1 text-[11px] font-medium text-[#0F2744] hover:bg-[#0F2744] hover:text-white transition-colors"
+          <div ref={scrollRef} className="h-80 overflow-y-auto p-3 space-y-3 bg-[#F8FBFF]">
+            {displayedMessages.map((m) => {
+              const turnLang = m.language || language;
+              const fLabels = FLOATING_LABELS[turnLang] || FLOATING_LABELS.en;
+              return (
+                <div
+                  key={m.id}
+                  className={`rounded-xl px-3 py-2.5 text-xs leading-relaxed ${
+                    m.role === "user"
+                      ? "ml-8 bg-[#1D4ED8] text-white"
+                      : "mr-2 bg-white border border-slate-200 text-slate-800"
+                  }`}
+                >
+                  <AssistantFormattedText
+                    text={m.text}
+                    variant={m.role === "user" ? "onDark" : "default"}
+                  />
+
+                  {m.schemes && m.schemes.length > 0 && (
+                    <div className="mt-2.5 pt-2.5 border-t border-slate-100 space-y-2">
+                      {m.schemes.map((s) => {
+                        const safePortal = isSafeHttpUrl(s.official_url)
+                          ? s.official_url
+                          : null;
+                        return (
+                          <div
+                            key={s.scheme_id}
+                            className="rounded-lg border border-blue-100 bg-[#F5F9FF] p-2.5 space-y-1.5 transition-colors hover:border-[#1D4ED8]"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <Link
+                                href={`/schemes/${s.slug}`}
+                                onClick={() => setOpen(false)}
+                                className="font-bold text-[#0F2744] hover:text-[#1D4ED8] leading-snug"
+                              >
+                                {s.name}
+                              </Link>
+                            </div>
+                            {(s.government_level || s.state_coverage) && (
+                              <p className="text-[10px] font-medium text-[#1D4ED8]">
+                                {[s.government_level, s.state_coverage]
+                                  .filter(Boolean)
+                                  .join(" • ")}
+                              </p>
+                            )}
+                            {s.financial_assistance && (
+                              <p className="text-[11px] text-slate-600 line-clamp-2 leading-snug">
+                                {s.financial_assistance}
+                              </p>
+                            )}
+                            <div className="flex items-center justify-between gap-2 pt-0.5">
+                              <Link
+                                href={`/schemes/${s.slug}`}
+                                onClick={() => setOpen(false)}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F2744] hover:text-[#1D4ED8]"
+                              >
+                                <span>{fLabels.details}</span>
+                                <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                              </Link>
+                              {safePortal && (
+                                <a
+                                  href={safePortal}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-[#1D4ED8]"
+                                >
+                                  <span>{fLabels.portal}</span>
+                                  <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {m.reminder && (
+                    <div className="mt-2.5 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1.5 text-[10px] text-amber-900 leading-snug">
+                      <Info className="h-3 w-3 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{m.reminder}</span>
+                    </div>
+                  )}
+
+                  {m.role === "assistant" && ttsSupported && (
+                    <div className="mt-1.5 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleSpeakTurn(m)}
+                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] hover:bg-blue-50 cursor-pointer"
                       >
-                        {s.name}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
+                        {speakingId === m.id ? (
+                          <>
+                            <VolumeX className="h-3 w-3" aria-hidden="true" />
+                            <span>{t.assistant.stopSpeakingLabel}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="h-3 w-3" aria-hidden="true" />
+                            <span>{t.assistant.readAloudLabel}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             {loading && (
               <div className="mr-8 rounded-xl bg-white border border-slate-200 px-3 py-2 text-xs text-slate-500">
                 {t.assistant.thinkingLabel}

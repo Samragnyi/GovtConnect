@@ -9,21 +9,39 @@ import {
 } from "@/lib/locales/helpers";
 import type { Scheme, UserProfile } from "@/lib/types";
 
+export interface AssistantMatchedScheme {
+  scheme_id: string;
+  slug: string;
+  name: string;
+  government_level: string;
+  state_coverage: string;
+  min_age: number | null;
+  max_age: number | null;
+  gender_requirement: string;
+  income_requirement_text: string;
+  financial_assistance: string;
+  required_documents_preview: string[];
+  verification_status: string;
+  official_url: string | null;
+}
+
+export interface AssistantMatchedCenter {
+  name: string;
+  district: string;
+  state: string;
+  service_type: string;
+  address: string;
+  timings: string;
+}
+
 export interface AssistantReply {
   reply: string;
+  reminder?: string;
   speechSummary: string;
   language: SupportedLanguage;
   safetyBlocked: boolean;
-  matchedSchemes: Array<{
-    scheme_id: string;
-    slug: string;
-    name: string;
-    government_level: string;
-    state_coverage: string;
-    financial_assistance: string;
-    verification_status: string;
-    official_url: string | null;
-  }>;
+  matchedSchemes: AssistantMatchedScheme[];
+  matchedCenters?: AssistantMatchedCenter[];
   sourceMode: "gemini_api" | "openai_api" | "local_verified_engine";
 }
 
@@ -278,128 +296,147 @@ function buildLocalizedLocalReply(
   matched: Scheme[],
   language: SupportedLanguage,
   profile?: UserProfile | null
-): { reply: string; speechSummary: string } {
+): {
+  reply: string;
+  reminder: string;
+  speechSummary: string;
+  matchedCenters: AssistantMatchedCenter[];
+} {
   const qLower = userMessage.toLowerCase();
   const isAskingAboutCenters =
     /(\b(office|center|centre|bsk|csc|where to apply|helpline|helpdesk)\b|केंद्र|कार्यालय|बीएसके|সহায়তা|কেন্দ্র|অফিস|বিএসকে)/i.test(
       qLower
     );
 
-  const lines: string[] = [];
-  if (isAskingAboutCenters) {
-    const centers = listServiceCenters(
-      profile?.state ? { state: profile.state } : undefined
-    )
-      .slice(0, 3)
-      .map((c) => localizeServiceCenter(c, language));
-    lines.push(
-      language === "hi"
-        ? "GovtConnect सेवा निर्देशिका से उपलब्ध नजदीकी नागरिक सहायता केंद्र:"
-        : language === "bn"
-        ? "GovtConnect পরিষেবা ডিরেক্টরি থেকে প্রাপ্ত নাগরিক সহায়তা কেন্দ্র:"
-        : "Here are public citizen facilitation centres from the GovtConnect Service Directory:"
-    );
-    for (const c of centers) {
-      lines.push(
-        `• **${c.name}** (${c.district}, ${c.state}) — ${c.service_type}. ${c.address}. (${c.working_hours || c.timings})`
-      );
-    }
-    lines.push("");
-  }
+  const matchedCenters: AssistantMatchedCenter[] = isAskingAboutCenters
+    ? listServiceCenters(profile?.state ? { state: profile.state } : undefined)
+        .slice(0, 3)
+        .map((c) => {
+          const loc = localizeServiceCenter(c, language);
+          return {
+            name: loc.name,
+            district: loc.district,
+            state: loc.state,
+            service_type: loc.service_type,
+            address: loc.address,
+            timings: loc.working_hours || loc.timings,
+          };
+        })
+    : [];
 
   if (language === "hi") {
-    lines.push(
-      `GovtConnect के योजना कैटलॉग${
-        profile?.state ? ` (प्रोफ़ाइल राज्य: ${localizeStateName(profile.state, "hi")})` : ""
-      } के आधार पर संबंधित प्रमुख योजनाएं:`
-    );
-    for (const rawScheme of matched) {
-      const s = localizeScheme(rawScheme, "hi");
-      const badge = localizeOption("verificationStatus", rawScheme.verification_status, "hi");
-      const genderLabel = localizeOption("gender", rawScheme.gender_requirement, "hi");
-      const stateLabel = localizeStateName(rawScheme.state_coverage, "hi");
-      const docsPreview = s.required_documents
-        .slice(0, 3)
-        .map((d) => d.name)
-        .join(", ");
-      lines.push(
-        `\n• **${s.name}** (\`${s.scheme_id}\` | ${stateLabel} | *${badge}*)\n  - **पात्रता सारांश:** आयु ${s.min_age ?? "कोई सीमा नहीं"}–${s.max_age ?? "कोई सीमा नहीं"}, लिंग: ${genderLabel}, आय: ${s.income_requirement_text}\n  - **लाभ:** ${s.financial_assistance}\n  - **आवश्यक दस्तावेज:** ${docsPreview || "योजना पृष्ठ देखें"}\n  - **आधिकारिक पोर्टल:** ${s.official_url ?? "उपलब्ध नहीं / स्थानीय कार्यालय से जांचें"}`
+    const stateNote = profile?.state
+      ? ` (प्रोफ़ाइल राज्य: ${localizeStateName(profile.state, "hi")})`
+      : "";
+    const intro =
+      matchedCenters.length > 0
+        ? `आपके प्रश्न के लिए नजदीकी नागरिक सहायता केंद्र और GovtConnect योजना कैटलॉग${stateNote} से संबंधित प्रमुख योजनाएं नीचे दी गई हैं:`
+        : `GovtConnect के योजना कैटलॉग${stateNote} के आधार पर आपके लिए सबसे प्रासंगिक योजनाएं नीचे व्यवस्थित की गई हैं:`;
+
+    const reminder =
+      "केवल आयु से पात्रता तय नहीं होती। आवेदन से पहले हमेशा संबंधित आधिकारिक .gov.in पोर्टल पर अंतिम नियम, समय-सीमा और आवश्यक दस्तावेज अवश्य जांचें।";
+
+    const speechParts: string[] = [];
+    if (matchedCenters.length > 0) {
+      speechParts.push(
+        `प्रमुख सहायता केंद्र: ${matchedCenters
+          .map((c) => `${c.name}, ${c.district}`)
+          .join("। ")}`
       );
     }
-    lines.push(
-      "\n**महत्वपूर्ण सूचना:** केवल आयु से पात्रता तय नहीं होती। आवेदन से पहले हमेशा संबंधित `.gov.in` पोर्टल पर अंतिम नियम और दस्तावेज अवश्य जांचें।"
-    );
-    const speechSummary =
-      matched.length > 0
-        ? `आपके प्रश्न के लिए प्रमुख योजनाएं हैं: ${matched
-            .map((rawS) => {
-              const s = localizeScheme(rawS, "hi");
-              return `${s.name}, लाभ: ${s.financial_assistance}`;
-            })
-            .join("। ")}। कृपया आधिकारिक पोर्टल पर अंतिम पात्रता जांचें।`
-        : lines.join(" ");
-    return { reply: lines.join("\n"), speechSummary };
+    if (matched.length > 0) {
+      speechParts.push(
+        `आपके प्रश्न के लिए प्रमुख योजनाएं हैं: ${matched
+          .map((rawS) => {
+            const s = localizeScheme(rawS, "hi");
+            return `${s.name}, लाभ: ${s.financial_assistance}`;
+          })
+          .join("। ")}`
+      );
+    }
+    speechParts.push(reminder);
+
+    return {
+      reply: intro,
+      reminder,
+      speechSummary: cleanForSpeech(speechParts.join("। ")),
+      matchedCenters,
+    };
   }
 
   if (language === "bn") {
-    lines.push(
-      `GovtConnect-এর প্রকল্প তালিকা${profile?.state ? ` (আপনার রাজ্য: ${profile.state})` : ""} অনুযায়ী প্রাসঙ্গিক প্রকল্পসমূহ:`
-    );
-    for (const s of matched) {
-      const badge =
-        s.verification_status === "verified_official"
-          ? "যাচাইকৃত তথ্য"
-          : s.verification_status === "unverified"
-          ? "অযাচাইকৃত — দপ্তরে যাচাই করুন"
-          : "নমুনা তথ্য";
-      const docsPreview = s.required_documents
-        .slice(0, 3)
-        .map((d) => d.name)
-        .join(", ");
-      lines.push(
-        `\n• **${s.name}** (\`${s.scheme_id}\` | ${s.state_coverage} | *${badge}*)\n  - **যোগ্যতার সংক্ষেপ:** বয়স ${s.min_age ?? "বাঁধাধরা নেই"}–${s.max_age ?? "বাঁধাধরা নেই"}, লিঙ্গ: ${s.gender_requirement}, আয়: ${s.income_requirement_text}\n  - **সুবিধা:** ${s.financial_assistance}\n  - **প্রয়োজনীয় নথি:** ${docsPreview || "প্রকল্প পাতায় দেখুন"}\n  - **সরকারি পোর্টাল:** ${s.official_url ?? "উপলব্ধ নয় / স্থানীয় দপ্তরে খোঁজ নিন"}`
+    const stateNote = profile?.state
+      ? ` (আপনার রাজ্য: ${localizeStateName(profile.state, "bn")})`
+      : "";
+    const intro =
+      matchedCenters.length > 0
+        ? `আপনার প্রশ্নের জন্য কাছাকাছি নাগরিক সহায়তা কেন্দ্র এবং GovtConnect-এর প্রকল্প তালিকা${stateNote} অনুযায়ী প্রাসঙ্গিক প্রকল্পসমূহ নিচে সাজানো হয়েছে:`
+        : `GovtConnect-এর প্রকল্প তালিকা${stateNote} অনুযায়ী আপনার জন্য সবচেয়ে প্রাসঙ্গিক প্রকল্পসমূহ নিচে সাজানো হয়েছে:`;
+
+    const reminder =
+      "শুধুমাত্র বয়সের ভিত্তিতে যোগ্যতা নিশ্চিত করা হয় না। আবেদনের আগে সর্বদা সংশ্লিষ্ট সরকারি .gov.in পোর্টালে চূড়ান্ত নিয়ম, সময়সীমা ও প্রয়োজনীয় নথি যাচাই করুন।";
+
+    const speechParts: string[] = [];
+    if (matchedCenters.length > 0) {
+      speechParts.push(
+        `প্রধান সহায়তা কেন্দ্র: ${matchedCenters
+          .map((c) => `${c.name}, ${c.district}`)
+          .join("। ")}`
       );
     }
-    lines.push(
-      "\n**গুরুত্বপূর্ণ নির্দেশনা:** শুধুমাত্র বয়সের ভিত্তিতে যোগ্যতা নিশ্চিত করা হয় না। আবেদনের আগে সর্বদা সরকারি `.gov.in` পোর্টালে চূড়ান্ত নিয়ম যাচাই করুন।"
-    );
-    const speechSummary =
-      matched.length > 0
-        ? `আপনার প্রশ্নের জন্য প্রাসঙ্গিক প্রকল্পগুলি হলো: ${matched
-            .map((s) => `${s.name}, সুবিধা: ${s.financial_assistance}`)
-            .join("। ")}। আবেদনের আগে সরকারি পোর্টালে নিয়ম যাচাই করুন।`
-        : lines.join(" ");
-    return { reply: lines.join("\n"), speechSummary };
+    if (matched.length > 0) {
+      speechParts.push(
+        `আপনার প্রশ্নের জন্য প্রাসঙ্গিক প্রকল্পগুলি হলো: ${matched
+          .map((rawS) => {
+            const s = localizeScheme(rawS, "bn");
+            return `${s.name}, সুবিধা: ${s.financial_assistance}`;
+          })
+          .join("। ")}`
+      );
+    }
+    speechParts.push(reminder);
+
+    return {
+      reply: intro,
+      reminder,
+      speechSummary: cleanForSpeech(speechParts.join("। ")),
+      matchedCenters,
+    };
   }
 
-  lines.push(
-    `Based on GovtConnect's catalog${profile?.state ? ` (considering your profile state: ${profile.state})` : ""}, here are the most relevant schemes to review:`
-  );
+  const stateNote = profile?.state
+    ? ` (considering your profile state: ${profile.state})`
+    : "";
+  const intro =
+    matchedCenters.length > 0
+      ? `Here are public citizen facilitation centres and the most relevant schemes from GovtConnect's catalog${stateNote}:`
+      : `Based on GovtConnect's catalog${stateNote}, here are the most relevant schemes arranged for easy review:`;
 
-  for (const s of matched) {
-    const badge =
-      s.verification_status === "verified_official"
-        ? "Verified Reference"
-        : s.verification_status === "unverified"
-        ? "Unverified — Check locally"
-        : "Demonstration Sample";
-    const docsPreview = s.required_documents
-      .slice(0, 3)
-      .map((d) => d.name)
-      .join(", ");
-    lines.push(
-      `\n• **${s.name}** (\`${s.scheme_id}\` | ${s.government_level} — ${s.state_coverage} | *${badge}*)\n  - **Eligibility snapshot:** Age ${s.min_age ?? "Any"}–${s.max_age ?? "Any"}, Gender: ${s.gender_requirement}, Income: ${s.income_requirement_text}\n  - **Benefits:** ${s.financial_assistance}\n  - **Key documents:** ${docsPreview || "See scheme detail page"}\n  - **Official portal:** ${s.official_url ?? "Unavailable / Verify at local office"}`
+  const reminder =
+    "GovtConnect is an independent discovery service and never assumes eligibility from age alone. Always verify final eligibility criteria, deadlines, and official circulars on the linked .gov.in portal before applying.";
+
+  const speechParts: string[] = [];
+  if (matchedCenters.length > 0) {
+    speechParts.push(
+      `Public facilitation centres include: ${matchedCenters
+        .map((c) => `${c.name} in ${c.district}, ${c.state}`)
+        .join(". ")}`
     );
   }
+  if (matched.length > 0) {
+    speechParts.push(
+      `Relevant schemes are: ${matched
+        .map((s) => `${s.name}. Benefits: ${s.financial_assistance}`)
+        .join(". ")}`
+    );
+  }
+  speechParts.push(reminder);
 
-  lines.push(
-    "\n**Important reminder:** GovtConnect is an independent discovery service and never assumes eligibility from age alone. Always verify final eligibility criteria, deadlines, and official circulars on the linked `.gov.in` portal before applying."
-  );
-
-  const reply = lines.join("\n");
   return {
-    reply,
-    speechSummary: cleanForSpeech(reply),
+    reply: intro,
+    reminder,
+    speechSummary: cleanForSpeech(speechParts.join(". ")),
+    matchedCenters,
   };
 }
 
@@ -424,7 +461,7 @@ export async function generateAssistantReply(
   const matched = findRelevantSchemes(userMessage, profile);
   const external = await tryExternalLlm(userMessage, matched, language, profile);
 
-  const mappedSchemes = matched.map((raw) => {
+  const mappedSchemes: AssistantMatchedScheme[] = matched.map((raw) => {
     const loc = localizeScheme(raw, language);
     return {
       scheme_id: raw.scheme_id,
@@ -432,7 +469,14 @@ export async function generateAssistantReply(
       name: loc.name,
       government_level: localizeOption("governmentLevel", raw.government_level, language),
       state_coverage: localizeStateName(raw.state_coverage, language),
+      min_age: raw.min_age,
+      max_age: raw.max_age,
+      gender_requirement: localizeOption("gender", raw.gender_requirement, language),
+      income_requirement_text: loc.income_requirement_text,
       financial_assistance: loc.financial_assistance,
+      required_documents_preview: loc.required_documents
+        .slice(0, 4)
+        .map((d) => d.name),
       verification_status: raw.verification_status,
       official_url: raw.official_url,
     };
@@ -458,10 +502,13 @@ export async function generateAssistantReply(
 
   return {
     reply: localized.reply,
+    reminder: localized.reminder,
     speechSummary: localized.speechSummary,
     language,
     safetyBlocked: false,
     matchedSchemes: mappedSchemes,
+    matchedCenters:
+      localized.matchedCenters.length > 0 ? localized.matchedCenters : undefined,
     sourceMode: "local_verified_engine",
   };
 }

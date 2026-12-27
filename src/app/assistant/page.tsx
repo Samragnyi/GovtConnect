@@ -3,18 +3,29 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
+  Building2,
   ExternalLink,
+  FileText,
   Globe,
+  Info,
+  MapPin,
   MessageSquareText,
   Mic,
   MicOff,
   Send,
   ShieldAlert,
   Sparkles,
+  UserCheck,
   Volume2,
   VolumeX,
+  Wallet,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import {
+  AssistantFormattedText,
+  isSafeHttpUrl,
+} from "@/components/AssistantFormattedText";
 import { VerificationBadge } from "@/components/VerificationBadge";
 import {
   getSpeechLocale,
@@ -36,20 +47,113 @@ interface MatchedSchemePreview {
   name: string;
   government_level: string;
   state_coverage: string;
+  min_age?: number | null;
+  max_age?: number | null;
+  gender_requirement?: string;
+  income_requirement_text?: string;
   financial_assistance: string;
+  required_documents_preview?: string[];
   verification_status: VerificationStatus;
   official_url: string | null;
+}
+
+interface MatchedCenterPreview {
+  name: string;
+  district: string;
+  state: string;
+  service_type: string;
+  address: string;
+  timings: string;
 }
 
 interface AssistantTurn {
   id: string;
   role: "user" | "assistant";
   text: string;
+  reminder?: string;
   speechSummary?: string;
   language?: SupportedLanguage;
   safetyBlocked?: boolean;
   sourceMode?: string;
   matchedSchemes?: MatchedSchemePreview[];
+  matchedCenters?: MatchedCenterPreview[];
+}
+
+const CARD_LABELS: Record<
+  SupportedLanguage,
+  {
+    eligibility: string;
+    benefits: string;
+    age: string;
+    anyAge: string;
+    gender: string;
+    income: string;
+    documents: string;
+    seeDetailPage: string;
+    viewDetails: string;
+    officialPortal: string;
+    reminderPrefix: string;
+    centersHeading: string;
+    schemesHeading: (count: number) => string;
+  }
+> = {
+  en: {
+    eligibility: "Eligibility Snapshot",
+    benefits: "Key Benefits",
+    age: "Age",
+    anyAge: "Any",
+    gender: "Gender",
+    income: "Income",
+    documents: "Key Documents",
+    seeDetailPage: "Open scheme details for full checklist",
+    viewDetails: "View Full Details",
+    officialPortal: "Official Portal",
+    reminderPrefix: "Important reminder:",
+    centersHeading: "Citizen Facilitation Centres",
+    schemesHeading: (count) =>
+      count === 1 ? "1 Relevant Scheme" : `${count} Relevant Schemes`,
+  },
+  hi: {
+    eligibility: "पात्रता सारांश",
+    benefits: "प्रमुख लाभ",
+    age: "आयु",
+    anyAge: "कोई सीमा नहीं",
+    gender: "लिंग",
+    income: "आय सीमा",
+    documents: "आवश्यक दस्तावेज",
+    seeDetailPage: "पूरी सूची के लिए योजना विवरण देखें",
+    viewDetails: "पूरा विवरण देखें",
+    officialPortal: "आधिकारिक पोर्टल",
+    reminderPrefix: "महत्वपूर्ण सूचना:",
+    centersHeading: "नागरिक सहायता केंद्र",
+    schemesHeading: (count) => `${count} संबंधित योजनाएं`,
+  },
+  bn: {
+    eligibility: "যোগ্যতার সংক্ষেপ",
+    benefits: "প্রধান সুবিধা",
+    age: "বয়স",
+    anyAge: "বাঁধাধরা নেই",
+    gender: "লিঙ্গ",
+    income: "আয়ের সীমা",
+    documents: "প্রয়োজনীয় নথি",
+    seeDetailPage: "সম্পূর্ণ তালিকার জন্য প্রকল্পের বিবরণ দেখুন",
+    viewDetails: "বিস্তারিত দেখুন",
+    officialPortal: "সরকারি পোর্টাল",
+    reminderPrefix: "গুরুত্বপূর্ণ নির্দেশনা:",
+    centersHeading: "নাগরিক সহায়তা কেন্দ্র",
+    schemesHeading: (count) => `${count}টি প্রাসঙ্গিক প্রকল্প`,
+  },
+};
+
+function formatAgeRange(
+  minAge: number | null | undefined,
+  maxAge: number | null | undefined,
+  anyLabel: string
+): string {
+  if (minAge == null && maxAge == null) return anyLabel;
+  if (minAge != null && maxAge != null) return `${minAge}–${maxAge}`;
+  if (minAge != null) return `${minAge}+`;
+  return `≤ ${maxAge}`;
 }
 
 export default function AssistantPage() {
@@ -60,6 +164,7 @@ export default function AssistantPage() {
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [speakingTurnId, setSpeakingTurnId] = useState<string | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [turns, setTurns] = useState<AssistantTurn[]>([]);
 
   const micSupported = !isClientHydrated || getSpeechRecognitionCtor() !== null;
@@ -82,6 +187,12 @@ export default function AssistantPage() {
       stopSpeechOutput();
     };
   }, []);
+
+  useEffect(() => {
+    if (scrollContainerRef.current && turns.length > 0) {
+      scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+    }
+  }, [turns, loading]);
 
   function handleSpeakToggle(turn: AssistantTurn) {
     if (!ttsSupported) return;
@@ -184,11 +295,13 @@ export default function AssistantPage() {
         id: `assistant-${Date.now()}`,
         role: "assistant",
         text: data.reply || data.error || "Unable to reply right now.",
+        reminder: data.reminder,
         speechSummary: data.speechSummary,
         language: data.language || language,
         safetyBlocked: data.safetyBlocked,
         sourceMode: data.sourceMode,
         matchedSchemes: data.matchedSchemes,
+        matchedCenters: data.matchedCenters,
       };
       setTurns((prev) => [...prev, assistantTurn]);
 
@@ -309,22 +422,39 @@ export default function AssistantPage() {
 
       {/* Conversation Window */}
       <div className="rounded-2xl border border-blue-100 bg-white overflow-hidden flex flex-col">
-        <div className="h-[460px] overflow-y-auto p-5 space-y-4 bg-[#F8FBFF]">
+        <div
+          ref={scrollContainerRef}
+          className="h-[540px] max-h-[70vh] overflow-y-auto p-4 sm:p-6 space-y-5 bg-[#F8FBFF]"
+        >
           {displayedTurns.map((turn) => {
             const isSpeaking = speakingTurnId === turn.id;
+            const turnLang = turn.language || language;
+            const labels = CARD_LABELS[turnLang] || CARD_LABELS.en;
+            const hasCenters = Boolean(
+              turn.matchedCenters && turn.matchedCenters.length > 0
+            );
+            const hasSchemes = Boolean(
+              turn.matchedSchemes && turn.matchedSchemes.length > 0
+            );
+
             return (
               <div
                 key={turn.id}
-                className={`rounded-2xl p-4 text-sm leading-relaxed whitespace-pre-wrap ${
+                className={`rounded-2xl p-4 sm:p-5 text-sm leading-relaxed ${
                   turn.role === "user"
-                    ? "ml-auto max-w-xl bg-[#1D4ED8] text-white"
+                    ? "ml-auto max-w-xl bg-[#1D4ED8] text-white shadow-sm"
                     : turn.safetyBlocked
                     ? "mr-auto max-w-2xl bg-red-50 border border-red-200 text-red-900"
-                    : "mr-auto max-w-3xl bg-white border border-slate-200 text-slate-800"
+                    : "mr-auto w-full max-w-4xl bg-white border border-slate-200 text-slate-800 shadow-xs"
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">{turn.text}</div>
+                  <div className="min-w-0 flex-1">
+                    <AssistantFormattedText
+                      text={turn.text}
+                      variant={turn.role === "user" ? "onDark" : "default"}
+                    />
+                  </div>
 
                   {turn.role === "assistant" && ttsSupported && (
                     <button
@@ -335,7 +465,7 @@ export default function AssistantPage() {
                           ? t.assistant.stopSpeakingLabel
                           : t.assistant.readAloudLabel
                       }
-                      className={`shrink-0 inline-flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                      className={`shrink-0 inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                         isSpeaking
                           ? "border-[#0F2744] bg-[#0F2744] text-white hover:bg-[#16365D]"
                           : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
@@ -356,51 +486,219 @@ export default function AssistantPage() {
                   )}
                 </div>
 
-                {turn.matchedSchemes && turn.matchedSchemes.length > 0 && (
-                  <div className="mt-4 pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {turn.matchedSchemes.map((s) => (
-                      <div
-                        key={s.scheme_id}
-                        className="rounded-xl border border-blue-100 bg-[#F5F9FF] p-3 text-xs space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[10px] text-slate-500">
-                            {s.scheme_id}
-                          </span>
-                          <VerificationBadge
-                            status={s.verification_status}
-                            isDemo={s.verification_status !== "verified_official"}
-                          />
-                        </div>
-                        <Link
-                          href={`/schemes/${s.slug}`}
-                          className="font-bold text-[#0F2744] hover:text-blue-700 block"
+                {/* Structured Citizen Facilitation Centres */}
+                {hasCenters && turn.matchedCenters && (
+                  <div className="mt-4 pt-4 border-t border-slate-200 space-y-2.5">
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      <Building2 className="h-3.5 w-3.5 text-[#1D4ED8]" aria-hidden="true" />
+                      <span>{labels.centersHeading}</span>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {turn.matchedCenters.map((c, idx) => (
+                        <div
+                          key={`${c.name}-${idx}`}
+                          className="rounded-xl border border-slate-200 bg-[#F8FBFF] p-3.5 text-xs space-y-1.5"
                         >
-                          {s.name}
-                        </Link>
-                        <p className="text-slate-600 line-clamp-2">
-                          {s.financial_assistance}
-                        </p>
-                        <div className="flex items-center justify-between pt-1">
-                          <Link
-                            href={`/schemes/${s.slug}`}
-                            className="font-semibold text-[#1D4ED8] hover:underline"
-                          >
-                            View Details →
-                          </Link>
-                          {s.official_url && (
-                            <a
-                              href={s.official_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-slate-600 hover:text-blue-700"
-                            >
-                              Portal <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                            </a>
+                          <div className="font-bold text-[#0F2744] text-[13px]">
+                            {c.name}
+                          </div>
+                          <div className="flex items-center gap-1.5 text-slate-600">
+                            <MapPin className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+                            <span>
+                              {c.district}, {c.state} · {c.service_type}
+                            </span>
+                          </div>
+                          <p className="text-slate-600 leading-snug">{c.address}</p>
+                          {c.timings && (
+                            <p className="text-[11px] font-medium text-slate-500">
+                              {c.timings}
+                            </p>
                           )}
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Arranged Structured Scheme Cards */}
+                {hasSchemes && turn.matchedSchemes && (
+                  <div className="mt-4 pt-4 border-t border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        {labels.schemesHeading(turn.matchedSchemes.length)}
+                      </span>
+                    </div>
+
+                    <div className="space-y-3">
+                      {turn.matchedSchemes.map((s, idx) => {
+                        const safePortal = isSafeHttpUrl(s.official_url)
+                          ? s.official_url
+                          : null;
+                        const ageText = formatAgeRange(
+                          s.min_age,
+                          s.max_age,
+                          labels.anyAge
+                        );
+                        const docs = s.required_documents_preview ?? [];
+
+                        return (
+                          <article
+                            key={s.scheme_id}
+                            className="group rounded-xl border border-blue-100 bg-[#F5F9FF] overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1D4ED8] hover:shadow-md"
+                          >
+                            {/* Top metadata bar */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-blue-100 bg-white">
+                              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#0F2744] text-[11px] font-bold text-white shrink-0">
+                                  {idx + 1}
+                                </span>
+                                <span className="text-xs font-semibold text-[#1D4ED8]">
+                                  {s.government_level} — {s.state_coverage}
+                                </span>
+                                <span className="hidden sm:inline text-slate-300" aria-hidden="true">
+                                  •
+                                </span>
+                                <span className="font-mono text-[11px] text-slate-500 break-all">
+                                  {s.scheme_id}
+                                </span>
+                              </div>
+                              <VerificationBadge
+                                status={s.verification_status}
+                                isDemo={s.verification_status !== "verified_official"}
+                              />
+                            </div>
+
+                            {/* Card body */}
+                            <div className="p-4 space-y-3.5">
+                              <h3 className="font-display text-[15px] sm:text-base font-bold text-[#0F2744] leading-snug">
+                                <Link
+                                  href={`/schemes/${s.slug}`}
+                                  className="hover:text-[#1D4ED8] transition-colors"
+                                >
+                                  {s.name}
+                                </Link>
+                              </h3>
+
+                              {/* Clean 2-column Eligibility & Benefits grid */}
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                                <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-1.5">
+                                  <div className="flex items-center gap-1.5 font-semibold text-[#0F2744]">
+                                    <UserCheck
+                                      className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span>{labels.eligibility}</span>
+                                  </div>
+                                  <dl className="space-y-1 text-slate-600 leading-snug">
+                                    <div className="flex items-baseline gap-1.5">
+                                      <dt className="font-medium text-slate-700 shrink-0">
+                                        {labels.age}:
+                                      </dt>
+                                      <dd>{ageText}</dd>
+                                    </div>
+                                    {s.gender_requirement && (
+                                      <div className="flex items-baseline gap-1.5">
+                                        <dt className="font-medium text-slate-700 shrink-0">
+                                          {labels.gender}:
+                                        </dt>
+                                        <dd>{s.gender_requirement}</dd>
+                                      </div>
+                                    )}
+                                    {s.income_requirement_text && (
+                                      <div className="flex items-baseline gap-1.5">
+                                        <dt className="font-medium text-slate-700 shrink-0">
+                                          {labels.income}:
+                                        </dt>
+                                        <dd className="min-w-0 break-words">
+                                          {s.income_requirement_text}
+                                        </dd>
+                                      </div>
+                                    )}
+                                  </dl>
+                                </div>
+
+                                <div className="rounded-lg border border-slate-200 bg-white p-3 space-y-1.5">
+                                  <div className="flex items-center gap-1.5 font-semibold text-[#0F2744]">
+                                    <Wallet
+                                      className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span>{labels.benefits}</span>
+                                  </div>
+                                  <p className="text-slate-600 leading-relaxed">
+                                    {s.financial_assistance}
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Key documents row */}
+                              <div className="flex flex-wrap items-start gap-2 text-xs pt-0.5">
+                                <span className="inline-flex items-center gap-1 font-semibold text-slate-700 shrink-0 pt-0.5">
+                                  <FileText
+                                    className="h-3.5 w-3.5 text-[#1D4ED8] shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{labels.documents}:</span>
+                                </span>
+                                {docs.length > 0 ? (
+                                  <div className="flex flex-wrap gap-1.5 min-w-0 flex-1">
+                                    {docs.map((docName, docIdx) => (
+                                      <span
+                                        key={`${s.scheme_id}-doc-${docIdx}`}
+                                        className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700"
+                                      >
+                                        {docName}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-500 pt-0.5">
+                                    {labels.seeDetailPage}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Action footer */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-blue-100 bg-white">
+                              <Link
+                                href={`/schemes/${s.slug}`}
+                                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg bg-[#0F2744] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors"
+                              >
+                                <span>{labels.viewDetails}</span>
+                                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              </Link>
+
+                              {safePortal && (
+                                <a
+                                  href={safePortal}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2744] hover:border-[#1D4ED8] hover:text-[#1D4ED8] transition-colors"
+                                >
+                                  <span>{labels.officialPortal}</span>
+                                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                                </a>
+                              )}
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Clean Reminder Callout Strip */}
+                {turn.reminder && (
+                  <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 leading-relaxed">
+                    <Info
+                      className="h-4 w-4 text-amber-700 shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <p>
+                      <span className="font-semibold">{labels.reminderPrefix}</span>{" "}
+                      {turn.reminder}
+                    </p>
                   </div>
                 )}
               </div>
