@@ -427,16 +427,20 @@ async function speakWithHumanizedBrowserTts(
   if (sessionId !== activeSessionId) return false;
 
   const selectedVoice = pickMostNaturalVoice(voices, language);
+  // Critical: Never let an English/British default OS voice attempt to read Bengali or Hindi script.
+  if ((language === "bn" || language === "hi") && !selectedVoice) {
+    onEnd?.();
+    return false;
+  }
+
   const locale =
     language === "en"
       ? selectedVoice && isIndianEnglishVoice(selectedVoice)
         ? selectedVoice.lang
         : "en-IN"
       : language === "bn"
-      ? selectedVoice && isBengaliVoice(selectedVoice)
-        ? selectedVoice.lang
-        : "bn-IN"
-      : selectedVoice?.lang || getSpeechLocale(language);
+      ? selectedVoice!.lang
+      : selectedVoice!.lang || getSpeechLocale(language);
   const chunks = splitIntoNaturalSentences(text);
 
   window.speechSynthesis.cancel();
@@ -566,6 +570,19 @@ export function speakText(
   const cacheKey = `${language}:${spokenText}`;
 
   void (async () => {
+    // 0. If the user explicitly picked a local browser voice in the dropdown, honor it directly.
+    const manualChoice = getPreferredVoiceName(language);
+    if (manualChoice) {
+      const spoke = await speakWithHumanizedBrowserTts(
+        spokenText,
+        language,
+        sessionId,
+        onStart,
+        onEnd
+      );
+      if (spoke || sessionId !== activeSessionId) return;
+    }
+
     // 1. Instant client-side replay if already fetched this session
     const cachedBlob = clientAudioCache.get(cacheKey);
     if (cachedBlob) {
@@ -573,7 +590,7 @@ export function speakText(
       if (played || sessionId !== activeSessionId) return;
     }
 
-    // 2. Try natural human neural voice via server-side Gemini 3.8 TTS
+    // 2. Authentic Indian voice audio from server (Gemini 3.8 TTS or Indian regional bn-IN / hi-IN / en-IN MP3)
     if (Date.now() >= neuralTtsCooldownUntil) {
       try {
         const controller = new AbortController();
@@ -599,22 +616,17 @@ export function speakText(
             const played = await playAudioBlob(blob, sessionId, onStart, onEnd);
             if (played || sessionId !== activeSessionId) return;
           }
-        } else if (
-          res.status === 400 ||
-          res.status === 401 ||
-          res.status === 403 ||
-          res.status === 503
-        ) {
-          // Pause retries briefly so subsequent Listen clicks respond immediately.
-          neuralTtsCooldownUntil = Date.now() + 5 * 60 * 1000;
+        } else if (res.status === 503 || res.status === 502) {
+          // Brief retry pause so transient upstream hiccups recover quickly.
+          neuralTtsCooldownUntil = Date.now() + 30 * 1000;
         }
       } catch {
-        // Aborted by user or unavailable -> fall through cleanly to humanized browser voice
+        // Aborted by user or unavailable -> fall through cleanly to matching browser voice
         if (sessionId !== activeSessionId) return;
       }
     }
 
-    // 3. Fallback: Humanized natural-voice selector + sentence-chunked browser TTS
+    // 3. Fallback: Only uses matching regional voice (never English/British voice for Bengali or Hindi)
     await speakWithHumanizedBrowserTts(spokenText, language, sessionId, onStart, onEnd);
   })();
 

@@ -147,7 +147,6 @@ export default function AssistantPage() {
   const [bengaliVoices, setBengaliVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [preferredEnVoice, setPreferredEnVoice] = useState("");
   const [preferredBnVoice, setPreferredBnVoice] = useState("");
-  const [voicesLoaded, setVoicesLoaded] = useState(false);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const turnRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -155,14 +154,6 @@ export default function AssistantPage() {
 
   const micSupported = !isClientHydrated || getSpeechRecognitionCtor() !== null;
   const ttsSupported = isClientHydrated && isSpeechSynthesisSupported();
-  const hasIndianVoiceInstalled = useMemo(
-    () => englishVoices.some((v) => isIndianEnglishVoice(v)),
-    [englishVoices]
-  );
-  const hasIndianBengaliInstalled = useMemo(
-    () => bengaliVoices.some((v) => isIndianBengaliVoice(v)),
-    [bengaliVoices]
-  );
 
   useEffect(() => {
     if (!isClientHydrated || typeof window === "undefined") return;
@@ -175,7 +166,6 @@ export default function AssistantPage() {
       setPreferredBnVoice(getPreferredVoiceName("bn"));
       setEnglishVoices(getSortedEnglishVoices(list));
       setBengaliVoices(getSortedBengaliVoices(list));
-      setVoicesLoaded(true);
     };
     void refreshVoices();
 
@@ -185,7 +175,6 @@ export default function AssistantPage() {
         if (list.length > 0 && !cancelled) {
           setEnglishVoices(getSortedEnglishVoices(list));
           setBengaliVoices(getSortedBengaliVoices(list));
-          setVoicesLoaded(true);
         }
       };
       window.speechSynthesis.addEventListener("voiceschanged", handleVoicesChanged);
@@ -429,11 +418,7 @@ export default function AssistantPage() {
                 }}
                 className="bg-transparent focus:outline-none cursor-pointer truncate max-w-[180px]"
               >
-                <option value="">
-                  {hasIndianVoiceInstalled
-                    ? "Auto (Indian English)"
-                    : "Auto (en-IN / Closest)"}
-                </option>
+                <option value="">Auto (Indian English)</option>
                 {englishVoices.map((v) => (
                   <option key={v.name} value={v.name}>
                     {isIndianEnglishVoice(v) ? `🇮🇳 ${v.name}` : v.name}
@@ -459,11 +444,7 @@ export default function AssistantPage() {
                 }}
                 className="bg-transparent focus:outline-none cursor-pointer truncate max-w-[180px]"
               >
-                <option value="">
-                  {hasIndianBengaliInstalled
-                    ? "স্বয়ংক্রিয় (পশ্চিমবঙ্গ বাংলা)"
-                    : "স্বয়ংক্রিয় (বাংলা)"}
-                </option>
+                <option value="">স্বয়ংক্রিয় (ভারতীয় বাংলা)</option>
                 {bengaliVoices.map((v) => (
                   <option key={v.name} value={v.name}>
                     {isIndianBengaliVoice(v) ? `🇮🇳 ${v.name}` : v.name}
@@ -501,24 +482,6 @@ export default function AssistantPage() {
           )}
         </div>
       </div>
-
-      {ttsSupported && language === "en" && voicesLoaded && !hasIndianVoiceInstalled && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-[#0F2744] flex items-start gap-2">
-          <Info className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
-          <span>
-            This browser does not have a built-in English (India) voice pack installed, so it is using the closest available English voice. For an authentic Indian English accent right away, open GovtConnect in Microsoft Edge (built-in Neerja/Prabhat India voice) or install English (India) speech in your device settings.
-          </span>
-        </div>
-      )}
-
-      {ttsSupported && language === "bn" && voicesLoaded && bengaliVoices.length === 0 && (
-        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-[#0F2744] flex items-start gap-2">
-          <Info className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
-          <span>
-            এই ব্রাউজারে এখনও আলাদা বাংলা কণ্ঠস্বর (bn-IN) প্যাক ইনস্টল নেই। স্পষ্ট ও স্বাভাবিক বাংলা উচ্চারণের জন্য Microsoft Edge ব্রাউজার ব্যবহার করুন (যেখানে তানিশা / ভাস্কর প্রাকৃতিক বাংলা কণ্ঠস্বর থাকে) অথবা আপনার ডিভাইসের সেটিংস থেকে Bengali (India) স্পিচ প্যাকটি চালু করুন।
-          </span>
-        </div>
-      )}
 
       {/* Security & Privacy Guardrail Banner */}
       <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs sm:text-sm text-amber-900 flex items-start gap-2.5">
