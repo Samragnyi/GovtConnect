@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiUser } from "@/lib/auth";
 import { createScheme, listSchemes, recordAnalyticsEvent } from "@/lib/db";
+import { maybeTriggerBackgroundSchemeDiscovery } from "@/lib/scheme-auto-updater";
 import {
   type AgeGroupFilter,
   type BenefitTypeFilter,
@@ -91,6 +92,7 @@ export async function GET(request: Request) {
   const benefitType = (searchParams.get("benefitType") || "All") as BenefitTypeFilter;
   const sort = (searchParams.get("sort") || "most_relevant") as SortOption;
 
+  maybeTriggerBackgroundSchemeDiscovery();
   const allSchemes = listSchemes();
   const { schemes, usedFuzzyFallback } = filterAndSortSchemes(allSchemes, {
     q,
