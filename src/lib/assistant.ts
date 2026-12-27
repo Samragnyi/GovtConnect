@@ -80,6 +80,12 @@ export function cleanForSpeech(markdownText: string): string {
     .slice(0, 1200);
 }
 
+const BENGALI_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
+
+function toBengaliDigits(value: string | number): string {
+  return String(value).replace(/\d/g, (d) => BENGALI_DIGITS[Number(d)] ?? d);
+}
+
 function findRelevantSchemes(query: string, profile?: UserProfile | null): Scheme[] {
   const all = listSchemes();
   const q = query.toLowerCase();
@@ -286,7 +292,7 @@ function buildSafetyNotice(
     return `सुरक्षा सूचना: आपके संदेश में संभावित संवेदनशील जानकारी (${sensitiveReason}) पाई गई है। आपकी सुरक्षा के लिए GovtConnect कभी भी आधार नंबर, ओटीपी, पासवर्ड या बैंक विवरण एकत्र नहीं करता।\n\nकृपया संवेदनशील नंबर हटाकर अपना प्रश्न दोबारा पूछें।`;
   }
   if (language === "bn") {
-    return `নিরাপত্তা সতর্কতা: আপনার বার্তায় সংবেদনশীল তথ্য (${sensitiveReason}) পাওয়া গেছে। আপনার নিরাপত্তার জন্য GovtConnect কখনোই আধার নম্বর, ওটিপি, পাসওয়ার্ড বা ব্যাংকের তথ্য সংগ্রহ করে না।\n\nঅনুগ্রহ করে সংবেদনশীল তথ্য বাদ দিয়ে আবার প্রশ্ন করুন।`;
+    return `নিরাপত্তা সতর্কতা: আপনার বার্তায় সংবেদনশীল তথ্য (${sensitiveReason}) পাওয়া গেছে। আপনার নিরাপত্তার জন্য গভকানেক্ট কখনোই আধার নম্বর, ওটিপি, পাসওয়ার্ড বা ব্যাংকের তথ্য সংগ্রহ করে না।\n\nঅনুগ্রহ করে সংবেদনশীল তথ্য বাদ দিয়ে আবার প্রশ্ন করুন।`;
   }
   return `Security Notice: Your message appears to contain a ${sensitiveReason}. For your safety, GovtConnect never collects or processes Aadhaar numbers, OTPs, passwords, or banking credentials in the AI assistant.\n\nPlease remove any sensitive numbers or credentials and rephrase your question (for example: "What scholarships are available for undergraduate students in West Bengal?").`;
 }
@@ -372,32 +378,34 @@ function buildLocalizedLocalReply(
       : "";
     const intro =
       matchedCenters.length > 0
-        ? `আপনার প্রশ্নের জন্য কাছাকাছি নাগরিক সহায়তা কেন্দ্র এবং GovtConnect-এর প্রকল্প তালিকা${stateNote} অনুযায়ী প্রাসঙ্গিক প্রকল্পসমূহ নিচে সাজানো হয়েছে:`
-        : `GovtConnect-এর প্রকল্প তালিকা${stateNote} অনুযায়ী আপনার জন্য সবচেয়ে প্রাসঙ্গিক প্রকল্পসমূহ নিচে সাজানো হয়েছে:`;
+        ? `আপনার প্রশ্নের জন্য নিকটবর্তী নাগরিক সহায়তা কেন্দ্র এবং গভকানেক্ট-এর প্রকল্প তালিকা${stateNote} অনুযায়ী উপযুক্ত প্রকল্পগুলি নিচে সাজিয়ে দেওয়া হলো:`
+        : `গভকানেক্ট-এর প্রকল্প তালিকা${stateNote} অনুযায়ী আপনার জন্য সবচেয়ে উপযুক্ত প্রকল্পগুলি নিচে সাজিয়ে দেওয়া হলো:`;
 
     const reminder =
-      "শুধুমাত্র বয়সের ভিত্তিতে যোগ্যতা নিশ্চিত করা হয় না। আবেদনের আগে সর্বদা সংশ্লিষ্ট সরকারি .gov.in পোর্টালে চূড়ান্ত নিয়ম, সময়সীমা ও প্রয়োজনীয় নথি যাচাই করুন।";
+      "কেবল বয়সের ভিত্তিতে যোগ্যতা নিশ্চিত করা হয় না। আবেদনের আগে অবশ্যই সংশ্লিষ্ট সরকারি .gov.in পোর্টালে চূড়ান্ত নিয়মাবলি, সময়সীমা ও প্রয়োজনীয় নথিপত্র যাচাই করে নিন।";
 
     const speechParts: string[] = [];
     if (matchedCenters.length > 0) {
       speechParts.push(
         `প্রধান সহায়তা কেন্দ্র: ${matchedCenters
-          .map((c, idx) => `কেন্দ্র ${idx + 1}: ${c.name}, ${c.district}`)
+          .map(
+            (c, idx) => `কেন্দ্র ${toBengaliDigits(idx + 1)}: ${c.name}, ${c.district}`
+          )
           .join("। ")}`
       );
     }
     if (matched.length > 0) {
       speechParts.push(
-        `এখানে ${matched.length}টি প্রাসঙ্গিক প্রকল্প রয়েছে। ${matched
+        `এখানে ${toBengaliDigits(matched.length)}টি প্রাসঙ্গিক প্রকল্প রয়েছে। ${matched
           .map((rawS, idx) => {
             const s = localizeScheme(rawS, "bn");
-            return `প্রকল্প ${idx + 1}: ${s.name}। সুবিধা: ${s.financial_assistance}`;
+            return `প্রকল্প ${toBengaliDigits(idx + 1)}: ${s.name}। সুবিধা: ${s.financial_assistance}`;
           })
           .join("। ")}`
       );
     }
     speechParts.push(
-      "আবেদনের আগে সর্বদা সরকারি .gov.in পোর্টালে চূড়ান্ত নিয়ম যাচাই করুন।"
+      "আবেদনের আগে অবশ্যই সংশ্লিষ্ট সরকারি .gov.in পোর্টালে চূড়ান্ত নিয়মাবলি যাচাই করে নিন।"
     );
 
     return {

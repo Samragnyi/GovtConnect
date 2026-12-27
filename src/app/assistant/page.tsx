@@ -47,6 +47,8 @@ import {
 import {
   type AssistantChatTurn,
   buildNumberedSpeechText,
+  localizeAssistantTurn,
+  toBengaliDigits,
   useAssistantConversation,
 } from "@/lib/assistant-chat-store";
 
@@ -102,31 +104,34 @@ const CARD_LABELS: Record<
     schemesHeading: (count) => `${count} संबंधित योजनाएं`,
   },
   bn: {
-    eligibility: "যোগ্যতার সংক্ষেপ",
+    eligibility: "যোগ্যতার সংক্ষিপ্ত বিবরণ",
     benefits: "প্রধান সুবিধা",
     age: "বয়স",
-    anyAge: "বাঁধাধরা নেই",
+    anyAge: "কোনো সীমা নেই",
     gender: "লিঙ্গ",
     income: "আয়ের সীমা",
-    documents: "প্রয়োজনীয় নথি",
-    seeDetailPage: "সম্পূর্ণ তালিকার জন্য প্রকল্পের বিবরণ দেখুন",
+    documents: "প্রয়োজনীয় নথিপত্র",
+    seeDetailPage: "সম্পূর্ণ তালিকার জন্য প্রকল্পের বিস্তারিত বিবরণ দেখুন",
     viewDetails: "বিস্তারিত দেখুন",
     officialPortal: "সরকারি পোর্টাল",
     reminderPrefix: "গুরুত্বপূর্ণ নির্দেশনা:",
     centersHeading: "নাগরিক সহায়তা কেন্দ্র",
-    schemesHeading: (count) => `${count}টি প্রাসঙ্গিক প্রকল্প`,
+    schemesHeading: (count) => `${toBengaliDigits(count)}টি প্রাসঙ্গিক প্রকল্প`,
   },
 };
 
 function formatAgeRange(
   minAge: number | null | undefined,
   maxAge: number | null | undefined,
-  anyLabel: string
+  anyLabel: string,
+  language: SupportedLanguage
 ): string {
   if (minAge == null && maxAge == null) return anyLabel;
-  if (minAge != null && maxAge != null) return `${minAge}–${maxAge}`;
-  if (minAge != null) return `${minAge}+`;
-  return `≤ ${maxAge}`;
+  let range: string;
+  if (minAge != null && maxAge != null) range = `${minAge}–${maxAge}`;
+  else if (minAge != null) range = `${minAge}+`;
+  else range = `≤ ${maxAge}`;
+  return language === "bn" ? toBengaliDigits(range) : range;
 }
 
 export default function AssistantPage() {
@@ -236,7 +241,7 @@ export default function AssistantPage() {
     const content = buildNumberedSpeechText(turn, language);
     const started = speakText(
       content,
-      turn.language || language,
+      language,
       () => setSpeakingTurnId(turn.id),
       () => setSpeakingTurnId((cur) => (cur === turn.id ? null : cur))
     );
@@ -340,7 +345,7 @@ export default function AssistantPage() {
       if (autoSpeak && ttsSupported && !data.safetyBlocked) {
         speakText(
           buildNumberedSpeechText(assistantTurn, language),
-          assistantTurn.language || language,
+          language,
           () => setSpeakingTurnId(assistantTurn.id),
           () =>
             setSpeakingTurnId((cur) => (cur === assistantTurn.id ? null : cur))
@@ -494,10 +499,10 @@ export default function AssistantPage() {
           ref={scrollContainerRef}
           className="h-[540px] max-h-[70vh] overflow-y-auto p-4 sm:p-6 space-y-5 bg-[#F8FBFF]"
         >
-          {displayedTurns.map((turn) => {
+          {displayedTurns.map((rawTurn) => {
+            const turn = localizeAssistantTurn(rawTurn, language);
             const isSpeaking = speakingTurnId === turn.id;
-            const turnLang = turn.language || language;
-            const labels = CARD_LABELS[turnLang] || CARD_LABELS.en;
+            const labels = CARD_LABELS[language] || CARD_LABELS.en;
             const hasCenters = Boolean(
               turn.matchedCenters && turn.matchedCenters.length > 0
             );
@@ -608,7 +613,8 @@ export default function AssistantPage() {
                         const ageText = formatAgeRange(
                           s.min_age,
                           s.max_age,
-                          labels.anyAge
+                          labels.anyAge,
+                          language
                         );
                         const docs = s.required_documents_preview ?? [];
 
@@ -621,7 +627,9 @@ export default function AssistantPage() {
                             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-blue-100 bg-white">
                               <div className="flex flex-wrap items-center gap-2 min-w-0">
                                 <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#0F2744] text-[11px] font-bold text-white shrink-0">
-                                  {idx + 1}
+                                  {language === "bn"
+                                    ? toBengaliDigits(idx + 1)
+                                    : idx + 1}
                                 </span>
                                 <span className="text-xs font-semibold text-[#1D4ED8]">
                                   {s.government_level} — {s.state_coverage}

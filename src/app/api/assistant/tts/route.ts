@@ -73,7 +73,14 @@ function normalizeForNaturalTts(raw: string, language: SupportedLanguage): strin
     .replace(/https?:\/\/\S+/g, "")
     .replace(/\b[A-Z]{2,5}-[A-Z0-9-]{4,}\b/g, "")
     .replace(/[`*_#>]+/g, " ")
-    .replace(/\.gov\.in\b/gi, language === "en" ? "gov dot in" : "gov.in")
+    .replace(
+      /\.gov\.in\b/gi,
+      language === "en"
+        ? "gov dot in"
+        : language === "bn"
+        ? " ডট গভ ডট ইন"
+        : "gov.in"
+    )
     .replace(/₹\s*/g, language === "hi" ? " रुपये " : language === "bn" ? " টাকা " : " rupees ")
     .replace(/&/g, language === "hi" ? " और " : language === "bn" ? " এবং " : " and ")
     .replace(/[–—]/g, ", ")

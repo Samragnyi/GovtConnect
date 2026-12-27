@@ -32,6 +32,7 @@ import {
 import {
   type AssistantChatTurn,
   buildNumberedSpeechText,
+  localizeAssistantTurn,
   useAssistantConversation,
 } from "@/lib/assistant-chat-store";
 
@@ -202,7 +203,7 @@ export function FloatingAssistant() {
     }
     speakText(
       buildNumberedSpeechText(turn, language),
-      turn.language || language,
+      language,
       () => setSpeakingId(turn.id),
       () => setSpeakingId((cur) => (cur === turn.id ? null : cur))
     );
@@ -256,9 +257,9 @@ export function FloatingAssistant() {
           </div>
 
           <div ref={scrollRef} className="h-80 overflow-y-auto p-3 space-y-3 bg-[#F8FBFF]">
-            {displayedMessages.map((m) => {
-              const turnLang = m.language || language;
-              const fLabels = FLOATING_LABELS[turnLang] || FLOATING_LABELS.en;
+            {displayedMessages.map((rawMessage) => {
+              const m = localizeAssistantTurn(rawMessage, language);
+              const fLabels = FLOATING_LABELS[language] || FLOATING_LABELS.en;
               return (
                 <div
                   key={m.id}
