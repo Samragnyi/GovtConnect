@@ -78,6 +78,16 @@ function setCachedAudio(key: string, data: Uint8Array): void {
   audioCache.set(key, { data, expiresAt: Date.now() + AUDIO_CACHE_TTL_MS });
 }
 
+// Cache auth failure per key hash for 10 minutes so we don't spam invalid upstream calls.
+// Updating GEMINI_API_KEY changes the hash and immediately re-enables neural TTS.
+const AUTH_COOLDOWN_MS = 10 * 60 * 1000;
+let lastAuthFailure: { keyHash: string; until: number } | null = null;
+
+function currentKeyHash(): string {
+  const key = process.env.GEMINI_API_KEY?.trim() || "";
+  return createHash("sha256").update(key).digest("hex").slice(0, 16);
+}
+
 export async function POST(request: Request) {
   try {
     const ip = getClientIp(request);
@@ -106,6 +116,21 @@ export async function POST(request: Request) {
     if (!audioAi) {
       return NextResponse.json(
         { error: "Neural voice is not configured on this server.", code: "TTS_UNAVAILABLE" },
+        { status: 503 }
+      );
+    }
+
+    const keyHash = currentKeyHash();
+    if (
+      lastAuthFailure &&
+      lastAuthFailure.keyHash === keyHash &&
+      Date.now() < lastAuthFailure.until
+    ) {
+      return NextResponse.json(
+        {
+          error: "Neural voice could not be authorized. Check GEMINI_API_KEY in Settings > Secrets.",
+          code: "TTS_AUTH_ERROR",
+        },
         { status: 503 }
       );
     }
@@ -166,6 +191,8 @@ export async function POST(request: Request) {
       );
     }
 
+    // Clear any stale auth cooldown on success
+    lastAuthFailure = null;
     const wavBuffer = Buffer.from(audio.data, "base64");
     setCachedAudio(cacheKey, new Uint8Array(wavBuffer));
 
@@ -183,22 +210,29 @@ export async function POST(request: Request) {
     const rawDetail = e?.body ?? e?.error ?? e?.message ?? "unknown error";
     const detailStr =
       typeof rawDetail === "string" ? rawDetail : JSON.stringify(rawDetail);
-    const sanitized = detailStr
-      .replace(/AIza[0-9A-Za-z_-]+/g, "[REDACTED]")
-      .slice(0, 320);
-    console.error("TTS synthesis failed:", upstreamStatus, sanitized);
-
     const isAuthError =
       upstreamStatus === 401 ||
       upstreamStatus === 403 ||
-      /API_KEY_INVALID/i.test(sanitized);
+      /API_KEY_INVALID|API key not valid|PERMISSION_DENIED/i.test(detailStr);
+
+    if (isAuthError) {
+      lastAuthFailure = {
+        keyHash: currentKeyHash(),
+        until: Date.now() + AUTH_COOLDOWN_MS,
+      };
+      return NextResponse.json(
+        {
+          error: "Neural voice could not be authorized. Check GEMINI_API_KEY in Settings > Secrets.",
+          code: "TTS_AUTH_ERROR",
+        },
+        { status: 503 }
+      );
+    }
 
     return NextResponse.json(
       {
-        error: isAuthError
-          ? "Neural voice could not be authorized. Check GEMINI_API_KEY in Settings > Secrets."
-          : "Speech synthesis is temporarily unavailable.",
-        code: isAuthError ? "TTS_AUTH_ERROR" : "TTS_FAILED",
+        error: "Speech synthesis is temporarily unavailable.",
+        code: "TTS_FAILED",
       },
       { status: upstreamStatus >= 400 && upstreamStatus < 600 ? upstreamStatus : 502 }
     );
