@@ -66,6 +66,7 @@ export function FloatingAssistant() {
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [messages, setMessages] = useState<ChatTurn[]>([]);
 
   const ttsSupported = isClientHydrated && isSpeechSynthesisSupported();
@@ -89,8 +90,24 @@ export function FloatingAssistant() {
   }, []);
 
   useEffect(() => {
-    if (open && scrollRef.current && messages.length > 0) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    const container = scrollRef.current;
+    if (!open || !container || messages.length === 0) return;
+
+    const latest = messages[messages.length - 1];
+    if (loading || latest.role === "user") {
+      container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+      return;
+    }
+
+    const latestEl = messageRefs.current[latest.id];
+    if (latestEl) {
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = latestEl.getBoundingClientRect();
+      const nextTop = Math.max(
+        0,
+        container.scrollTop + (targetRect.top - containerRect.top) - 12
+      );
+      container.scrollTo({ top: nextTop, behavior: "smooth" });
     }
   }, [open, messages, loading]);
 
@@ -265,6 +282,9 @@ export function FloatingAssistant() {
               return (
                 <div
                   key={m.id}
+                  ref={(el) => {
+                    messageRefs.current[m.id] = el;
+                  }}
                   className={`rounded-xl px-3 py-2.5 text-xs leading-relaxed ${
                     m.role === "user"
                       ? "ml-8 bg-[#1D4ED8] text-white"

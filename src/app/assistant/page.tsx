@@ -165,6 +165,7 @@ export default function AssistantPage() {
   const [speakingTurnId, setSpeakingTurnId] = useState<string | null>(null);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const turnRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const [turns, setTurns] = useState<AssistantTurn[]>([]);
 
   const micSupported = !isClientHydrated || getSpeechRecognitionCtor() !== null;
@@ -189,8 +190,24 @@ export default function AssistantPage() {
   }, []);
 
   useEffect(() => {
-    if (scrollContainerRef.current && turns.length > 0) {
-      scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+    const container = scrollContainerRef.current;
+    if (!container || turns.length === 0) return;
+
+    const latestTurn = turns[turns.length - 1];
+    if (loading || latestTurn.role === "user") {
+      container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+      return;
+    }
+
+    const latestEl = turnRefs.current[latestTurn.id];
+    if (latestEl) {
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = latestEl.getBoundingClientRect();
+      const nextTop = Math.max(
+        0,
+        container.scrollTop + (targetRect.top - containerRect.top) - 16
+      );
+      container.scrollTo({ top: nextTop, behavior: "smooth" });
     }
   }, [turns, loading]);
 
@@ -440,6 +457,9 @@ export default function AssistantPage() {
             return (
               <div
                 key={turn.id}
+                ref={(el) => {
+                  turnRefs.current[turn.id] = el;
+                }}
                 className={`rounded-2xl p-4 sm:p-5 text-sm leading-relaxed ${
                   turn.role === "user"
                     ? "ml-auto max-w-xl bg-[#1D4ED8] text-white shadow-sm"
