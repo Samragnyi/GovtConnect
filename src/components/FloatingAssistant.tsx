@@ -77,7 +77,7 @@ export function FloatingAssistant() {
       recognitionRef.current?.abort();
       stopSpeechOutput();
     };
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     const container = scrollRef.current;

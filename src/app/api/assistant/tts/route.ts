@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getGeminiAudioClient } from "@/lib/genai";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import type { SupportedLanguage } from "@/lib/i18n";
+import { normalizeSpeechText } from "@/lib/speech-text";
 
 const ttsSchema = z.object({
   text: z.string().trim().min(1, "Text is required.").max(1400),
@@ -30,86 +31,9 @@ const LANG_CONFIG: Record<
     speechLang: "bn-IN",
     voice: "Kore",
     style:
-      "Warm, polite, natural human assistant speaking clear, natural Bengali with gentle conversational pauses and friendly intonation.",
+      "Speak in very clear, warm, natural, polite West Bengal Bengali (bn-IN / standard Kolkata Bengali accent) with authentic Bengali vowel and conjunct pronunciation, smooth everyday intonation, clear reading of rupee amounts and scheme names, and gentle pauses between sentences. Never rush or sound robotic.",
   },
 };
-
-// Format Indian comma-grouped rupee amounts (e.g. ₹2,50,000 -> "2 lakh 50 thousand rupees")
-// so speech voices read Indian currency naturally and clearly.
-function formatIndianRupees(raw: string, language: SupportedLanguage): string {
-  const rupeeWord =
-    language === "hi" ? "रुपये" : language === "bn" ? "টাকা" : "rupees";
-
-  return raw.replace(/₹\s*(\d[\d,]*)(?:\.\d+)?/g, (_match, numStr: string) => {
-    const cleanNum = Number(numStr.replace(/,/g, ""));
-    if (!Number.isFinite(cleanNum) || cleanNum <= 0) return rupeeWord;
-
-    if (language !== "en") {
-      return `${cleanNum} ${rupeeWord}`;
-    }
-
-    const crore = Math.floor(cleanNum / 10_000_000);
-    const remAfterCrore = cleanNum % 10_000_000;
-    const lakh = Math.floor(remAfterCrore / 100_000);
-    const remAfterLakh = remAfterCrore % 100_000;
-    const thousand = Math.floor(remAfterLakh / 1_000);
-    const rest = remAfterLakh % 1_000;
-
-    if (crore > 0 || lakh > 0) {
-      const parts: string[] = [];
-      if (crore > 0) parts.push(`${crore} crore`);
-      if (lakh > 0) parts.push(`${lakh} lakh`);
-      if (thousand > 0) parts.push(`${thousand} thousand`);
-      if (rest > 0) parts.push(`${rest}`);
-      return `${parts.join(" ")} rupees`;
-    }
-
-    return `${cleanNum} rupees`;
-  });
-}
-
-function normalizeForNaturalTts(raw: string, language: SupportedLanguage): string {
-  let text = formatIndianRupees(raw, language)
-    .replace(/https?:\/\/\S+/g, "")
-    .replace(/\b[A-Z]{2,5}-[A-Z0-9-]{4,}\b/g, "")
-    .replace(/[`*_#>]+/g, " ")
-    .replace(
-      /\.gov\.in\b/gi,
-      language === "en"
-        ? "gov dot in"
-        : language === "bn"
-        ? " ডট গভ ডট ইন"
-        : "gov.in"
-    )
-    .replace(/₹\s*/g, language === "hi" ? " रुपये " : language === "bn" ? " টাকা " : " rupees ")
-    .replace(/&/g, language === "hi" ? " और " : language === "bn" ? " এবং " : " and ")
-    .replace(/[–—]/g, ", ")
-    .replace(/\s*\|\s*/g, ", ")
-    .replace(/•/g, ". ")
-    .replace(/\s*\/\s*/g, language === "hi" ? " या " : language === "bn" ? " বা " : " or ");
-
-  if (language === "en") {
-    text = text
-      .replace(/\bGovt\.?\b/gi, "Government")
-      .replace(/\bWB\b/g, "West Bengal")
-      .replace(/\be\.g\.\s*/gi, "for example, ")
-      .replace(/\betc\./gi, "and more")
-      .replace(/\bNSP\b/g, "N S P")
-      .replace(/\bBSK\b/g, "B S K")
-      .replace(/\bCSC\b/g, "C S C")
-      .replace(/\bUDID\b/g, "U D I D")
-      .replace(/\bKYC\b/g, "K Y C")
-      .replace(/\bOTR\b/g, "O T R")
-      .replace(/\bSC\/ST\/OBC\b/g, "S C, S T, or O B C")
-      .replace(/\bSC\s+or\s+ST\s+or\s+OBC\b/g, "S C, S T, or O B C");
-  }
-
-  return text
-    .replace(/\s{2,}/g, " ")
-    .replace(/\s+([.,।!?])/g, "$1")
-    .trim()
-    .slice(0, 1350);
-}
 
 // Small bounded in-memory cache so replaying the same reply is instant.
 const AUDIO_CACHE_TTL_MS = 15 * 60 * 1000;
@@ -192,7 +116,7 @@ export async function POST(request: Request) {
     }
 
     const language: SupportedLanguage = parsed.data.language;
-    const spokenText = normalizeForNaturalTts(parsed.data.text, language);
+    const spokenText = normalizeSpeechText(parsed.data.text, language);
     if (!spokenText) {
       return NextResponse.json({ error: "No speakable text provided." }, { status: 400 });
     }

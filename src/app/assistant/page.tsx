@@ -34,13 +34,15 @@ import {
 } from "@/lib/i18n";
 import {
   type BrowserSpeechRecognition,
-  getPreferredEnglishVoiceName,
+  getPreferredVoiceName,
+  getSortedBengaliVoices,
   getSortedEnglishVoices,
   getSpeechRecognitionCtor,
+  isIndianBengaliVoice,
   isIndianEnglishVoice,
   isSpeechSynthesisSupported,
   loadBrowserVoices,
-  setPreferredEnglishVoiceName,
+  setPreferredVoiceName,
   speakText,
   stopSpeechOutput,
 } from "@/lib/voice";
@@ -142,7 +144,9 @@ export default function AssistantPage() {
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [speakingTurnId, setSpeakingTurnId] = useState<string | null>(null);
   const [englishVoices, setEnglishVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [preferredVoice, setPreferredVoice] = useState("");
+  const [bengaliVoices, setBengaliVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [preferredEnVoice, setPreferredEnVoice] = useState("");
+  const [preferredBnVoice, setPreferredBnVoice] = useState("");
   const [voicesLoaded, setVoicesLoaded] = useState(false);
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -155,16 +159,22 @@ export default function AssistantPage() {
     () => englishVoices.some((v) => isIndianEnglishVoice(v)),
     [englishVoices]
   );
+  const hasIndianBengaliInstalled = useMemo(
+    () => bengaliVoices.some((v) => isIndianBengaliVoice(v)),
+    [bengaliVoices]
+  );
 
   useEffect(() => {
     if (!isClientHydrated || typeof window === "undefined") return;
 
     let cancelled = false;
     const refreshVoices = async () => {
-      const list = await loadBrowserVoices(true);
+      const list = await loadBrowserVoices(language);
       if (cancelled) return;
-      setPreferredVoice(getPreferredEnglishVoiceName());
+      setPreferredEnVoice(getPreferredVoiceName("en"));
+      setPreferredBnVoice(getPreferredVoiceName("bn"));
       setEnglishVoices(getSortedEnglishVoices(list));
+      setBengaliVoices(getSortedBengaliVoices(list));
       setVoicesLoaded(true);
     };
     void refreshVoices();
@@ -174,6 +184,7 @@ export default function AssistantPage() {
         const list = window.speechSynthesis.getVoices();
         if (list.length > 0 && !cancelled) {
           setEnglishVoices(getSortedEnglishVoices(list));
+          setBengaliVoices(getSortedBengaliVoices(list));
           setVoicesLoaded(true);
         }
       };
@@ -189,7 +200,7 @@ export default function AssistantPage() {
     return () => {
       cancelled = true;
     };
-  }, [isClientHydrated]);
+  }, [isClientHydrated, language]);
 
   const displayedTurns = useMemo<AssistantTurn[]>(() => {
     const welcomeTurn: AssistantTurn = {
@@ -387,7 +398,11 @@ export default function AssistantPage() {
             <select
               aria-label={t.assistant.responseLangLabel}
               value={language}
-              onChange={(e) => setLanguage(e.target.value as SupportedLanguage)}
+              onChange={(e) => {
+                stopSpeechOutput();
+                setSpeakingTurnId(null);
+                setLanguage(e.target.value as SupportedLanguage);
+              }}
               className="bg-transparent focus:outline-none cursor-pointer"
             >
               {LANGUAGE_OPTIONS.map((opt) => (
@@ -404,11 +419,11 @@ export default function AssistantPage() {
               <span className="sr-only">English Voice Accent</span>
               <select
                 aria-label="English Voice Accent"
-                value={preferredVoice}
+                value={preferredEnVoice}
                 onChange={(e) => {
                   const next = e.target.value;
-                  setPreferredVoice(next);
-                  setPreferredEnglishVoiceName(next);
+                  setPreferredEnVoice(next);
+                  setPreferredVoiceName("en", next);
                   stopSpeechOutput();
                   setSpeakingTurnId(null);
                 }}
@@ -422,6 +437,36 @@ export default function AssistantPage() {
                 {englishVoices.map((v) => (
                   <option key={v.name} value={v.name}>
                     {isIndianEnglishVoice(v) ? `🇮🇳 ${v.name}` : v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {ttsSupported && language === "bn" && bengaliVoices.length > 0 && (
+            <label className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2744] max-w-[240px]">
+              <Volume2 className="h-4 w-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+              <span className="sr-only">বাংলা কণ্ঠস্বর</span>
+              <select
+                aria-label="বাংলা কণ্ঠস্বর"
+                value={preferredBnVoice}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setPreferredBnVoice(next);
+                  setPreferredVoiceName("bn", next);
+                  stopSpeechOutput();
+                  setSpeakingTurnId(null);
+                }}
+                className="bg-transparent focus:outline-none cursor-pointer truncate max-w-[180px]"
+              >
+                <option value="">
+                  {hasIndianBengaliInstalled
+                    ? "স্বয়ংক্রিয় (পশ্চিমবঙ্গ বাংলা)"
+                    : "স্বয়ংক্রিয় (বাংলা)"}
+                </option>
+                {bengaliVoices.map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {isIndianBengaliVoice(v) ? `🇮🇳 ${v.name}` : v.name}
                   </option>
                 ))}
               </select>
@@ -462,6 +507,15 @@ export default function AssistantPage() {
           <Info className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
           <span>
             This browser does not have a built-in English (India) voice pack installed, so it is using the closest available English voice. For an authentic Indian English accent right away, open GovtConnect in Microsoft Edge (built-in Neerja/Prabhat India voice) or install English (India) speech in your device settings.
+          </span>
+        </div>
+      )}
+
+      {ttsSupported && language === "bn" && voicesLoaded && bengaliVoices.length === 0 && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-[#0F2744] flex items-start gap-2">
+          <Info className="h-4 w-4 text-[#1D4ED8] shrink-0 mt-0.5" aria-hidden="true" />
+          <span>
+            এই ব্রাউজারে এখনও আলাদা বাংলা কণ্ঠস্বর (bn-IN) প্যাক ইনস্টল নেই। স্পষ্ট ও স্বাভাবিক বাংলা উচ্চারণের জন্য Microsoft Edge ব্রাউজার ব্যবহার করুন (যেখানে তানিশা / ভাস্কর প্রাকৃতিক বাংলা কণ্ঠস্বর থাকে) অথবা আপনার ডিভাইসের সেটিংস থেকে Bengali (India) স্পিচ প্যাকটি চালু করুন।
           </span>
         </div>
       )}

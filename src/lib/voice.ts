@@ -1,6 +1,7 @@
 "use client";
 
 import { getSpeechLocale, type SupportedLanguage } from "@/lib/i18n";
+import { normalizeSpeechText } from "@/lib/speech-text";
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -100,90 +101,7 @@ export function stopSpeechOutput(): void {
   }
 }
 
-function formatIndianRupees(raw: string, language: SupportedLanguage): string {
-  const rupeeWord =
-    language === "hi" ? "रुपये" : language === "bn" ? "টাকা" : "rupees";
-
-  return raw.replace(/₹\s*(\d[\d,]*)(?:\.\d+)?/g, (_match, numStr: string) => {
-    const cleanNum = Number(numStr.replace(/,/g, ""));
-    if (!Number.isFinite(cleanNum) || cleanNum <= 0) return rupeeWord;
-
-    if (language !== "en") {
-      return `${cleanNum} ${rupeeWord}`;
-    }
-
-    const crore = Math.floor(cleanNum / 10_000_000);
-    const remAfterCrore = cleanNum % 10_000_000;
-    const lakh = Math.floor(remAfterCrore / 100_000);
-    const remAfterLakh = remAfterCrore % 100_000;
-    const thousand = Math.floor(remAfterLakh / 1_000);
-    const rest = remAfterLakh % 1_000;
-
-    if (crore > 0 || lakh > 0) {
-      const parts: string[] = [];
-      if (crore > 0) parts.push(`${crore} crore`);
-      if (lakh > 0) parts.push(`${lakh} lakh`);
-      if (thousand > 0) parts.push(`${thousand} thousand`);
-      if (rest > 0) parts.push(`${rest}`);
-      return `${parts.join(" ")} rupees`;
-    }
-
-    return `${cleanNum} rupees`;
-  });
-}
-
-// Convert stiff catalog text into smooth, clear, natural spoken phrasing.
-function normalizeTextForHumanSpeech(
-  raw: string,
-  language: SupportedLanguage
-): string {
-  const currencyWord =
-    language === "hi" ? " रुपये " : language === "bn" ? " টাকা " : " rupees ";
-
-  let text = formatIndianRupees(raw, language)
-    .replace(/https?:\/\/\S+/g, "")
-    .replace(/\b[A-Z]{2,5}-[A-Z0-9-]{4,}\b/g, "")
-    .replace(/[`*_#>]+/g, " ")
-    .replace(
-      /\.gov\.in\b/gi,
-      language === "en"
-        ? "gov dot in"
-        : language === "bn"
-        ? " ডট গভ ডট ইন"
-        : "gov.in"
-    )
-    .replace(/₹\s*/g, currencyWord)
-    .replace(/&/g, language === "hi" ? " और " : language === "bn" ? " এবং " : " and ")
-    .replace(/[–—]/g, ", ")
-    .replace(/\s*\|\s*/g, ", ")
-    .replace(/•/g, ". ")
-    .replace(/\s*\/\s*/g, language === "hi" ? " या " : language === "bn" ? " বা " : " or ")
-    .replace(/\(([^)]*)\)/g, ", $1, ")
-    .replace(/:\s*/g, ", ");
-
-  if (language === "en") {
-    text = text
-      .replace(/\bGovt\.?\b/gi, "Government")
-      .replace(/\bWB\b/g, "West Bengal")
-      .replace(/\be\.g\.\s*/gi, "for example, ")
-      .replace(/\betc\./gi, "and more")
-      .replace(/\bNSP\b/g, "N S P")
-      .replace(/\bBSK\b/g, "B S K")
-      .replace(/\bCSC\b/g, "C S C")
-      .replace(/\bUDID\b/g, "U D I D")
-      .replace(/\bKYC\b/g, "K Y C")
-      .replace(/\bOTR\b/g, "O T R")
-      .replace(/\bSC\s+or\s+ST\s+or\s+OBC\b/g, "S C, S T, or O B C");
-  }
-
-  return text
-    .replace(/,\s*,+/g, ",")
-    .replace(/\.\s*\.+/g, ".")
-    .replace(/\s{2,}/g, " ")
-    .replace(/\s+([.,।!?])/g, "$1")
-    .trim()
-    .slice(0, 1350);
-}
+// Local sentence-splitting for natural breath pauses between clauses.
 
 function splitIntoNaturalSentences(text: string): string[] {
   const rawParts = text
@@ -226,7 +144,11 @@ function splitIntoNaturalSentences(text: string): string[] {
   return chunks.length > 0 ? chunks : [text];
 }
 
-const PREFERRED_EN_VOICE_KEY = "gc_preferred_en_voice_v1";
+const PREFERRED_VOICE_KEYS: Record<SupportedLanguage, string> = {
+  en: "gc_preferred_en_voice_v1",
+  hi: "gc_preferred_hi_voice_v1",
+  bn: "gc_preferred_bn_voice_v1",
+};
 
 function normalizeLangTag(raw: string | undefined | null): string {
   return (raw || "").trim().replace(/_/g, "-").toLowerCase();
@@ -247,38 +169,99 @@ export function isIndianEnglishVoice(voice: SpeechSynthesisVoice): boolean {
   return false;
 }
 
-export function getPreferredEnglishVoiceName(): string {
+export function isIndianBengaliVoice(voice: SpeechSynthesisVoice): boolean {
+  const lang = normalizeLangTag(voice.lang);
+  const name = voice.name.toLowerCase();
+  if (lang === "bn-in" || lang.startsWith("bn-in-")) return true;
+  if (
+    (lang.startsWith("bn") || /\b(bengali|bangla)\b|বাংলা/.test(name)) &&
+    /\b(india|indian|tanishaa|bashkar|kolkata|west bengal)\b/.test(name)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function isBengaliVoice(voice: SpeechSynthesisVoice): boolean {
+  const lang = normalizeLangTag(voice.lang);
+  const name = voice.name.toLowerCase();
+  if (lang === "bn" || lang.startsWith("bn-")) return true;
+  if (/\b(bengali|bangla|tanishaa|bashkar|nabanita|pradeep)\b|বাংলা/.test(name)) {
+    return true;
+  }
+  return false;
+}
+
+export function isHindiVoice(voice: SpeechSynthesisVoice): boolean {
+  const lang = normalizeLangTag(voice.lang);
+  const name = voice.name.toLowerCase();
+  if (lang === "hi" || lang.startsWith("hi-")) return true;
+  if (/\b(hindi|swara|madhur|kalpana|lekha|hemant)\b|हिन्दी|हिंदी/.test(name)) {
+    return true;
+  }
+  return false;
+}
+
+export function getPreferredVoiceName(language: SupportedLanguage): string {
   if (typeof window === "undefined") return "";
   try {
-    return window.localStorage.getItem(PREFERRED_EN_VOICE_KEY) || "";
+    return window.localStorage.getItem(PREFERRED_VOICE_KEYS[language]) || "";
   } catch {
     return "";
   }
 }
 
-export function setPreferredEnglishVoiceName(name: string): void {
+export function setPreferredVoiceName(
+  language: SupportedLanguage,
+  name: string
+): void {
   if (typeof window === "undefined") return;
   try {
     if (name) {
-      window.localStorage.setItem(PREFERRED_EN_VOICE_KEY, name);
+      window.localStorage.setItem(PREFERRED_VOICE_KEYS[language], name);
     } else {
-      window.localStorage.removeItem(PREFERRED_EN_VOICE_KEY);
+      window.localStorage.removeItem(PREFERRED_VOICE_KEYS[language]);
     }
   } catch {
     // Ignore storage errors
   }
 }
 
-export function loadBrowserVoices(waitForIndian = true): Promise<SpeechSynthesisVoice[]> {
+export function getPreferredEnglishVoiceName(): string {
+  return getPreferredVoiceName("en");
+}
+
+export function setPreferredEnglishVoiceName(name: string): void {
+  setPreferredVoiceName("en", name);
+}
+
+function hasPreferredVoiceForLanguage(
+  voices: SpeechSynthesisVoice[],
+  language: SupportedLanguage
+): boolean {
+  if (language === "en") return voices.some((v) => isIndianEnglishVoice(v));
+  if (language === "bn") return voices.some((v) => isBengaliVoice(v));
+  return voices.some((v) => isHindiVoice(v));
+}
+
+export function loadBrowserVoices(
+  waitTarget: SupportedLanguage | boolean = true
+): Promise<SpeechSynthesisVoice[]> {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     return Promise.resolve([]);
   }
+  const waitLang: SupportedLanguage | null =
+    typeof waitTarget === "string"
+      ? waitTarget
+      : waitTarget
+      ? "en"
+      : null;
+
   const immediate = window.speechSynthesis.getVoices();
   if (immediate.length > 0) {
     voicesCache = immediate;
-    // Edge/Chrome often return local-only voices first and load online Indian voices shortly after.
-    const hasIndian = immediate.some((v) => isIndianEnglishVoice(v));
-    if (hasIndian || !waitForIndian) {
+    // Edge/Chrome often return local-only voices first and load online Indian/Bengali voices shortly after.
+    if (!waitLang || hasPreferredVoiceForLanguage(immediate, waitLang)) {
       return Promise.resolve(immediate);
     }
   }
@@ -298,11 +281,13 @@ export function loadBrowserVoices(waitForIndian = true): Promise<SpeechSynthesis
     };
 
     window.speechSynthesis.addEventListener("voiceschanged", finish, { once: true });
-    window.setTimeout(finish, 450);
+    window.setTimeout(finish, 600);
   });
 }
 
-export function getSortedEnglishVoices(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
+export function getSortedEnglishVoices(
+  voices: SpeechSynthesisVoice[]
+): SpeechSynthesisVoice[] {
   return voices
     .filter((v) => normalizeLangTag(v.lang).startsWith("en"))
     .sort((a, b) => {
@@ -316,31 +301,53 @@ export function getSortedEnglishVoices(voices: SpeechSynthesisVoice[]): SpeechSy
     });
 }
 
+export function getSortedBengaliVoices(
+  voices: SpeechSynthesisVoice[]
+): SpeechSynthesisVoice[] {
+  return voices
+    .filter((v) => isBengaliVoice(v))
+    .sort((a, b) => {
+      const aIn = isIndianBengaliVoice(a) ? 1 : 0;
+      const bIn = isIndianBengaliVoice(b) ? 1 : 0;
+      if (aIn !== bIn) return bIn - aIn;
+      const aNat = /\bnatural\b|\bneural\b|\bonline\b|\bgoogle\b/i.test(a.name) ? 1 : 0;
+      const bNat = /\bnatural\b|\bneural\b|\bonline\b|\bgoogle\b/i.test(b.name) ? 1 : 0;
+      if (aNat !== bNat) return bNat - aNat;
+      return a.name.localeCompare(b.name);
+    });
+}
+
 function pickMostNaturalVoice(
   voices: SpeechSynthesisVoice[],
   language: SupportedLanguage
 ): SpeechSynthesisVoice | undefined {
   if (voices.length === 0) return undefined;
 
-  if (language === "en") {
-    const manualName = getPreferredEnglishVoiceName();
-    if (manualName) {
-      const chosen = voices.find((v) => v.name === manualName);
-      if (chosen) return chosen;
-    }
+  const manualName = getPreferredVoiceName(language);
+  if (manualName) {
+    const chosen = voices.find((v) => v.name === manualName);
+    if (chosen) return chosen;
   }
 
   const targetLocale = normalizeLangTag(getSpeechLocale(language));
   const langPrefix = language.toLowerCase();
 
-  // For English, strictly choose from Indian English voices first if ANY exist.
+  // Strictly choose matching regional/language pool first so Bengali text is never read by an English voice.
   const candidatePool =
     language === "en"
       ? (() => {
           const indianOnly = voices.filter((v) => isIndianEnglishVoice(v));
           return indianOnly.length > 0 ? indianOnly : voices;
         })()
-      : voices;
+      : language === "bn"
+      ? (() => {
+          const bnInOnly = voices.filter((v) => isIndianBengaliVoice(v));
+          if (bnInOnly.length > 0) return bnInOnly;
+          return voices.filter((v) => isBengaliVoice(v));
+        })()
+      : voices.filter((v) => isHindiVoice(v));
+
+  if (candidatePool.length === 0) return undefined;
 
   let bestVoice: SpeechSynthesisVoice | undefined;
   let bestScore = -999;
@@ -352,21 +359,30 @@ function pickMostNaturalVoice(
 
     if (language === "en" && isIndianEnglishVoice(v)) {
       score += 120;
+    } else if (language === "bn" && isIndianBengaliVoice(v)) {
+      score += 130;
+    } else if (language === "bn" && isBengaliVoice(v)) {
+      score += 80;
     } else if (lang === targetLocale || lang.startsWith(`${targetLocale}-`)) {
-      score += language === "en" ? 110 : 55;
+      score += language === "en" ? 110 : 75;
     } else if (lang.startsWith(`${langPrefix}-`) || lang === langPrefix) {
-      score += language === "en" ? 15 : 32;
-    } else {
+      score += language === "en" ? 15 : 42;
+    } else if (language !== "bn" && language !== "hi") {
       continue;
     }
 
     // Strongly prefer neural / natural / modern cloud voices over legacy OS voices
     if (/\bnatural\b|\bneural\b|\bonline\b/.test(name)) score += 36;
     if (/\bpremium\b|\benhanced\b|\bsiri\b|\bwavenet\b/.test(name)) score += 30;
-    if (name.includes("google")) score += 24;
+    if (name.includes("google")) score += 26;
 
     if (
-      /\b(neerja|prabhat|heera|ravi|veena|rishi|lekha|sangeeta|tara|isha|swara|madhur|tanishaa|bashkar|asha|aarav|ananya|kavya|kunal|meera|mohan|kalpana|priya)\b/.test(
+      language === "bn" &&
+      /\b(tanishaa|bashkar|nabanita|pradeep)\b|বাংলা/.test(name)
+    ) {
+      score += 32;
+    } else if (
+      /\b(neerja|prabhat|heera|ravi|veena|rishi|lekha|sangeeta|tara|isha|swara|madhur|asha|aarav|ananya|kavya|kunal|meera|mohan|kalpana|priya)\b/.test(
         name
       )
     ) {
@@ -374,7 +390,7 @@ function pickMostNaturalVoice(
     } else if (/\b(aria|jenny|ava|andrew|emma|samantha|karen)\b/.test(name)) {
       score += 10;
     }
-    if (!v.localService) score += 8;
+    if (!v.localService) score += 10;
 
     // Penalize famously robotic legacy voices
     if (/\b(espeak|festival|flite|compact|robot|desktop)\b/.test(name)) score -= 35;
@@ -407,7 +423,7 @@ async function speakWithHumanizedBrowserTts(
     return false;
   }
 
-  const voices = await loadBrowserVoices(language === "en");
+  const voices = await loadBrowserVoices(language);
   if (sessionId !== activeSessionId) return false;
 
   const selectedVoice = pickMostNaturalVoice(voices, language);
@@ -416,6 +432,10 @@ async function speakWithHumanizedBrowserTts(
       ? selectedVoice && isIndianEnglishVoice(selectedVoice)
         ? selectedVoice.lang
         : "en-IN"
+      : language === "bn"
+      ? selectedVoice && isBengaliVoice(selectedVoice)
+        ? selectedVoice.lang
+        : "bn-IN"
       : selectedVoice?.lang || getSpeechLocale(language);
   const chunks = splitIntoNaturalSentences(text);
 
@@ -434,8 +454,8 @@ async function speakWithHumanizedBrowserTts(
     utterance.lang = locale;
     if (selectedVoice) utterance.voice = selectedVoice;
 
-    // Calm, crisp Indian conversational cadence so every word is easy to understand.
-    utterance.rate = language === "en" ? 0.91 : 0.9;
+    // Calm, clear Indian / West Bengal Bengali conversational cadence so every word is easy to follow.
+    utterance.rate = language === "bn" ? 0.88 : language === "hi" ? 0.9 : 0.91;
     utterance.pitch = 1.0;
     utterance.volume = 1.0;
 
@@ -454,7 +474,10 @@ async function speakWithHumanizedBrowserTts(
         onEnd?.();
       } else {
         // Gentle breath pause between sentences keeps speech clear and unhurried.
-        activePauseTimer = window.setTimeout(speakNext, 190);
+        activePauseTimer = window.setTimeout(
+          speakNext,
+          language === "bn" ? 220 : 190
+        );
       }
     };
 
@@ -534,7 +557,7 @@ export function speakText(
 ): boolean {
   if (!isSpeechSynthesisSupported() || !text.trim()) return false;
 
-  const spokenText = normalizeTextForHumanSpeech(text, language);
+  const spokenText = normalizeSpeechText(text, language);
   if (!spokenText) return false;
 
   // Cancel any prior speech/audio session cleanly.
