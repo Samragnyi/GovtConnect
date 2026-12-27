@@ -100,7 +100,39 @@ export function stopSpeechOutput(): void {
   }
 }
 
-// Convert stiff catalog text into smooth, natural spoken phrasing.
+function formatIndianRupees(raw: string, language: SupportedLanguage): string {
+  const rupeeWord =
+    language === "hi" ? "रुपये" : language === "bn" ? "টাকা" : "rupees";
+
+  return raw.replace(/₹\s*(\d[\d,]*)(?:\.\d+)?/g, (_match, numStr: string) => {
+    const cleanNum = Number(numStr.replace(/,/g, ""));
+    if (!Number.isFinite(cleanNum) || cleanNum <= 0) return rupeeWord;
+
+    if (language !== "en") {
+      return `${cleanNum} ${rupeeWord}`;
+    }
+
+    const crore = Math.floor(cleanNum / 10_000_000);
+    const remAfterCrore = cleanNum % 10_000_000;
+    const lakh = Math.floor(remAfterCrore / 100_000);
+    const remAfterLakh = remAfterCrore % 100_000;
+    const thousand = Math.floor(remAfterLakh / 1_000);
+    const rest = remAfterLakh % 1_000;
+
+    if (crore > 0 || lakh > 0) {
+      const parts: string[] = [];
+      if (crore > 0) parts.push(`${crore} crore`);
+      if (lakh > 0) parts.push(`${lakh} lakh`);
+      if (thousand > 0) parts.push(`${thousand} thousand`);
+      if (rest > 0) parts.push(`${rest}`);
+      return `${parts.join(" ")} rupees`;
+    }
+
+    return `${cleanNum} rupees`;
+  });
+}
+
+// Convert stiff catalog text into smooth, clear, natural spoken phrasing.
 function normalizeTextForHumanSpeech(
   raw: string,
   language: SupportedLanguage
@@ -108,7 +140,7 @@ function normalizeTextForHumanSpeech(
   const currencyWord =
     language === "hi" ? " रुपये " : language === "bn" ? " টাকা " : " rupees ";
 
-  return raw
+  let text = formatIndianRupees(raw, language)
     .replace(/https?:\/\/\S+/g, "")
     .replace(/\b[A-Z]{2,5}-[A-Z0-9-]{4,}\b/g, "")
     .replace(/[`*_#>]+/g, " ")
@@ -120,7 +152,24 @@ function normalizeTextForHumanSpeech(
     .replace(/•/g, ". ")
     .replace(/\s*\/\s*/g, language === "hi" ? " या " : language === "bn" ? " বা " : " or ")
     .replace(/\(([^)]*)\)/g, ", $1, ")
-    .replace(/:\s*/g, ", ")
+    .replace(/:\s*/g, ", ");
+
+  if (language === "en") {
+    text = text
+      .replace(/\bGovt\.?\b/gi, "Government")
+      .replace(/\bWB\b/g, "West Bengal")
+      .replace(/\be\.g\.\s*/gi, "for example, ")
+      .replace(/\betc\./gi, "and more")
+      .replace(/\bNSP\b/g, "N S P")
+      .replace(/\bBSK\b/g, "B S K")
+      .replace(/\bCSC\b/g, "C S C")
+      .replace(/\bUDID\b/g, "U D I D")
+      .replace(/\bKYC\b/g, "K Y C")
+      .replace(/\bOTR\b/g, "O T R")
+      .replace(/\bSC\s+or\s+ST\s+or\s+OBC\b/g, "S C, S T, or O B C");
+  }
+
+  return text
     .replace(/,\s*,+/g, ",")
     .replace(/\.\s*\.+/g, ".")
     .replace(/\s{2,}/g, " ")
@@ -214,13 +263,13 @@ function pickMostNaturalVoice(
     const lang = v.lang.toLowerCase();
     let score = 0;
 
-    // Language match
+    // Language & Indian accent match (strongly prefer en-IN over US/UK English)
     if (lang === targetLocale || lang.startsWith(targetLocale)) {
-      score += 40;
+      score += language === "en" ? 95 : 55;
+    } else if (language === "en" && (name.includes("india") || name.includes("en-in"))) {
+      score += 85;
     } else if (lang.startsWith(langPrefix)) {
-      score += 28;
-    } else if (language === "en" && lang.startsWith("en-")) {
-      score += 18;
+      score += language === "en" ? 10 : 32;
     } else {
       continue;
     }
@@ -229,19 +278,23 @@ function pickMostNaturalVoice(
     if (/\bnatural\b|\bneural\b|\bonline\b/.test(name)) score += 36;
     if (/\bpremium\b|\benhanced\b|\bsiri\b|\bwavenet\b/.test(name)) score += 30;
     if (name.includes("google")) score += 24;
+
+    // Dedicated bonus for well-known clear Indian English / Indian regional voices
     if (
-      /\b(neerja|prabhat|swara|madhur|tanishaa|bashkar|aria|jenny|ava|andrew|emma|samantha|karen|veena|lekha|rishi|heera|kalpana|priya)\b/.test(
+      /\b(neerja|prabhat|heera|ravi|veena|rishi|lekha|sangeeta|tara|isha|swara|madhur|tanishaa|bashkar|asha|aarav|ananya|kavya|kunal|meera|mohan|kalpana|priya)\b/.test(
         name
       )
     ) {
-      score += 16;
+      score += 28;
+    } else if (/\b(aria|jenny|ava|andrew|emma|samantha|karen)\b/.test(name)) {
+      score += 10;
     }
     if (!v.localService) score += 8;
 
     // Penalize famously robotic legacy voices
     if (/\b(espeak|festival|flite|compact|robot|desktop)\b/.test(name)) score -= 35;
     if (/\b(david|zira|mark|george|hazel)\b/.test(name) && v.localService) {
-      score -= 18;
+      score -= 22;
     }
 
     if (score > bestScore) {
@@ -291,8 +344,8 @@ async function speakWithHumanizedBrowserTts(
     utterance.lang = locale;
     if (selectedVoice) utterance.voice = selectedVoice;
 
-    // Calm, warm conversational cadence instead of rushed/robotic default speed.
-    utterance.rate = language === "en" ? 0.94 : 0.91;
+    // Calm, crisp Indian conversational cadence so every word is easy to understand.
+    utterance.rate = language === "en" ? 0.91 : 0.9;
     utterance.pitch = 1.0;
     utterance.volume = 1.0;
 
@@ -310,8 +363,8 @@ async function speakWithHumanizedBrowserTts(
       if (index >= chunks.length) {
         onEnd?.();
       } else {
-        // Gentle breath pause between sentences makes speech sound dramatically more human.
-        activePauseTimer = window.setTimeout(speakNext, 160);
+        // Gentle breath pause between sentences keeps speech clear and unhurried.
+        activePauseTimer = window.setTimeout(speakNext, 190);
       }
     };
 

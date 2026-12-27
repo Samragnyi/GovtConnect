@@ -291,10 +291,42 @@ export function FloatingAssistant() {
                       : "mr-2 bg-white border border-slate-200 text-slate-800"
                   }`}
                 >
-                  <AssistantFormattedText
-                    text={m.text}
-                    variant={m.role === "user" ? "onDark" : "default"}
-                  />
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <AssistantFormattedText
+                        text={m.text}
+                        variant={m.role === "user" ? "onDark" : "default"}
+                      />
+                    </div>
+                    {m.role === "assistant" && ttsSupported && (
+                      <button
+                        type="button"
+                        onClick={() => handleSpeakTurn(m)}
+                        aria-label={
+                          speakingId === m.id
+                            ? t.assistant.stopSpeakingLabel
+                            : t.assistant.readAloudLabel
+                        }
+                        className={`shrink-0 inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                          speakingId === m.id
+                            ? "border-[#0F2744] bg-[#0F2744] text-white hover:bg-[#16365D]"
+                            : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                        }`}
+                      >
+                        {speakingId === m.id ? (
+                          <>
+                            <VolumeX className="h-3 w-3" aria-hidden="true" />
+                            <span>{t.assistant.stopSpeakingLabel}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Volume2 className="h-3 w-3" aria-hidden="true" />
+                            <span>{t.assistant.readAloudLabel}</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
 
                   {m.schemes && m.schemes.length > 0 && (
                     <div className="mt-2.5 pt-2.5 border-t border-slate-100 space-y-2">
@@ -362,27 +394,6 @@ export function FloatingAssistant() {
                     </div>
                   )}
 
-                  {m.role === "assistant" && ttsSupported && (
-                    <div className="mt-1.5 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => handleSpeakTurn(m)}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8] hover:bg-blue-50 cursor-pointer"
-                      >
-                        {speakingId === m.id ? (
-                          <>
-                            <VolumeX className="h-3 w-3" aria-hidden="true" />
-                            <span>{t.assistant.stopSpeakingLabel}</span>
-                          </>
-                        ) : (
-                          <>
-                            <Volume2 className="h-3 w-3" aria-hidden="true" />
-                            <span>{t.assistant.readAloudLabel}</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  )}
                 </div>
               );
             })}
