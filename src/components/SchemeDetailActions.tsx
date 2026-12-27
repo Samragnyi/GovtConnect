@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import {
-  BellPlus,
   Bookmark,
   BookmarkCheck,
   Check,
@@ -34,7 +33,6 @@ export function SchemeDetailActions({
   } = useApp();
 
   const [trackingLoading, setTrackingLoading] = useState(false);
-  const [reminderLoading, setReminderLoading] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const [reportOpen, setReportOpen] = useState(false);
@@ -141,38 +139,6 @@ export function SchemeDetailActions({
     }
   }
 
-  async function addReminder() {
-    if (!user) {
-      notify(ui.notifications.signInToSetReminder, "info");
-      return;
-    }
-    setReminderLoading(true);
-    try {
-      const due = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .slice(0, 10);
-      const res = await fetch("/api/reminders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          scheme_id: schemeId,
-          title: translate("notifications.reminderDefaultTitleTemplate", {
-            name: schemeName,
-          }),
-          message: ui.notifications.reminderDefaultMsg,
-          due_date: due,
-        }),
-      });
-      if (res.ok) {
-        notify(ui.notifications.reminderAdded, "success");
-      } else {
-        notify(ui.notifications.failedAddReminder, "error");
-      }
-    } finally {
-      setReminderLoading(false);
-    }
-  }
-
   async function handleReportSubmit(e: React.FormEvent) {
     e.preventDefault();
     setReportSubmitting(true);
@@ -254,19 +220,6 @@ export function SchemeDetailActions({
             aria-hidden="true"
           />
           <span>{ui.schemes.trackApplicationBtn}</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={reminderLoading}
-          onClick={() => void addReminder()}
-          className="min-h-[42px] inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
-        >
-          <BellPlus
-            className="h-4 w-4 text-[#1D4ED8] shrink-0"
-            aria-hidden="true"
-          />
-          <span>{ui.schemes.setReminderBtn}</span>
         </button>
 
         <Link
