@@ -1,13 +1,13 @@
 "use client";
 
 import React, { Suspense, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
   KeyRound,
-  Lock,
   LogIn,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
@@ -384,13 +384,19 @@ function LoginPageContent() {
     <div className="mx-auto max-w-lg px-4 py-10 sm:py-12">
       <div className="rounded-xl border border-slate-200 bg-white p-6 sm:p-8 space-y-6">
         <div className="text-center space-y-1.5">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-[#1D4ED8] mb-3">
-            {mode === "forgot" ? (
+          {mode === "forgot" ? (
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg border border-blue-100 bg-blue-50 text-[#1D4ED8] mb-3">
               <KeyRound className="h-5 w-5" aria-hidden="true" />
-            ) : (
-              <Lock className="h-5 w-5" aria-hidden="true" />
-            )}
-          </div>
+            </div>
+          ) : (
+            <Image
+              src="/images/govtconnect-emblem.png"
+              alt="GovtConnect"
+              width={52}
+              height={52}
+              className="mx-auto h-13 w-13 rounded-full object-contain mb-3"
+            />
+          )}
           <h1 className="font-display text-2xl font-bold tracking-tight text-[#0F2744]">
             {mode === "forgot"
               ? pick("Reset Your Password", "अपना पासवर्ड रीसेट करें", "আপনার পাসওয়ার্ড রিসেট করুন")

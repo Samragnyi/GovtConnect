@@ -12,12 +12,12 @@ import {
   Menu,
   Mic,
   Moon,
-  ShieldCheck,
   Sun,
   User as UserIcon,
   X,
 } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { BrandLogo } from "@/components/BrandLogo";
 import { LANGUAGE_OPTIONS, type SupportedLanguage } from "@/lib/i18n";
 
 export function Navbar() {
@@ -81,14 +81,10 @@ export function Navbar() {
           {/* Zone 1: Brand Mark */}
           <Link
             href="/"
-            className="flex items-center gap-2.5 whitespace-nowrap shrink-0"
+            aria-label={ui.common.brandName}
+            className="flex items-center whitespace-nowrap shrink-0"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <span className="font-display text-lg font-bold tracking-tight text-[#0F2744]">
-              {ui.common.brandName}
-            </span>
+            <BrandLogo size="md" />
           </Link>
 
           {/* Zone 2: Clean Single-Line Navigation Links */}

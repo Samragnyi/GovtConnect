@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ShieldCheck } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { useTranslation } from "@/lib/useTranslation";
 
 export function Footer() {
@@ -12,13 +12,8 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           <div className="md:col-span-4 space-y-3">
-            <Link href="/" className="inline-flex items-center gap-2.5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1D4ED8] text-white">
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <span className="font-display text-base font-bold text-[#0F2744]">
-                {ui.common.brandName}
-              </span>
+            <Link href="/" aria-label={ui.common.brandName} className="inline-flex items-center">
+              <BrandLogo size="md" showTagline />
             </Link>
             <p className="text-sm leading-relaxed text-slate-600 max-w-sm">
               {ui.footer.description}
