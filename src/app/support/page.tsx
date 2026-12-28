@@ -21,6 +21,7 @@ interface SubmittedSummary {
   subject: string;
   replyEmail: string | null;
   schemeName: string | null;
+  deliveryMode: "email" | "queued";
 }
 
 export default function SupportPage() {
@@ -100,63 +101,58 @@ export default function SupportPage() {
     e.preventDefault();
     setSubmitting(true);
     setDeliveryNotice(null);
+
+    const cleanSubject = subject.replace(/[\r\n]+/g, " ").trim().slice(0, 180);
+    const cleanDescription = description.trim().slice(0, 2000);
+    const cleanEmail = contactEmail.trim();
+
     try {
-      const res = await fetch("/api/feedback/email", {
+      const res = await fetch("/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ticket_type: ticketType,
           scheme_id: schemeId || null,
-          subject,
-          description,
-          contact_email: contactEmail || null,
+          subject: cleanSubject,
+          description: cleanDescription,
+          contact_email: cleanEmail || null,
         }),
       });
       const data = await res.json();
 
-      if (res.ok && data.emailDelivered) {
-        const matchedScheme = schemeId
-          ? schemes.find((s) => s.scheme_id === schemeId) || null
-          : null;
-        setSubmittedSummary({
-          ticketType,
-          subject: subject.trim(),
-          replyEmail: contactEmail.trim() || null,
-          schemeName: matchedScheme
-            ? localizeScheme(matchedScheme, language).name
-            : null,
-        });
-        setSubject("");
-        setDescription("");
-        notify(
-          pick(
-            "Your feedback is successfully submitted.",
-            "आपकी प्रतिक्रिया सफलतापूर्वक सबमिट हो गई है।",
-            "আপনার মতামত সফলভাবে জমা দেওয়া হয়েছে।"
-          ),
-          "success"
-        );
+      if (!res.ok) {
+        const fallbackMessage = data.error
+          ? localizeApiMessage(data.error, language)
+          : pick(
+              "Unable to send feedback right now. Please try again.",
+              "अभी प्रतिक्रिया भेजी नहीं जा सकी। कृपया पुनः प्रयास करें।",
+              "এই মুহূর্তে মতামত পাঠানো যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+            );
+        setDeliveryNotice(fallbackMessage);
         return;
       }
 
-      if (data.code === "EMAIL_NOT_CONFIGURED") {
-        const cleanSubject = subject.replace(/[\r\n]+/g, " ").trim();
-        const cleanEmail = contactEmail.trim();
-        const matchedScheme = schemeId
-          ? schemes.find((s) => s.scheme_id === schemeId) || null
-          : null;
-        const typeLabel = getTicketTypeLabel(ticketType);
+      const matchedScheme = schemeId
+        ? schemes.find((s) => s.scheme_id === schemeId) || null
+        : null;
+      const localizedSchemeName = matchedScheme
+        ? localizeScheme(matchedScheme, language).name
+        : null;
 
+      let deliveryMode: "email" | "queued" = data.emailConfigured
+        ? "email"
+        : "queued";
+
+      if (!data.emailConfigured) {
+        const typeLabel = getTicketTypeLabel(ticketType);
         const fsPayload: Record<string, string> = {
           _subject: `[GovtConnect ${typeLabel}] ${cleanSubject}`,
           _template: "table",
           _captcha: "false",
           Type: typeLabel,
-          "Related Scheme": matchedScheme
-            ? localizeScheme(matchedScheme, language).name
-            : "None / General",
+          "Related Scheme": localizedSchemeName || "None / General",
           Subject: cleanSubject,
-          Message: description.trim(),
+          Message: cleanDescription,
           "Submitted At": new Date().toISOString(),
         };
         if (cleanEmail) {
@@ -165,56 +161,48 @@ export default function SupportPage() {
           fsPayload["Contact Email"] = cleanEmail;
         }
 
-        const fsRes = await fetch(
+        const relayPromise = fetch(
           `https://formsubmit.co/ajax/${FEEDBACK_INBOX_EMAIL}`,
           {
             method: "POST",
+            keepalive: true,
             headers: {
               "Content-Type": "application/json",
               Accept: "application/json",
             },
             body: JSON.stringify(fsPayload),
           }
-        );
+        )
+          .then(async (fsRes) => {
+            const fsText = await fsRes.text();
+            let fsData: { success?: boolean | string; message?: string } = {};
+            try {
+              fsData = JSON.parse(fsText) as {
+                success?: boolean | string;
+                message?: string;
+              };
+            } catch {
+              fsData = { message: fsText };
+            }
+            const msgLower = String(fsData.message || "").toLowerCase();
+            if (msgLower.includes("activation") || msgLower.includes("activate")) {
+              return "activation" as const;
+            }
+            if (fsRes.ok && String(fsData.success).toLowerCase() === "true") {
+              return "sent" as const;
+            }
+            return "queued" as const;
+          })
+          .catch(() => "queued" as const);
 
-        const fsText = await fsRes.text();
-        let fsData: { success?: boolean | string; message?: string } = {};
-        try {
-          fsData = JSON.parse(fsText) as {
-            success?: boolean | string;
-            message?: string;
-          };
-        } catch {
-          fsData = { message: fsText };
-        }
+        const raceOutcome = await Promise.race([
+          relayPromise,
+          new Promise<"timeout">((resolve) =>
+            setTimeout(() => resolve("timeout"), 700)
+          ),
+        ]);
 
-        const isSuccess =
-          fsRes.ok && String(fsData.success).toLowerCase() === "true";
-        const msgLower = String(fsData.message || "").toLowerCase();
-
-        if (isSuccess) {
-          setSubmittedSummary({
-            ticketType,
-            subject: cleanSubject,
-            replyEmail: cleanEmail || null,
-            schemeName: matchedScheme
-              ? localizeScheme(matchedScheme, language).name
-              : null,
-          });
-          setSubject("");
-          setDescription("");
-          notify(
-            pick(
-              "Your feedback is successfully submitted.",
-              "आपकी प्रतिक्रिया सफलतापूर्वक सबमिट हो गई है।",
-              "আপনার মতামত সফলভাবে জমা দেওয়া হয়েছে।"
-            ),
-            "success"
-          );
-          return;
-        }
-
-        if (msgLower.includes("activation") || msgLower.includes("activate")) {
+        if (raceOutcome === "activation") {
           setDeliveryNotice(
             pick(
               `One-time setup: we sent an activation email to ${FEEDBACK_INBOX_EMAIL}. Open your Gmail, click "Activate Form", and then submit again.`,
@@ -225,25 +213,28 @@ export default function SupportPage() {
           return;
         }
 
-        setDeliveryNotice(
-          pick(
-            "Unable to deliver feedback to Gmail right now. Please try again shortly.",
-            "अभी Gmail पर प्रतिक्रिया भेजी नहीं जा सकी। कृपया कुछ समय बाद फिर से प्रयास करें।",
-            "এই মুহূর্তে Gmail-এ মতামত পাঠানো যায়নি। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।"
-          )
-        );
-        return;
+        if (raceOutcome === "sent") {
+          deliveryMode = "email";
+        }
       }
 
-      const fallbackMessage = data.error
-        ? localizeApiMessage(data.error, language)
-        : pick(
-            "Unable to send feedback right now. Please try again.",
-            "अभी प्रतिक्रिया भेजी नहीं जा सकी। कृपया पुनः प्रयास करें।",
-            "এই মুহূর্তে মতামত পাঠানো যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
-          );
-
-      setDeliveryNotice(fallbackMessage);
+      setSubmittedSummary({
+        ticketType,
+        subject: cleanSubject,
+        replyEmail: cleanEmail || null,
+        schemeName: localizedSchemeName,
+        deliveryMode,
+      });
+      setSubject("");
+      setDescription("");
+      notify(
+        pick(
+          "Your feedback is successfully submitted.",
+          "आपकी प्रतिक्रिया सफलतापूर्वक सबमिट हो गई है।",
+          "আপনার মতামত সফলভাবে জমা দেওয়া হয়েছে।"
+        ),
+        "success"
+      );
     } catch {
       const msg = pick(
         "Unable to send feedback right now. Please try again.",
@@ -295,11 +286,17 @@ export default function SupportPage() {
                 )}
               </h2>
               <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
-                {pick(
-                  `Thank you for sharing your feedback! It has been delivered straight to ${FEEDBACK_INBOX_EMAIL}.`,
-                  `अपनी प्रतिक्रिया साझा करने के लिए धन्यवाद! यह सीधे ${FEEDBACK_INBOX_EMAIL} पर भेज दी गई है।`,
-                  `আপনার মতামত জানানোর জন্য ধন্যবাদ! এটি সরাসরি ${FEEDBACK_INBOX_EMAIL} এ পাঠানো হয়েছে।`
-                )}
+                {submittedSummary.deliveryMode === "email"
+                  ? pick(
+                      `Thank you for sharing your feedback! It has been delivered straight to ${FEEDBACK_INBOX_EMAIL}.`,
+                      `अपनी प्रतिक्रिया साझा करने के लिए धन्यवाद! यह सीधे ${FEEDBACK_INBOX_EMAIL} पर भेज दी गई है।`,
+                      `আপনার মতামত জানানোর জন্য ধন্যবাদ! এটি সরাসরি ${FEEDBACK_INBOX_EMAIL} এ পাঠানো হয়েছে।`
+                    )
+                  : pick(
+                      `Thank you for sharing your feedback! Your report has been saved and queued for delivery to ${FEEDBACK_INBOX_EMAIL}.`,
+                      `अपनी प्रतिक्रिया साझा करने के लिए धन्यवाद! आपकी रिपोर्ट सहेज ली गई है और ${FEEDBACK_INBOX_EMAIL} पर भेजने के लिए कतारबद्ध की गई है।`,
+                      `আপনার মতামত জানানোর জন্য ধন্যবাদ! আপনার রিপোর্টটি সংরক্ষণ করা হয়েছে এবং ${FEEDBACK_INBOX_EMAIL} এ পাঠানোর জন্য পাঠানো হচ্ছে।`
+                    )}
               </p>
             </div>
 
@@ -463,6 +460,7 @@ export default function SupportPage() {
                 type="text"
                 required
                 minLength={3}
+                maxLength={180}
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder={pick(
@@ -489,6 +487,7 @@ export default function SupportPage() {
                 id="support-description"
                 required
                 minLength={10}
+                maxLength={2000}
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}

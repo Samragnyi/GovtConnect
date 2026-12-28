@@ -88,6 +88,11 @@ function resolveSmtpConfig() {
   };
 }
 
+export function isFeedbackEmailConfigured(): boolean {
+  const config = resolveSmtpConfig();
+  return Boolean(config && config !== "invalid_recipient");
+}
+
 export async function sendFeedbackEmailNotification(
   payload: FeedbackEmailPayload
 ): Promise<FeedbackEmailResult> {
@@ -222,9 +227,9 @@ export async function sendFeedbackEmailNotification(
         user: config.user,
         pass: config.pass,
       },
-      connectionTimeout: 8000,
-      greetingTimeout: 8000,
-      socketTimeout: 10000,
+      connectionTimeout: 4000,
+      greetingTimeout: 4000,
+      socketTimeout: 5000,
     });
 
     await transporter.sendMail({

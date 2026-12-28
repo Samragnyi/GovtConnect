@@ -11,7 +11,10 @@ import {
   listFeedbackTickets,
   updateFeedbackTicketStatus,
 } from "@/lib/db";
-import { sendFeedbackEmailNotification } from "@/lib/feedback-mailer";
+import {
+  isFeedbackEmailConfigured,
+  sendFeedbackEmailNotification,
+} from "@/lib/feedback-mailer";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const feedbackSchema = z.object({
@@ -83,20 +86,24 @@ export async function POST(request: Request) {
       ? getSchemeBySlugOrId(parsed.data.scheme_id)
       : null;
 
-    let emailDelivered = false;
-    try {
-      const emailResult = await sendFeedbackEmailNotification({
+    const emailConfigured = isFeedbackEmailConfigured();
+    if (emailConfigured) {
+      void sendFeedbackEmailNotification({
         ticket,
         schemeName: relatedScheme?.name || null,
         submittedByName: user?.full_name || null,
         submittedByEmail: user?.email || null,
-      });
-      emailDelivered = emailResult.status === "sent";
-    } catch {
-      emailDelivered = false;
+      }).catch(() => {});
     }
 
-    return NextResponse.json({ ticket, emailDelivered }, { status: 201 });
+    return NextResponse.json(
+      {
+        ticket,
+        emailConfigured,
+        emailDelivered: emailConfigured,
+      },
+      { status: 201 }
+    );
   } catch {
     return NextResponse.json({ error: "Failed to submit feedback" }, { status: 500 });
   }
