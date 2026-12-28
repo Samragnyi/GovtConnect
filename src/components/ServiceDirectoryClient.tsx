@@ -10,6 +10,8 @@ import {
   ExternalLink,
   FileText,
   Landmark,
+  LayoutGrid,
+  List,
   Phone,
   RotateCcw,
   Search,
@@ -35,6 +37,7 @@ interface ServiceDirectorySnapshot {
   q: string;
   category: "All" | ServiceCategorySlug;
   govLevel: "All" | "Central" | "State" | "Local";
+  view?: "grid" | "list";
 }
 
 const SERVICE_SYNONYMS: Record<string, string[]> = {
@@ -84,8 +87,14 @@ function matchesServiceSearch(service: PublicServiceItem, rawQuery: string): boo
 }
 
 export function ServiceDirectoryClient() {
-  const { isClientHydrated, currentNavId, getEntryPageState, setEntryPageState, language } =
-    useApp();
+  const {
+    isClientHydrated,
+    currentNavId,
+    getEntryPageState,
+    setEntryPageState,
+    language,
+    ui,
+  } = useApp();
   const isHi = language === "hi";
   const { isTouched, getTouchProps } = useTouchHighlight();
 
@@ -110,6 +119,9 @@ export function ServiceDirectoryClient() {
   const [govLevel, setGovLevel] = useState<"All" | "Central" | "State" | "Local">(
     () => initialSaved?.govLevel || "All"
   );
+  const [viewMode, setViewMode] = useState<"grid" | "list">(() =>
+    initialSaved?.view === "list" ? "list" : "grid"
+  );
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
 
   useLayoutEffect(() => {
@@ -119,6 +131,7 @@ export function ServiceDirectoryClient() {
       setQ(saved.q || "");
       setCategory(saved.category || "All");
       setGovLevel(saved.govLevel || "All");
+      setViewMode(saved.view === "list" ? "list" : "grid");
     });
   }, [currentNavId, getEntryPageState]);
 
@@ -128,8 +141,9 @@ export function ServiceDirectoryClient() {
       q,
       category,
       govLevel,
+      view: viewMode,
     });
-  }, [isClientHydrated, q, category, govLevel, setEntryPageState]);
+  }, [isClientHydrated, q, category, govLevel, viewMode, setEntryPageState]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -263,16 +277,54 @@ export function ServiceDirectoryClient() {
                 ? `नागरिक सेवाएं खोजें (${filteredServices.length} / ${PUBLIC_SERVICES.length})`
                 : `Search Public Services (${filteredServices.length} of ${PUBLIC_SERVICES.length})`}
             </h2>
-            {(q || category !== "All" || govLevel !== "All") && (
-              <button
-                type="button"
-                onClick={handleResetServiceFilters}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {(q || category !== "All" || govLevel !== "All") && (
+                <button
+                  type="button"
+                  onClick={handleResetServiceFilters}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isHi ? "फ़िल्टर रीसेट करें" : "Reset service filters"}</span>
+                </button>
+              )}
+
+              <div
+                role="group"
+                aria-label={ui.schemes.viewModeAria}
+                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{isHi ? "फ़िल्टर रीसेट करें" : "Reset service filters"}</span>
-              </button>
-            )}
+                <button
+                  type="button"
+                  onClick={() => setViewMode("grid")}
+                  aria-pressed={viewMode === "grid"}
+                  aria-label={ui.schemes.gridView}
+                  className={`min-h-[32px] inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    viewMode === "grid"
+                      ? "bg-white text-[#1D4ED8] shadow-xs"
+                      : "text-slate-600 hover:text-[#0F2744]"
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{ui.schemes.gridView}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("list")}
+                  aria-pressed={viewMode === "list"}
+                  aria-label={ui.schemes.listView}
+                  className={`min-h-[32px] inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    viewMode === "list"
+                      ? "bg-white text-[#1D4ED8] shadow-xs"
+                      : "text-slate-600 hover:text-[#0F2744]"
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{ui.schemes.listView}</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
@@ -423,7 +475,7 @@ export function ServiceDirectoryClient() {
               {isHi ? "सभी नागरिक सेवाएं दिखाएं" : "Show All Public Services"}
             </button>
           </div>
-        ) : (
+        ) : viewMode === "grid" ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {filteredServices.map((svc) => {
               const catMeta = localizedCategories.find((c) => c.slug === svc.category);
@@ -617,6 +669,167 @@ export function ServiceDirectoryClient() {
                     )}
                   </div>
                 </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div
+            role="list"
+            className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100"
+          >
+            {filteredServices.map((svc, idx) => {
+              const catMeta = localizedCategories.find((c) => c.slug === svc.category);
+              const isExpanded = expandedIds.includes(svc.id);
+              const touchKey = `svc-list:${svc.id}`;
+              const cardTouched = isTouched(touchKey);
+
+              return (
+                <div
+                  key={svc.id}
+                  role="listitem"
+                  {...getTouchProps(touchKey)}
+                  className={`group relative first:rounded-t-xl last:rounded-b-xl px-4 py-3.5 touch-manipulation [-webkit-tap-highlight-color:transparent] transition-all duration-100 ease-out motion-reduce:transition-none motion-reduce:transform-none hover:z-10 hover:rounded-lg hover:bg-[#F5F9FF] hover:ring-2 hover:ring-[#1D4ED8]/30 hover:shadow-md hover:shadow-blue-900/10 ${
+                    cardTouched
+                      ? "z-10 rounded-lg bg-[#F5F9FF] ring-2 ring-[#1D4ED8]/35 shadow-md shadow-blue-900/10"
+                      : ""
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <span className="mt-0.5 w-6 shrink-0 text-right font-mono text-xs font-semibold text-slate-400 tabular-nums select-none">
+                        {idx + 1}.
+                      </span>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500">
+                          <span className="font-semibold text-[#1D4ED8]">
+                            {catMeta?.title || svc.category}
+                          </span>
+                          <span aria-hidden="true" className="text-slate-300">·</span>
+                          <span className="font-medium text-[#0F2744]">
+                            {localizeOption("governmentLevel", svc.governmentLevel, language)}{" "}
+                            {isHi ? "सेवा" : "Service"}
+                          </span>
+                          <span aria-hidden="true" className="text-slate-300">·</span>
+                          <span className="font-mono tabular-nums">
+                            {isHi ? "समीक्षा:" : "Reviewed"} {svc.lastVerifiedDate}
+                          </span>
+                        </div>
+                        <h3
+                          className={`font-display text-sm sm:text-base font-bold leading-snug transition-colors ${
+                            cardTouched ? "text-[#1D4ED8]" : "text-[#0F2744] group-hover:text-[#1D4ED8]"
+                          }`}
+                        >
+                          {svc.name}
+                        </h3>
+                        <p className="text-xs text-slate-600 line-clamp-1">
+                          {svc.responsibleDepartment} — {svc.description}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0 pl-9 sm:pl-0">
+                      <button
+                        type="button"
+                        onClick={() => toggleExpanded(svc.id)}
+                        aria-expanded={isExpanded}
+                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-[#0F2744] hover:border-blue-300 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        {isExpanded ? (
+                          <>
+                            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{isHi ? "छिपाएं" : "Hide"}</span>
+                          </>
+                        ) : (
+                          <>
+                            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{isHi ? "विवरण" : "Details"}</span>
+                          </>
+                        )}
+                      </button>
+
+                      {svc.officialPortalUrl ? (
+                        <a
+                          href={svc.officialPortalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-[#0F2744] px-3 py-1 text-xs font-semibold text-white hover:bg-[#16365D] transition-colors whitespace-nowrap"
+                        >
+                          <span>{isHi ? "आधिकारिक पोर्टल" : "Official Portal"}</span>
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        </a>
+                      ) : (
+                        <span className="text-xs text-slate-500">
+                          {isHi ? "व्यक्तिगत कार्यालय आवेदन" : "In-person office"}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="mt-3 pt-3 pl-9 border-t border-slate-200 space-y-3 text-xs">
+                      <p className="text-slate-600 leading-relaxed">{svc.description}</p>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <p className="font-semibold text-[#0F2744]">
+                            {isHi ? "कौन उपयोग कर सकता है" : "Who Can Use It"}
+                          </p>
+                          <p className="mt-0.5 text-slate-600">{svc.whoCanUse}</p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-[#0F2744]">
+                            {isHi ? "सेवा शुल्क (सत्यापित)" : "Service Fees (Verified)"}
+                          </p>
+                          <p className="mt-0.5 text-slate-600">{svc.serviceFees}</p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-[#0F2744]">
+                            {isHi ? "प्रसंस्करण समय" : "Processing Time"}
+                          </p>
+                          <p className="mt-0.5 text-slate-600">{svc.processingTime}</p>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <p className="font-semibold text-[#0F2744]">
+                            {isHi ? "आवश्यक दस्तावेज" : "Documents Required"}
+                          </p>
+                          <ul className="mt-1 list-disc pl-5 space-y-1 text-slate-600">
+                            {svc.documentsRequired.map((doc) => (
+                              <li key={doc}>{doc}</li>
+                            ))}
+                          </ul>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-[#0F2744]">
+                            {isHi ? "आवेदन प्रक्रिया" : "Application Procedure"}
+                          </p>
+                          <ol className="mt-1 list-decimal pl-5 space-y-1 text-slate-600">
+                            {svc.applicationProcedure.map((step) => (
+                              <li key={step}>{step}</li>
+                            ))}
+                          </ol>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                        <div>
+                          <p className="font-semibold text-[#0F2744]">
+                            {isHi ? "कार्यालय स्थल" : "Office Location (If Applicable)"}
+                          </p>
+                          <p className="mt-0.5 text-slate-600">{svc.officeLocation}</p>
+                        </div>
+                        <div>
+                          <p className="font-semibold text-[#0F2744]">
+                            {isHi ? "संपर्क जानकारी" : "Contact Information"}
+                          </p>
+                          <p className="mt-0.5 text-slate-600">{svc.contactInfo}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
