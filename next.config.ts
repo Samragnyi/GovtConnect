@@ -28,6 +28,9 @@ const nextConfig: NextConfig = {
     ? { output: "standalone" as const }
     : {}),
   poweredByHeader: false,
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
   allowedDevOrigins: [
     "127.0.0.1",
     "localhost",
@@ -37,6 +40,7 @@ const nextConfig: NextConfig = {
   ],
   experimental: {
     reactDebugChannel: false,
+    optimizePackageImports: ["lucide-react", "@vis.gl/react-google-maps", "zod"],
   },
   async headers() {
     return [

@@ -51,7 +51,7 @@ export function HeroIllustration() {
       <Image
         src={heroCitizenDarkImg}
         alt={ui.homepage.heroImageAlt}
-        priority
+        loading="lazy"
         onError={() => setFailed(true)}
         className="h-full w-full object-cover aspect-[4/3] hidden dark:block"
       />

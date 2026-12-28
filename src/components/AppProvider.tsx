@@ -242,7 +242,7 @@ export function AppProvider({
   const refreshAuth = useCallback(async (): Promise<AuthRefreshResult> => {
     const seq = ++authSeqRef.current;
     try {
-      const res = await fetch("/api/auth/me", {
+      const res = await fetch("/api/auth/me?includeSaved=1", {
         cache: "no-store",
         credentials: "same-origin",
       });
@@ -258,6 +258,7 @@ export function AppProvider({
       const data = (await res.json()) as {
         user: User | null;
         profile: UserProfile | null;
+        savedIds?: string[];
       };
 
       if (seq !== authSeqRef.current) {
@@ -293,15 +294,8 @@ export function AppProvider({
         if (guestSyncPromiseRef.current) {
           await guestSyncPromiseRef.current;
         }
-        const savedRes = await fetch("/api/saved", {
-          cache: "no-store",
-          credentials: "same-origin",
-        });
-        if (savedRes.ok && seq === authSeqRef.current) {
-          const savedData = (await savedRes.json()) as {
-            items: Array<{ scheme_id: string }>;
-          };
-          const serverIds = savedData.items.map((i) => i.scheme_id);
+        const serverIds = Array.isArray(data.savedIds) ? data.savedIds : null;
+        if (serverIds !== null && seq === authSeqRef.current) {
           let mergedIds = serverIds;
           try {
             const rawGuest = localStorage.getItem(LOCAL_SAVED_KEY);
@@ -431,8 +425,8 @@ export function AppProvider({
   useEffect(() => {
     let active = true;
 
-    async function hydrate() {
-      await Promise.resolve();
+    function hydrate() {
+      const authPromise = refreshAuth();
       if (!active) return;
       try {
         const rawCompare = localStorage.getItem(LOCAL_COMPARE_KEY);
@@ -469,9 +463,9 @@ export function AppProvider({
       } catch {
         // Ignore
       }
-      await refreshAuth();
+      void authPromise;
     }
-    void hydrate();
+    hydrate();
     return () => {
       active = false;
     };

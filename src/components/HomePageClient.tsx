@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Accessibility,
@@ -27,10 +28,30 @@ import { HeroIllustration } from "@/components/HeroIllustration";
 import { LifeStageDiscoverySection } from "@/components/LifeStageDiscoverySection";
 import { StateDiscoverySection } from "@/components/StateDiscoverySection";
 import { WhatIsGovtConnectSection } from "@/components/WhatIsGovtConnectSection";
-import { NearbyFacilitiesFinder } from "@/components/NearbyFacilitiesFinder";
 import { localizeScheme, localizeStateName } from "@/lib/locales/helpers";
 import { evaluateSchemeSearch } from "@/lib/scheme-search";
 import { useTouchHighlight } from "@/lib/use-touch-highlight";
+
+const NearbyFacilitiesFinder = dynamic(
+  () =>
+    import("@/components/NearbyFacilitiesFinder").then(
+      (m) => m.NearbyFacilitiesFinder
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <section
+        id="nearby-government-facilities"
+        aria-busy="true"
+        className="border-t border-slate-200 bg-white py-14"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="h-[460px] rounded-2xl border border-slate-200 bg-slate-50 animate-pulse" />
+        </div>
+      </section>
+    ),
+  }
+);
 
 interface QuickCategoryCard {
   id: string;
@@ -187,14 +208,17 @@ const QUICK_CATEGORIES: QuickCategoryCard[] = [
 export function HomePageClient({
   schemes,
   serviceCenters,
+  serviceCenterCount,
   categoryCounts,
   googleMapsApiKey = "",
 }: {
   schemes: Scheme[];
-  serviceCenters: ServiceCenter[];
+  serviceCenters?: ServiceCenter[];
+  serviceCenterCount?: number;
   categoryCounts?: Record<string, number>;
   googleMapsApiKey?: string;
 }) {
+  const totalCentersCount = serviceCenterCount ?? serviceCenters?.length ?? 0;
   const router = useRouter();
   const { t, ui, language } = useApp();
   const pick = (en: string, hiText: string, bnText: string) =>
@@ -427,7 +451,7 @@ export function HomePageClient({
                 )}
               </dt>
               <dd className="mt-1 text-2xl font-bold text-[#0F2744] tabular-nums">
-                {pick(String(serviceCenters.length), "२३+", "২৩+")}
+                {pick(String(totalCentersCount), "२३+", "২৩+")}
               </dd>
             </div>
           </dl>

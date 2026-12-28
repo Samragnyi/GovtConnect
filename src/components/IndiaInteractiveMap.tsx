@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { Compass } from "lucide-react";
 import {
   INDIA_INTERACTIVE_MAP_NODES,
@@ -8,7 +9,19 @@ import {
 } from "@/lib/constants/location-explorer";
 import { useApp } from "@/components/AppProvider";
 import { localizeStateName } from "@/lib/locales/helpers";
-import { RealisticIndiaSvgMap } from "@/components/RealisticIndiaSvgMap";
+
+const RealisticIndiaSvgMap = dynamic(
+  () =>
+    import("@/components/RealisticIndiaSvgMap").then(
+      (m) => m.RealisticIndiaSvgMap
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="aspect-[4/4.3] max-h-[520px] w-full rounded-xl bg-slate-100/80 animate-pulse" />
+    ),
+  }
+);
 
 const REGION_TABS: Array<{ value: IndiaRegion; labelEn: string; labelHi: string }> = [
   { value: "All", labelEn: "All India (36)", labelHi: "संपूर्ण भारत (36)" },

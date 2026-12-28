@@ -2,12 +2,25 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { ArrowRight, ExternalLink, MapPin } from "lucide-react";
 import type { Scheme } from "@/lib/types";
 import { INDIAN_STATES_AND_UTS } from "@/lib/constants/geography";
 import { useApp } from "@/components/AppProvider";
 import { localizeStateName, localizeScheme, localizeOption } from "@/lib/locales/helpers";
-import { RealisticIndiaSvgMap } from "@/components/RealisticIndiaSvgMap";
+
+const RealisticIndiaSvgMap = dynamic(
+  () =>
+    import("@/components/RealisticIndiaSvgMap").then(
+      (m) => m.RealisticIndiaSvgMap
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="aspect-[4/4.3] max-h-[430px] w-full rounded-xl bg-slate-100/80 animate-pulse" />
+    ),
+  }
+);
 
 export function StateDiscoverySection({
   schemes,

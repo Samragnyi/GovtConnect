@@ -4,22 +4,33 @@ import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
 function sendTelemetry(payload: Record<string, unknown>) {
-  try {
-    const body = JSON.stringify(payload);
-    if (typeof navigator !== "undefined" && navigator.sendBeacon) {
-      const blob = new Blob([body], { type: "application/json" });
-      navigator.sendBeacon("/api/telemetry", blob);
-      return;
+  const dispatch = () => {
+    try {
+      const body = JSON.stringify(payload);
+      if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+        const blob = new Blob([body], { type: "application/json" });
+        navigator.sendBeacon("/api/telemetry", blob);
+        return;
+      }
+      void fetch("/api/telemetry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        keepalive: true,
+      });
+    } catch {
+      // Non-blocking telemetry
     }
-    void fetch("/api/telemetry", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body,
-      keepalive: true,
-    });
-  } catch {
-    // Non-blocking telemetry
+  };
+  if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+    (
+      window as Window & {
+        requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number;
+      }
+    ).requestIdleCallback(dispatch, { timeout: 2500 });
+    return;
   }
+  setTimeout(dispatch, 800);
 }
 
 export function TelemetryReporter() {

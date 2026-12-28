@@ -2,6 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   ArrowRight,
   Building2,
@@ -27,8 +28,20 @@ import {
 import type { Scheme, ServiceCenter } from "@/lib/types";
 import { IndiaInteractiveMap } from "@/components/IndiaInteractiveMap";
 import { LocationFiltersBar } from "@/components/LocationFiltersBar";
-import { FacilityMapExplorer } from "@/components/FacilityMapExplorer";
 import { SchemeCard } from "@/components/SchemeCard";
+
+const FacilityMapExplorer = dynamic(
+  () =>
+    import("@/components/FacilityMapExplorer").then(
+      (m) => m.FacilityMapExplorer
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[420px] rounded-xl border border-slate-200 bg-slate-50 animate-pulse" />
+    ),
+  }
+);
 import { useApp } from "@/components/AppProvider";
 import {
   localizeDistrictName,

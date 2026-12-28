@@ -13,7 +13,7 @@ export function Footer() {
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           <div className="md:col-span-4 space-y-3">
             <Link href="/" aria-label={ui.common.brandName} className="inline-flex items-center">
-              <BrandLogo size="md" showTagline />
+              <BrandLogo size="md" showTagline priority={false} />
             </Link>
             <p className="text-sm leading-relaxed text-slate-600 max-w-sm">
               {ui.footer.description}

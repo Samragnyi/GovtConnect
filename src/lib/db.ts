@@ -50,7 +50,18 @@ const globalForDb = globalThis as unknown as {
   __govtconnect_db?: DatabaseSync | null;
   __govtconnect_db_init_attempted?: boolean;
   __govtconnect_sqlite_warn_filtered?: boolean;
+  __govtconnect_schemes_cache?: Scheme[] | null;
+  __govtconnect_centers_cache?: ServiceCenter[] | null;
+  __govtconnect_categories_cache?: DiscoveryCategory[] | null;
 };
+
+function invalidateSchemesCache(): void {
+  globalForDb.__govtconnect_schemes_cache = null;
+}
+
+function invalidateCategoriesCache(): void {
+  globalForDb.__govtconnect_categories_cache = null;
+}
 
 function suppressSqliteExperimentalWarning(): void {
   if (globalForDb.__govtconnect_sqlite_warn_filtered) return;
@@ -187,6 +198,9 @@ function getDatabase(): DatabaseSync | null {
     const db = new DatabaseSyncClass(dbPath);
     db.exec("PRAGMA busy_timeout = 5000;");
     db.exec("PRAGMA journal_mode = DELETE;");
+    db.exec("PRAGMA synchronous = NORMAL;");
+    db.exec("PRAGMA temp_store = MEMORY;");
+    db.exec("PRAGMA cache_size = -8000;");
     db.exec("PRAGMA foreign_keys = ON;");
 
     initSchema(db);
@@ -1111,14 +1125,23 @@ export interface SchemeFilterParams {
   status?: string;
 }
 
-export function listSchemes(filters: SchemeFilterParams = {}): Scheme[] {
-  const db = getDatabase();
-  if (!db) return memDb.listSchemes(filters);
+function getAllSchemesCached(db: DatabaseSync): Scheme[] {
+  if (globalForDb.__govtconnect_schemes_cache) {
+    return globalForDb.__govtconnect_schemes_cache;
+  }
   const rows = db
     .prepare("SELECT * FROM schemes ORDER BY is_demonstration_data ASC, name ASC")
     .all() as Record<string, unknown>[];
+  const mapped = rows.map(mapSchemeRow);
+  globalForDb.__govtconnect_schemes_cache = mapped;
+  return mapped;
+}
 
-  let schemes = rows.map(mapSchemeRow);
+export function listSchemes(filters: SchemeFilterParams = {}): Scheme[] {
+  const db = getDatabase();
+  if (!db) return memDb.listSchemes(filters);
+
+  let schemes = getAllSchemesCached(db);
 
   if (filters.q && filters.q.trim()) {
     const q = filters.q.trim().toLowerCase();
@@ -1214,6 +1237,13 @@ export function getSchemeBySlugOrId(slugOrId: string): Scheme | null {
       ? "annapurna-bhandar-west-bengal"
       : slugOrId;
   if (!db) return memDb.getSchemeBySlugOrId(normalizedSlug);
+  const cached = getAllSchemesCached(db).find(
+    (s) =>
+      s.slug === normalizedSlug ||
+      s.scheme_id === normalizedSlug ||
+      s.id === normalizedSlug
+  );
+  if (cached) return cached;
   const row = db
     .prepare("SELECT * FROM schemes WHERE slug = ? OR scheme_id = ? OR id = ? LIMIT 1")
     .get(normalizedSlug, normalizedSlug, normalizedSlug) as Record<string, unknown> | undefined;
@@ -1286,6 +1316,7 @@ export function createScheme(
     now,
     now
   );
+  invalidateSchemesCache();
   return getSchemeBySlugOrId(input.scheme_id)!;
 }
 
@@ -1349,6 +1380,7 @@ export function updateScheme(
     existing.scheme_id
   );
 
+  invalidateSchemesCache();
   return getSchemeBySlugOrId(existing.scheme_id);
 }
 
@@ -1356,6 +1388,7 @@ export function deleteScheme(schemeId: string): boolean {
   const db = getDatabase();
   if (!db) return memDb.deleteScheme(schemeId);
   const res = db.prepare("DELETE FROM schemes WHERE scheme_id = ?").run(schemeId);
+  if (res.changes > 0) invalidateSchemesCache();
   return res.changes > 0;
 }
 
@@ -2163,18 +2196,15 @@ export function deleteReminder(userId: string, reminderId: string): void {
 }
 
 // ---------- SERVICE CENTERS ----------
-export function listServiceCenters(filters?: {
-  state?: string;
-  district?: string;
-  q?: string;
-}): ServiceCenter[] {
-  const db = getDatabase();
-  if (!db) return memDb.listServiceCenters(filters);
+function getAllServiceCentersCached(db: DatabaseSync): ServiceCenter[] {
+  if (globalForDb.__govtconnect_centers_cache) {
+    return globalForDb.__govtconnect_centers_cache;
+  }
   const rows = db
     .prepare("SELECT * FROM service_centers ORDER BY state ASC, district ASC, name ASC")
     .all() as Record<string, unknown>[];
 
-  let items: ServiceCenter[] = rows.map((r) => ({
+  const mapped: ServiceCenter[] = rows.map((r) => ({
     id: String(r.id),
     name: String(r.name),
     service_type: String(r.service_type),
@@ -2189,6 +2219,19 @@ export function listServiceCenters(filters?: {
     ),
     verification_status: r.verification_status as ServiceCenter["verification_status"],
   }));
+  globalForDb.__govtconnect_centers_cache = mapped;
+  return mapped;
+}
+
+export function listServiceCenters(filters?: {
+  state?: string;
+  district?: string;
+  q?: string;
+}): ServiceCenter[] {
+  const db = getDatabase();
+  if (!db) return memDb.listServiceCenters(filters);
+
+  let items = getAllServiceCentersCached(db);
 
   if (filters?.state && filters.state !== "All") {
     items = items.filter(
@@ -2485,26 +2528,25 @@ function mapCategoryRow(row: Record<string, unknown>): DiscoveryCategory {
   };
 }
 
+function getAllCategoriesCached(db: DatabaseSync): DiscoveryCategory[] {
+  if (globalForDb.__govtconnect_categories_cache) {
+    return globalForDb.__govtconnect_categories_cache;
+  }
+  const rows = db
+    .prepare("SELECT * FROM categories ORDER BY sort_order ASC, title ASC")
+    .all() as Record<string, unknown>[];
+  const mapped = rows.map(mapCategoryRow);
+  globalForDb.__govtconnect_categories_cache = mapped;
+  return mapped;
+}
+
 export function listDiscoveryCategories(
   includeInactive = false
 ): DiscoveryCategory[] {
   const db = getDatabase();
   if (!db) return memDb.listDiscoveryCategories(includeInactive);
-  const rows = (
-    includeInactive
-      ? db
-          .prepare(
-            "SELECT * FROM categories ORDER BY sort_order ASC, title ASC"
-          )
-          .all()
-      : db
-          .prepare(
-            "SELECT * FROM categories WHERE is_active = 1 ORDER BY sort_order ASC, title ASC"
-          )
-          .all()
-  ) as Record<string, unknown>[];
-
-  return rows.map(mapCategoryRow);
+  const all = getAllCategoriesCached(db);
+  return includeInactive ? all : all.filter((c) => c.is_active);
 }
 
 export function getDiscoveryCategoryBySlug(
@@ -2512,12 +2554,11 @@ export function getDiscoveryCategoryBySlug(
 ): DiscoveryCategory | null {
   const db = getDatabase();
   if (!db) return memDb.getDiscoveryCategoryBySlug(slug);
-  const row = db
-    .prepare(
-      "SELECT * FROM categories WHERE (slug = ? OR legacy_slug = ?) AND is_active = 1 LIMIT 1"
-    )
-    .get(slug, slug) as Record<string, unknown> | undefined;
-  return row ? mapCategoryRow(row) : null;
+  return (
+    getAllCategoriesCached(db).find(
+      (c) => c.is_active && (c.slug === slug || c.legacy_slug === slug)
+    ) ?? null
+  );
 }
 
 export function createDiscoveryCategory(
@@ -2566,6 +2607,7 @@ export function createDiscoveryCategory(
     now
   );
 
+  invalidateCategoriesCache();
   const created = db
     .prepare("SELECT * FROM categories WHERE id = ? LIMIT 1")
     .get(id) as Record<string, unknown>;
@@ -2578,6 +2620,7 @@ export function deleteDiscoveryCategory(slugOrId: string): boolean {
   const res = db
     .prepare("DELETE FROM categories WHERE id = ? OR slug = ?")
     .run(slugOrId, slugOrId);
+  if (res.changes > 0) invalidateCategoriesCache();
   return res.changes > 0;
 }
 

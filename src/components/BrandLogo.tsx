@@ -6,6 +6,7 @@ import Image from "next/image";
 interface BrandLogoProps {
   size?: "sm" | "md" | "lg";
   showTagline?: boolean;
+  priority?: boolean;
   className?: string;
 }
 
@@ -30,6 +31,7 @@ const SIZE_CLASSES = {
 export function BrandLogo({
   size = "md",
   showTagline = false,
+  priority = true,
   className = "",
 }: BrandLogoProps) {
   const cfg = SIZE_CLASSES[size];
@@ -41,7 +43,7 @@ export function BrandLogo({
         alt="GovtConnect"
         width={48}
         height={48}
-        priority
+        priority={priority}
         className={`${cfg.img} rounded-full object-contain shrink-0`}
       />
       <span className="inline-flex flex-col leading-none">

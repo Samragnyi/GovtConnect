@@ -5,7 +5,7 @@ import {
   listServiceCenters,
   listVerificationLogs,
 } from "@/lib/db";
-import { getSchemeSupplementalDetails } from "@/lib/scheme-details";
+import { getRelatedSchemes, getSchemeSupplementalDetails } from "@/lib/scheme-details";
 import { SchemeDetailClient } from "@/components/SchemeDetailClient";
 
 export const dynamic = "force-dynamic";
@@ -19,14 +19,14 @@ export default async function SchemeDetailPage({
   const scheme = getSchemeBySlugOrId(slug);
   if (!scheme) notFound();
 
-  const allSchemes = listSchemes();
+  const relatedSchemes = getRelatedSchemes(scheme, listSchemes(), 3);
   const verificationLogs = listVerificationLogs(scheme.scheme_id);
   const details = getSchemeSupplementalDetails(scheme);
 
   return (
     <SchemeDetailClient
       initialScheme={scheme}
-      allSchemes={allSchemes}
+      allSchemes={relatedSchemes}
       verificationLogs={verificationLogs}
       allCenters={listServiceCenters()}
       initialDetails={details}

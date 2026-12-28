@@ -62,7 +62,7 @@ export default function HomePage() {
       />
       <HomePageClient
         schemes={allSchemes}
-        serviceCenters={serviceCenters}
+        serviceCenterCount={serviceCenters.length}
         categoryCounts={categoryCounts}
         googleMapsApiKey={
           process.env.VITE_GOOGLE_MAPS_API_KEY ||
