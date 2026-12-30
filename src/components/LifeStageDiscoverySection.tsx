@@ -60,7 +60,12 @@ export function LifeStageDiscoverySection({
           isFarmer,
           isEntrepreneur,
           hasDisability,
-          gender: isWoman ? "Female" : "",
+          gender: isWoman
+            ? "Female"
+            : initialGender.toLowerCase() === "male" ||
+              initialGender.toLowerCase() === "other"
+            ? initialGender
+            : "",
           residenceType: isRural ? "rural" : "",
         },
         schemes
@@ -72,6 +77,7 @@ export function LifeStageDiscoverySection({
       isEntrepreneur,
       hasDisability,
       isWoman,
+      initialGender,
       isRural,
       schemes,
     ]

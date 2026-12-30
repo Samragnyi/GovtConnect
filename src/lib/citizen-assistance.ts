@@ -12,6 +12,7 @@ import {
   localizeServiceCenter,
   localizeStateName,
 } from "@/lib/locales/helpers";
+import { isSchemeCompatibleWithProfileGender } from "@/lib/scheme-search";
 
 export type LifeStageId =
   | "school_college"
@@ -298,7 +299,12 @@ export function getLifeStageRecommendations(
     scoreMap.set("farmer_rural", (scoreMap.get("farmer_rural") || 0) + 2);
   }
 
+  const normalizedGender = (input.gender || "").trim().toLowerCase();
+  const excludeWomenStage =
+    normalizedGender === "male" || normalizedGender === "other";
+
   return [...LIFE_STAGE_CATALOG]
+    .filter((item) => !(excludeWomenStage && item.id === "women_family"))
     .sort((a, b) => (scoreMap.get(b.id) || 0) - (scoreMap.get(a.id) || 0))
     .slice(0, 4)
     .map((item) => ({
@@ -309,7 +315,11 @@ export function getLifeStageRecommendations(
       title: item.title,
       summary: item.summary,
       whySuggested: item.whySuggested,
-      matchingSchemeCount: allSchemes.filter(item.matchesCategory).length,
+      matchingSchemeCount: allSchemes.filter(
+        (s) =>
+          item.matchesCategory(s) &&
+          isSchemeCompatibleWithProfileGender(s, input.gender)
+      ).length,
     }));
 }
 

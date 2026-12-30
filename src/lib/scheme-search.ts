@@ -9,6 +9,82 @@ import {
 } from "@/lib/locales/helpers";
 import type { Scheme } from "@/lib/types";
 
+export type GenderFilterValue = "All" | "Male" | "Female" | "Other";
+
+const EXPLICIT_FEMALE_QUERY_RE =
+  /(\b(woman|women|girl|girls|daughter|daughters|wife|mother|sister|female|bride|kanyashree|rupashree|annapurna|arnopurna|lakshmi|lakshmir|mahila|balika|nari)\b|महिला|लड़की|बालिका|कन्या|अन्नपूर्णा|कन्याश्री|रूपश्री|মহিলা|নারী|কন্যা|মেয়ে|মেয়ে|বিবাহ|স্ত্রী|মা|কন্যাশ্রী|রূপশ্রী|অন্নপূর্ণা|লক্ষ্মীর)/iu;
+
+const EXPLICIT_MALE_QUERY_RE =
+  /(\b(man|men|boy|boys|son|sons|husband|father|male|purush)\b|पुरुष|लड़का|পুরুষ|ছেলে)/iu;
+
+export function profileGenderToFilter(
+  profileGender?: string | null
+): GenderFilterValue {
+  const normalized = (profileGender || "").trim().toLowerCase();
+  if (normalized === "male") return "Male";
+  if (normalized === "female") return "Female";
+  if (normalized === "other") return "Other";
+  return "All";
+}
+
+export function detectQueryGenderIntent(query: string): {
+  explicitFemale: boolean;
+  explicitMale: boolean;
+} {
+  const q = query.trim();
+  if (!q) {
+    return { explicitFemale: false, explicitMale: false };
+  }
+  return {
+    explicitFemale: EXPLICIT_FEMALE_QUERY_RE.test(q),
+    explicitMale: EXPLICIT_MALE_QUERY_RE.test(q),
+  };
+}
+
+export function isSchemeCompatibleWithProfileGender(
+  scheme: Scheme,
+  profileGender?: string | null,
+  query = ""
+): boolean {
+  if (scheme.gender_requirement === "Any") {
+    return true;
+  }
+
+  const normalized = (profileGender || "").trim().toLowerCase();
+  if (
+    normalized !== "male" &&
+    normalized !== "female" &&
+    normalized !== "other"
+  ) {
+    return true;
+  }
+
+  const intent = detectQueryGenderIntent(query);
+
+  if (normalized === "male") {
+    if (scheme.gender_requirement === "Female" && !intent.explicitFemale) {
+      return false;
+    }
+    return true;
+  }
+
+  if (normalized === "female") {
+    if (scheme.gender_requirement === "Male" && !intent.explicitMale) {
+      return false;
+    }
+    return true;
+  }
+
+  // normalized === "other"
+  if (scheme.gender_requirement === "Female" && !intent.explicitFemale) {
+    return false;
+  }
+  if (scheme.gender_requirement === "Male" && !intent.explicitMale) {
+    return false;
+  }
+  return true;
+}
+
 export type BenefitTypeFilter =
   | "All"
   | "cash_transfer"
@@ -701,9 +777,11 @@ export function buildSearchSuggestions(
   schemes: Scheme[],
   rawQuery: string,
   limit = 7,
-  lang: SupportedLanguage = "en"
+  lang: SupportedLanguage = "en",
+  profileGender?: string | null
 ): SearchSuggestionItem[] {
   const q = rawQuery.trim();
+  const normalizedProfileGender = (profileGender || "").trim().toLowerCase();
   if (!q) {
     const popList =
       lang === "hi"
@@ -711,14 +789,22 @@ export function buildSearchSuggestions(
         : lang === "bn"
         ? DEFAULT_POPULAR_SUGGESTIONS_BN
         : DEFAULT_POPULAR_SUGGESTIONS;
-    return popList.slice(0, limit);
+    const filteredPop =
+      normalizedProfileGender === "male"
+        ? popList.filter((item) => item.id !== "pop-women")
+        : popList;
+    return filteredPop.slice(0, limit);
   }
+
+  const candidateSchemes = schemes.filter((s) =>
+    isSchemeCompatibleWithProfileGender(s, profileGender, q)
+  );
 
   const results: Array<{ item: SearchSuggestionItem; score: number }> = [];
   const seenLabels = new Set<string>();
 
   // 1. Matching schemes
-  for (const s of schemes) {
+  for (const s of candidateSchemes) {
     const m = evaluateSchemeSearch(s, q);
     if (m.matched) {
       const key = `scheme:${s.scheme_id}`;
@@ -742,7 +828,7 @@ export function buildSearchSuggestions(
 
   // 2. Departments
   const qNorm = normalizeSearchText(q);
-  for (const s of schemes) {
+  for (const s of candidateSchemes) {
     const loc = localizeScheme(s, lang);
     if (
       normalizeSearchText(s.department).includes(qNorm) ||
@@ -834,7 +920,7 @@ export function buildSearchSuggestions(
   }
 
   // 4. Target audiences
-  for (const s of schemes) {
+  for (const s of candidateSchemes) {
     const loc = localizeScheme(s, lang);
     s.target_beneficiaries.forEach((aud, idx) => {
       const locAud = loc.target_beneficiaries[idx] || aud;

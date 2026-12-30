@@ -29,7 +29,10 @@ import { LifeStageDiscoverySection } from "@/components/LifeStageDiscoverySectio
 import { StateDiscoverySection } from "@/components/StateDiscoverySection";
 import { WhatIsGovtConnectSection } from "@/components/WhatIsGovtConnectSection";
 import { localizeScheme, localizeStateName } from "@/lib/locales/helpers";
-import { evaluateSchemeSearch } from "@/lib/scheme-search";
+import {
+  evaluateSchemeSearch,
+  isSchemeCompatibleWithProfileGender,
+} from "@/lib/scheme-search";
 import { useTouchHighlight } from "@/lib/use-touch-highlight";
 
 const NearbyFacilitiesFinder = dynamic(
@@ -220,7 +223,7 @@ export function HomePageClient({
 }) {
   const totalCentersCount = serviceCenterCount ?? serviceCenters?.length ?? 0;
   const router = useRouter();
-  const { t, ui, language } = useApp();
+  const { t, ui, language, profile } = useApp();
   const pick = (en: string, hiText: string, bnText: string) =>
     language === "hi" ? hiText : language === "bn" ? bnText : en;
   const [query, setQuery] = useState("");
@@ -231,38 +234,49 @@ export function HomePageClient({
     const q = query.trim();
     if (q.length < 2) return [];
     return schemes
+      .filter((s) => isSchemeCompatibleWithProfileGender(s, profile?.gender, q))
       .map((s) => ({ scheme: s, match: evaluateSchemeSearch(s, q) }))
       .filter((x) => x.match.matched)
       .sort((a, b) => b.match.score - a.match.score)
       .slice(0, 5)
       .map((x) => localizeScheme(x.scheme, language));
-  }, [query, schemes, language]);
+  }, [query, schemes, language, profile?.gender]);
 
   const recentlyVerified = useMemo(() => {
     return [...schemes]
-      .filter((s) => Boolean(s.last_verified_date))
+      .filter(
+        (s) =>
+          Boolean(s.last_verified_date) &&
+          isSchemeCompatibleWithProfileGender(s, profile?.gender)
+      )
       .sort((a, b) =>
         (b.last_verified_date || "").localeCompare(a.last_verified_date || "")
       )
       .slice(0, 4);
-  }, [schemes]);
+  }, [schemes, profile?.gender]);
 
   const ongoingAnnouncements = useMemo(() => {
     return schemes
-      .filter((s) => /ongoing|rolling|year-round/i.test(s.opening_date))
+      .filter(
+        (s) =>
+          /ongoing|rolling|year-round/i.test(s.opening_date) &&
+          isSchemeCompatibleWithProfileGender(s, profile?.gender)
+      )
       .slice(0, 4);
-  }, [schemes]);
+  }, [schemes, profile?.gender]);
 
   const deadlineWatch = useMemo(() => {
     return schemes
       .filter(
         (s) =>
-          /30|60|marriage|varies|pending|annual/i.test(
+          (/30|60|marriage|varies|pending|annual/i.test(
             `${s.opening_date} ${s.deadline}`
-          ) || s.verification_status === "unverified"
+          ) ||
+            s.verification_status === "unverified") &&
+          isSchemeCompatibleWithProfileGender(s, profile?.gender)
       )
       .slice(0, 4);
-  }, [schemes]);
+  }, [schemes, profile?.gender]);
 
   function handleSearchSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -535,7 +549,17 @@ export function HomePageClient({
 
       {/* 2B. LIFE-STAGE SCHEME DISCOVERY */}
       <div className="border-t border-slate-200 bg-[#F7FAFC]">
-        <LifeStageDiscoverySection schemes={schemes} />
+        <LifeStageDiscoverySection
+          key={profile?.updated_at || profile?.user_id || "guest"}
+          schemes={schemes}
+          initialAge={profile?.age ?? null}
+          initialStudent={Boolean(profile?.is_student)}
+          initialFarmer={Boolean(profile?.is_farmer)}
+          initialEntrepreneur={Boolean(profile?.is_entrepreneur)}
+          initialDisability={Boolean(profile?.has_disability)}
+          initialGender={profile?.gender || ""}
+          initialResidence={profile?.residence_type || ""}
+        />
       </div>
 
       {/* 3. HOW IT WORKS */}

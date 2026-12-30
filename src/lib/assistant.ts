@@ -7,6 +7,10 @@ import {
   localizeServiceCenter,
   localizeStateName,
 } from "@/lib/locales/helpers";
+import {
+  detectQueryGenderIntent,
+  isSchemeCompatibleWithProfileGender,
+} from "@/lib/scheme-search";
 import type { Scheme, UserProfile } from "@/lib/types";
 
 export interface AssistantMatchedScheme {
@@ -89,12 +93,18 @@ function toBengaliDigits(value: string | number): string {
 function findRelevantSchemes(query: string, profile?: UserProfile | null): Scheme[] {
   const all = listSchemes();
   const q = query.toLowerCase();
+  const genderIntent = detectQueryGenderIntent(query);
+  const candidatePool = all.filter((scheme) =>
+    isSchemeCompatibleWithProfileGender(scheme, profile?.gender, query)
+  );
+  const pool = candidatePool.length > 0 ? candidatePool : all;
   const tokens = q
     .split(/[^a-z0-9\u0980-\u09ff\u0900-\u097f]+/)
     .filter((t) => t.length >= 2);
 
-  const scored = all.map((scheme) => {
+  const scored = pool.map((scheme) => {
     const hiScheme = localizeScheme(scheme, "hi");
+    const bnScheme = localizeScheme(scheme, "bn");
     let score = 0;
     const hay = [
       scheme.name,
@@ -111,6 +121,12 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
       localizeStateName(scheme.state_coverage, "hi"),
       ...hiScheme.target_beneficiaries,
       ...hiScheme.benefits,
+      bnScheme.name,
+      bnScheme.description,
+      bnScheme.department,
+      localizeStateName(scheme.state_coverage, "bn"),
+      ...bnScheme.target_beneficiaries,
+      ...bnScheme.benefits,
     ]
       .join(" ")
       .toLowerCase();
@@ -119,7 +135,8 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
       if (hay.includes(token)) score += 3;
       if (
         scheme.name.toLowerCase().includes(token) ||
-        hiScheme.name.toLowerCase().includes(token)
+        hiScheme.name.toLowerCase().includes(token) ||
+        bnScheme.name.toLowerCase().includes(token)
       ) {
         score += 4;
       }
@@ -127,8 +144,8 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
 
     // Multilingual semantic synonym boosts (English, Hindi, Bengali)
     if (
-      (/(\b(girl|woman|women|daughter|marriage|female|mother|annapurna|arnopurna)\b|महिला|लड़की|बालिका|अन्नपूर्णा|বিবাহ|মহিলা|কন্যা|লক্ষ্মী|অন্নপূর্ণা)/i).test(q) &&
-      scheme.category === "women-child"
+      genderIntent.explicitFemale &&
+      (scheme.category === "women-child" || scheme.gender_requirement === "Female")
     ) {
       score += 6;
     }
@@ -194,7 +211,7 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
     .slice(0, 4)
     .map((x) => x.scheme);
 
-  return matched.length > 0 ? matched : all.slice(0, 3);
+  return matched.length > 0 ? matched : pool.slice(0, 3);
 }
 
 const LANGUAGE_NAME: Record<SupportedLanguage, string> = {
@@ -227,7 +244,7 @@ Rules:
 
 User profile summary (if signed in): ${
     profile
-      ? `State: ${profile.state || "unspecified"}, Age: ${profile.age ?? "unspecified"}, Occupation: ${profile.occupation || "unspecified"}`
+      ? `State: ${profile.state || "unspecified"}, Age: ${profile.age ?? "unspecified"}, Gender: ${profile.gender || "unspecified"}, Occupation: ${profile.occupation || "unspecified"}`
       : "Guest visitor"
   }
 

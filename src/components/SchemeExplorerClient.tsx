@@ -36,7 +36,9 @@ import {
   SOCIAL_CATEGORY_FILTER_OPTIONS,
   SORT_OPTIONS,
   buildSearchSuggestions,
+  detectQueryGenderIntent,
   filterAndSortSchemes,
+  profileGenderToFilter,
   type AgeGroupFilter,
   type BenefitTypeFilter,
   type IncomeBracketFilter,
@@ -169,6 +171,9 @@ export function SchemeExplorerClient({
 }) {
   const pathname = usePathname();
   const {
+    user,
+    profile,
+    authLoading,
     language,
     ui,
     translate,
@@ -277,6 +282,12 @@ export function SchemeExplorerClient({
   const desktopFiltersScrollRef = useRef<HTMLDivElement | null>(null);
   const mobileFiltersScrollRef = useRef<HTMLDivElement | null>(null);
   const searchSyncedRef = useRef(isClientHydrated);
+  const [genderManuallySet, setGenderManuallySet] = useState<boolean>(() =>
+    isClientHydrated && typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).has("gender")
+      : false
+  );
+  const lastUserIdRef = useRef<string | null | undefined>(user?.id);
 
   const syncFilterScrollButtons = useCallback(
     (
@@ -336,6 +347,7 @@ export function SchemeExplorerClient({
 
     const applyFromSearch = () => {
       const next = readFiltersFromWindow(initialFilters);
+      const hasUrlGender = new URLSearchParams(window.location.search).has("gender");
       searchSyncedRef.current = true;
       queueMicrotask(() => {
         setQ(next.q);
@@ -345,6 +357,9 @@ export function SchemeExplorerClient({
         setLevel(next.level);
         setAgeGroup(next.ageGroup);
         setGender(next.gender);
+        if (hasUrlGender) {
+          setGenderManuallySet(true);
+        }
         setOccupation(next.occupation);
         setEducation(next.education);
         setIncomeBracket(next.incomeBracket);
@@ -365,6 +380,58 @@ export function SchemeExplorerClient({
     return () => window.removeEventListener("popstate", applyFromSearch);
   }, [currentNavId, initialFilters]);
 
+  // Apply signed-in user's profile gender on /schemes when no explicit URL gender filter was set
+  useEffect(() => {
+    let cancelled = false;
+    const prevUserId = lastUserIdRef.current;
+    const userChanged = user?.id !== prevUserId;
+    if (userChanged) {
+      lastUserIdRef.current = user?.id;
+    }
+
+    const hasUrlGender =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).has("gender");
+    const nextManuallySet = userChanged && !hasUrlGender ? false : genderManuallySet;
+
+    if (userChanged && !hasUrlGender && genderManuallySet) {
+      queueMicrotask(() => {
+        if (!cancelled) setGenderManuallySet(false);
+      });
+    }
+
+    if (authLoading || hideCategoryFilter || hasUrlGender || nextManuallySet) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const profileGenderFilter = profileGenderToFilter(profile?.gender);
+    if (
+      profileGenderFilter !== "All" &&
+      category !== "women-child" &&
+      !(profileGenderFilter === "Male" && detectQueryGenderIntent(q).explicitFemale) &&
+      gender !== profileGenderFilter
+    ) {
+      queueMicrotask(() => {
+        if (!cancelled) setGender(profileGenderFilter);
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    user?.id,
+    authLoading,
+    hideCategoryFilter,
+    genderManuallySet,
+    profile?.gender,
+    category,
+    q,
+    gender,
+  ]);
+
   // Keep URL query parameters and current nav trail entry in sync with active filters
   useLayoutEffect(() => {
     if (typeof window === "undefined" || !searchSyncedRef.current) return;
@@ -383,7 +450,16 @@ export function SchemeExplorerClient({
     }
     if (level !== "All") sp.set("level", level);
     if (ageGroup !== "All") sp.set("ageGroup", ageGroup);
-    if (gender !== "All") sp.set("gender", gender);
+    const profileGenderFilter = profileGenderToFilter(profile?.gender);
+    if (gender !== "All") {
+      sp.set("gender", gender);
+    } else if (
+      genderManuallySet &&
+      !hideCategoryFilter &&
+      profileGenderFilter !== "All"
+    ) {
+      sp.set("gender", "All");
+    }
     if (occupation !== "All") sp.set("occupation", occupation);
     if (education !== "All") sp.set("education", education);
     if (incomeBracket !== "All") sp.set("incomeBracket", incomeBracket);
@@ -413,6 +489,9 @@ export function SchemeExplorerClient({
     level,
     ageGroup,
     gender,
+    genderManuallySet,
+    hideCategoryFilter,
+    profile?.gender,
     occupation,
     education,
     incomeBracket,
@@ -443,9 +522,37 @@ export function SchemeExplorerClient({
     );
   }, [state]);
 
+  // If gender was auto-applied from profile (not locked manually) and the user
+  // explicitly searches for women-specific schemes or picks women-child category,
+  // allow those results instead of showing an empty screen.
+  const effectiveGender = useMemo(() => {
+    if (
+      !hideCategoryFilter &&
+      !genderManuallySet &&
+      gender === "Male" &&
+      (category === "women-child" || detectQueryGenderIntent(q).explicitFemale)
+    ) {
+      return "All";
+    }
+    return gender;
+  }, [hideCategoryFilter, genderManuallySet, gender, category, q]);
+
+  const suggestionProfileGender = useMemo(() => {
+    if (hideCategoryFilter) return undefined;
+    if (effectiveGender !== "All") return effectiveGender;
+    return genderManuallySet ? undefined : profile?.gender;
+  }, [hideCategoryFilter, effectiveGender, genderManuallySet, profile?.gender]);
+
   const suggestions = useMemo(
-    () => buildSearchSuggestions(initialSchemes, q, 7, language),
-    [initialSchemes, q, language]
+    () =>
+      buildSearchSuggestions(
+        initialSchemes,
+        q,
+        7,
+        language,
+        suggestionProfileGender
+      ),
+    [initialSchemes, q, language, suggestionProfileGender]
   );
 
   const { schemes: filteredSchemes, usedFuzzyFallback } = useMemo(
@@ -457,7 +564,7 @@ export function SchemeExplorerClient({
         district,
         ageGroup,
         age,
-        gender,
+        gender: effectiveGender,
         occupation,
         education,
         incomeBracket,
@@ -477,7 +584,7 @@ export function SchemeExplorerClient({
       district,
       ageGroup,
       age,
-      gender,
+      effectiveGender,
       occupation,
       education,
       incomeBracket,
@@ -627,11 +734,12 @@ export function SchemeExplorerClient({
         },
       });
     }
-    if (gender !== "All") {
+    if (effectiveGender !== "All") {
       chips.push({
         key: "gender",
-        label: `${ui.schemes.chipGender} ${localizeOption("gender", gender, language)}`,
+        label: `${ui.schemes.chipGender} ${localizeOption("gender", effectiveGender, language)}`,
         clear: () => {
+          setGenderManuallySet(true);
           setGender("All");
           setCurrentPage(1);
         },
@@ -710,7 +818,7 @@ export function SchemeExplorerClient({
     verification,
     ageGroup,
     age,
-    gender,
+    effectiveGender,
     occupation,
     education,
     incomeBracket,
@@ -727,6 +835,7 @@ export function SchemeExplorerClient({
     setCategory(defaultCat);
     setLevel("All");
     setAgeGroup("All");
+    setGenderManuallySet(true);
     setGender("All");
     setOccupation("All");
     setEducation("All");
@@ -1090,8 +1199,9 @@ export function SchemeExplorerClient({
           </label>
           <select
             id="filter-gender"
-            value={gender}
+            value={effectiveGender}
             onChange={(e) => {
+              setGenderManuallySet(true);
               setGender(e.target.value);
               setCurrentPage(1);
             }}
