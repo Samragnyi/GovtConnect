@@ -12,10 +12,10 @@ import type { Scheme } from "@/lib/types";
 export type GenderFilterValue = "All" | "Male" | "Female" | "Other";
 
 const EXPLICIT_FEMALE_QUERY_RE =
-  /(\b(woman|women|girl|girls|daughter|daughters|wife|mother|sister|female|bride|kanyashree|rupashree|annapurna|arnopurna|lakshmi|lakshmir|mahila|balika|nari)\b|महिला|लड़की|बालिका|कन्या|अन्नपूर्णा|कन्याश्री|रूपश्री|মহিলা|নারী|কন্যা|মেয়ে|মেয়ে|বিবাহ|স্ত্রী|মা|কন্যাশ্রী|রূপশ্রী|অন্নপূর্ণা|লক্ষ্মীর)/iu;
+  /(\b(woman|women|girl|girls|daughter|daughters|wife|mother|mothers|sister|sisters|female|bride|kanyashree|rupashree|annapurna|arnopurna|lakshmi|lakshmir|mahila|balika|nari|maa|mom|mummy|ma)\b|महिला|लड़की|बालिका|कन्या|अन्नपूर्णा|कन्याश्री|रूपश्री|माँ|मां|মহিলা|নারী|কন্যা|মেয়ে|মেয়ে|বিবাহ|স্ত্রী|মা|কন্যাশ্রী|রূপশ্রী|অন্নপূর্ণা|লক্ষ্মীর)/iu;
 
 const EXPLICIT_MALE_QUERY_RE =
-  /(\b(man|men|boy|boys|son|sons|husband|father|male|purush)\b|पुरुष|लड़का|পুরুষ|ছেলে)/iu;
+  /(\b(man|men|boy|boys|son|sons|husband|father|fathers|male|purush)\b|पुरुष|लड़का|পুরুষ|ছেলে)/iu;
 
 export function profileGenderToFilter(
   profileGender?: string | null
@@ -50,6 +50,17 @@ export function isSchemeCompatibleWithProfileGender(
     return true;
   }
 
+  const intent = detectQueryGenderIntent(query);
+
+  // Explicit single-gender query intent overrides profile default safely:
+  // e.g. asking "schemes for ma / daughter / Kanyashree" excludes Male-only schemes.
+  if (intent.explicitFemale && !intent.explicitMale) {
+    return scheme.gender_requirement !== "Male";
+  }
+  if (intent.explicitMale && !intent.explicitFemale) {
+    return scheme.gender_requirement !== "Female";
+  }
+
   const normalized = (profileGender || "").trim().toLowerCase();
   if (
     normalized !== "male" &&
@@ -58,8 +69,6 @@ export function isSchemeCompatibleWithProfileGender(
   ) {
     return true;
   }
-
-  const intent = detectQueryGenderIntent(query);
 
   if (normalized === "male") {
     if (scheme.gender_requirement === "Female" && !intent.explicitFemale) {

@@ -7,11 +7,12 @@ import {
   localizeServiceCenter,
   localizeStateName,
 } from "@/lib/locales/helpers";
+import { evaluateSchemeEligibility } from "@/lib/eligibility";
 import {
   detectQueryGenderIntent,
   isSchemeCompatibleWithProfileGender,
 } from "@/lib/scheme-search";
-import type { Scheme, UserProfile } from "@/lib/types";
+import type { EligibilityInput, Scheme, UserProfile } from "@/lib/types";
 
 export interface AssistantMatchedScheme {
   scheme_id: string;
@@ -90,6 +91,136 @@ function toBengaliDigits(value: string | number): string {
   return String(value).replace(/\d/g, (d) => BENGALI_DIGITS[Number(d)] ?? d);
 }
 
+const ASSISTANT_STOP_WORDS = new Set([
+  "what",
+  "which",
+  "who",
+  "how",
+  "are",
+  "is",
+  "am",
+  "the",
+  "for",
+  "and",
+  "or",
+  "with",
+  "can",
+  "could",
+  "would",
+  "should",
+  "you",
+  "me",
+  "my",
+  "tell",
+  "show",
+  "give",
+  "find",
+  "list",
+  "please",
+  "about",
+  "this",
+  "that",
+  "all",
+  "any",
+  "some",
+  "from",
+  "into",
+  "scheme",
+  "schemes",
+  "yojana",
+  "prakalpa",
+  "eligible",
+  "eligibility",
+  "qualify",
+  "apply",
+  "get",
+  "available",
+  "check",
+  "only",
+  "also",
+  "both",
+  "too",
+  "but",
+  "not",
+  "do",
+  "does",
+]);
+
+function profileToEligibilityInput(profile: UserProfile): EligibilityInput {
+  return {
+    age: profile.age,
+    gender: profile.gender || "",
+    marital_status: profile.marital_status || "",
+    state: profile.state || "",
+    district: profile.district || "",
+    residence_type: profile.residence_type || "",
+    occupation: profile.occupation || "",
+    education_level: profile.education_level || "",
+    annual_income_range: profile.income_range || "",
+    annual_income_inr: profile.annual_income_inr,
+    income_category: profile.income_category || "",
+    social_category: profile.social_category || "",
+    has_disability: Boolean(profile.has_disability),
+    disability_percentage: profile.disability_percentage,
+    is_student: Boolean(profile.is_student),
+    is_farmer: Boolean(profile.is_farmer),
+    is_entrepreneur: Boolean(profile.is_entrepreneur),
+  };
+}
+
+function isGeneralEligibilityQuery(query: string, meaningfulTokens: string[]): boolean {
+  if (meaningfulTokens.length === 0) return true;
+  return /(\b(eligible|eligibility|qualify|for\s+me|can\s+i\s+apply|can\s+i\s+get|what\s+schemes|which\s+schemes)\b|কোন\s*প্রকল্প|যোগ্য|আমার\s*জন্য|पात्र|योग्य|मेरे\s*लिए)/iu.test(
+    query
+  );
+}
+
+function pickBalancedSchemes(
+  orderedSchemes: Scheme[],
+  preferredSpecificGender: "Female" | "Male" | null,
+  limit: number
+): Scheme[] {
+  if (!preferredSpecificGender || orderedSchemes.length <= limit) {
+    return orderedSchemes.slice(0, limit);
+  }
+
+  const genderSpecific = orderedSchemes.filter(
+    (s) => s.gender_requirement === preferredSpecificGender
+  );
+  const allGender = orderedSchemes.filter(
+    (s) => s.gender_requirement === "Any"
+  );
+
+  if (genderSpecific.length === 0 || allGender.length === 0) {
+    return orderedSchemes.slice(0, limit);
+  }
+
+  // Ensure both gender-specific schemes and all-gender schemes are represented
+  const chosen: Scheme[] = [];
+  const seen = new Set<string>();
+  const targetSpecific = Math.min(genderSpecific.length, Math.max(2, Math.floor(limit / 2)));
+
+  for (const s of genderSpecific.slice(0, targetSpecific)) {
+    chosen.push(s);
+    seen.add(s.scheme_id);
+  }
+  for (const s of allGender) {
+    if (chosen.length >= limit) break;
+    if (!seen.has(s.scheme_id)) {
+      chosen.push(s);
+      seen.add(s.scheme_id);
+    }
+  }
+  for (const s of orderedSchemes) {
+    if (chosen.length >= limit) break;
+    if (!seen.has(s.scheme_id)) {
+      chosen.push(s);
+      seen.add(s.scheme_id);
+    }
+  }
+  return chosen;
+}
+
 function findRelevantSchemes(query: string, profile?: UserProfile | null): Scheme[] {
   const all = listSchemes();
   const q = query.toLowerCase();
@@ -98,11 +229,40 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
     isSchemeCompatibleWithProfileGender(scheme, profile?.gender, query)
   );
   const pool = candidatePool.length > 0 ? candidatePool : all;
-  const tokens = q
+  const rawTokens = q
     .split(/[^a-z0-9\u0980-\u09ff\u0900-\u097f]+/)
     .filter((t) => t.length >= 2);
+  const tokens = rawTokens.filter((t) => !ASSISTANT_STOP_WORDS.has(t));
+  const generalEligibility = isGeneralEligibilityQuery(query, tokens);
+  const profileGenderLower = (profile?.gender || "").trim().toLowerCase();
+  const isOppositeGenderFamilyQuery =
+    (profileGenderLower === "male" &&
+      genderIntent.explicitFemale &&
+      !genderIntent.explicitMale) ||
+    (profileGenderLower === "female" &&
+      genderIntent.explicitMale &&
+      !genderIntent.explicitFemale);
 
-  const scored = pool.map((scheme) => {
+  const eligibilityInput =
+    profile && !isOppositeGenderFamilyQuery
+      ? profileToEligibilityInput(profile)
+      : null;
+
+  const evaluatedPool = pool.map((scheme) => ({
+    scheme,
+    eligibility: eligibilityInput
+      ? evaluateSchemeEligibility(scheme, eligibilityInput)
+      : null,
+  }));
+
+  // For general eligibility ("what schemes am I eligible for?"), exclude confirmed ineligible items when possible
+  const nonIneligible = evaluatedPool.filter(
+    (entry) => !entry.eligibility || entry.eligibility.status !== "ineligible"
+  );
+  const activeEntries =
+    generalEligibility && nonIneligible.length > 0 ? nonIneligible : evaluatedPool;
+
+  const scored = activeEntries.map(({ scheme, eligibility }) => {
     const hiScheme = localizeScheme(scheme, "hi");
     const bnScheme = localizeScheme(scheme, "bn");
     let score = 0;
@@ -146,6 +306,12 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
     if (
       genderIntent.explicitFemale &&
       (scheme.category === "women-child" || scheme.gender_requirement === "Female")
+    ) {
+      score += 6;
+    }
+    if (
+      genderIntent.explicitMale &&
+      scheme.gender_requirement === "Male"
     ) {
       score += 6;
     }
@@ -198,20 +364,59 @@ function findRelevantSchemes(query: string, profile?: UserProfile | null): Schem
       score += 5;
     }
 
-    if (profile?.state && (scheme.state_coverage === "All India" || scheme.state_coverage === profile.state)) {
-      score += 2;
+    if (profile?.state) {
+      if (scheme.state_coverage === profile.state) score += 4;
+      else if (scheme.state_coverage === "All India") score += 2;
+    }
+
+    if (eligibility) {
+      if (eligibility.status === "eligible") score += 20;
+      else if (eligibility.status === "potential") score += 14;
+      else if (eligibility.status === "undetermined") score += 6;
+    }
+
+    // Prioritize matching gender-specific schemes alongside all-gender schemes
+    if (
+      (profileGenderLower === "female" && !genderIntent.explicitMale) ||
+      (genderIntent.explicitFemale && !genderIntent.explicitMale)
+    ) {
+      if (scheme.gender_requirement === "Female") score += 8;
+    } else if (
+      (profileGenderLower === "male" && !genderIntent.explicitFemale) ||
+      (genderIntent.explicitMale && !genderIntent.explicitFemale)
+    ) {
+      if (scheme.gender_requirement === "Male") score += 8;
     }
 
     return { scheme, score };
   });
 
-  const matched = scored
-    .filter((x) => x.score > 0)
+  const preferredSpecificGender: "Female" | "Male" | null =
+    genderIntent.explicitFemale && !genderIntent.explicitMale
+      ? "Female"
+      : genderIntent.explicitMale && !genderIntent.explicitFemale
+      ? "Male"
+      : profileGenderLower === "female"
+      ? "Female"
+      : profileGenderLower === "male"
+      ? "Male"
+      : null;
+
+  const limit = generalEligibility ? 6 : 4;
+  const ranked = scored
+    .filter((x) => x.score > 0 || generalEligibility)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 4)
     .map((x) => x.scheme);
 
-  return matched.length > 0 ? matched : pool.slice(0, 3);
+  if (ranked.length > 0) {
+    return pickBalancedSchemes(ranked, preferredSpecificGender, limit);
+  }
+
+  return pickBalancedSchemes(
+    activeEntries.map((e) => e.scheme),
+    preferredSpecificGender,
+    Math.min(limit, 4)
+  );
 }
 
 const LANGUAGE_NAME: Record<SupportedLanguage, string> = {
@@ -241,6 +446,7 @@ Rules:
 4. Clearly state if a record is a "Demonstration Sample" or "Unverified", and tell users to confirm final rules on official .gov.in portals or nearby BSK/CSC centres.
 5. Never ask for Aadhaar numbers, OTPs, passwords, or bank credentials.
 6. Keep answers friendly, concise, spoken-friendly, and structured with clear bullet points.
+7. Respect the user's profile gender: include applicable gender-specific schemes (e.g., Female-only for women, Male-only for men) alongside all-gender ("Any") schemes, and never recommend opposite-gender-only schemes unless the user explicitly asked for a family member (e.g., ma/mother/daughter/father/husband).
 
 User profile summary (if signed in): ${
     profile
@@ -347,10 +553,29 @@ function buildLocalizedLocalReply(
         })
     : [];
 
-  if (language === "hi") {
-    const stateNote = profile?.state
-      ? ` (प्रोफ़ाइल राज्य: ${localizeStateName(profile.state, "hi")})`
+  const profileGenderLabel =
+    profile?.gender === "female"
+      ? language === "hi"
+        ? "महिला (महिला-विशेष व सभी के लिए योजनाएं)"
+        : language === "bn"
+        ? "মহিলা (শুধু মহিলা ও সবার জন্য প্রকল্প)"
+        : "Female (women-only & all-gender schemes)"
+      : profile?.gender === "male"
+      ? language === "hi"
+        ? "पुरुष (पुरुष-विशेष व सभी के लिए योजनाएं)"
+        : language === "bn"
+        ? "পুরুষ (শুধু পুরুষ ও সবার জন্য প্রকল্প)"
+        : "Male (men-only & all-gender schemes)"
       : "";
+
+  if (language === "hi") {
+    const profileDetails = [
+      profile?.state ? `राज्य: ${localizeStateName(profile.state, "hi")}` : "",
+      profileGenderLabel ? `प्रोफ़ाइल: ${profileGenderLabel}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const stateNote = profileDetails ? ` (${profileDetails})` : "";
     const intro =
       matchedCenters.length > 0
         ? `आपके प्रश्न के लिए नजदीकी नागरिक सहायता केंद्र और GovtConnect योजना कैटलॉग${stateNote} से संबंधित प्रमुख योजनाएं नीचे दी गई हैं:`
@@ -390,9 +615,13 @@ function buildLocalizedLocalReply(
   }
 
   if (language === "bn") {
-    const stateNote = profile?.state
-      ? ` (আপনার রাজ্য: ${localizeStateName(profile.state, "bn")})`
-      : "";
+    const profileDetails = [
+      profile?.state ? `আপনার রাজ্য: ${localizeStateName(profile.state, "bn")}` : "",
+      profileGenderLabel ? `প্রোফাইল: ${profileGenderLabel}` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const stateNote = profileDetails ? ` (${profileDetails})` : "";
     const intro =
       matchedCenters.length > 0
         ? `আপনার প্রশ্নের জন্য নিকটবর্তী নাগরিক সহায়তা কেন্দ্র এবং গভকানেক্ট-এর প্রকল্প তালিকা${stateNote} অনুযায়ী উপযুক্ত প্রকল্পগুলি নিচে সাজিয়ে দেওয়া হলো:`
@@ -433,8 +662,14 @@ function buildLocalizedLocalReply(
     };
   }
 
-  const stateNote = profile?.state
-    ? ` (considering your profile state: ${profile.state})`
+  const profileDetails = [
+    profile?.state ? `state: ${profile.state}` : "",
+    profileGenderLabel ? `profile: ${profileGenderLabel}` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const stateNote = profileDetails
+    ? ` (considering your ${profileDetails})`
     : "";
   const intro =
     matchedCenters.length > 0
